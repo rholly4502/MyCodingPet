@@ -183,17 +183,27 @@ namespace MyCodingPet.Visuals
         private readonly TextBlock _mouth;
         private readonly TextBlock _badge;
 
-        // Unlockable hats & accessories with follow-through
-        private readonly Canvas _hatCanvas;
-        private readonly TranslateTransform _hatFollowOffset;
-        private readonly RotateTransform _hatFollowTilt;
-        private readonly UIElement[] _hatVisuals = new UIElement[(int)PetHat.Crown + 1];
+        // Custom JSON pixel-art skin layer
+        private readonly Canvas _customSkinCanvas;
+        private string _customSkinId = string.Empty;
+        private Rectangle? _customLeftEye;
+        private Rectangle? _customRightEye;
+        private double _customPixelSize;
+        private double _customOffsetY;
+
+        // Unlockable hats & accessories layer + Visual Tier Evolution
+        private readonly PetHatLayer _hatLayer;
+        private readonly ScaleTransform _evolutionScale;
+        private readonly TextBlock _starAura;
+        private readonly Ellipse _legendHalo;
+        private readonly TranslateTransform _legendHaloOffset;
 
         private PetSpecies _species = PetSpecies.Cat;
         private PetExpression _expression = PetExpression.Neutral;
         private PetSpecies? _appliedExprSpecies;
         private PetExpression? _appliedExpression;
         private PetHat _selectedHat = PetHat.None;
+        private EvolutionStage _evolutionStage = EvolutionStage.Adult;
         private bool _detectiveOverride;
         private Color _lastBadgeColor;
 
@@ -207,8 +217,6 @@ namespace MyCodingPet.Visuals
         // Secondary follow-through springs
         private Spring1D _secondaryYSpring = new Spring1D(0.0);
         private Spring1D _secondaryTiltSpring = new Spring1D(0.0);
-        private Spring1D _hatBounceSpring = new Spring1D(0.0);
-        private Spring1D _hatTiltSpring = new Spring1D(0.0);
 
         public PetSpecies Species => _species;
         public double SizePx => _size;
@@ -237,10 +245,12 @@ namespace MyCodingPet.Visuals
             };
             Children.Add(_shadow);
 
-            // Rig container for tilt / lean + subtle volume-preserving breathing (no BitmapCache: children animate every frame)
+            // Rig container for tilt / lean + subtle volume-preserving breathing + evolution scale (no BitmapCache)
             _bodyTilt = new RotateTransform(0, size / 2.0, size * 0.72);
             _breathScale = new ScaleTransform(1.0, 1.0, size / 2.0, size * 0.92);
+            _evolutionScale = new ScaleTransform(1.0, 1.0, size / 2.0, size * 0.95);
             var rigTransform = new TransformGroup();
+            rigTransform.Children.Add(_evolutionScale);
             rigTransform.Children.Add(_breathScale);
             rigTransform.Children.Add(_bodyTilt);
 
@@ -959,22 +969,50 @@ namespace MyCodingPet.Visuals
             _faceGrid.Children.Add(_mouth);
             _characterRig.Children.Add(_faceGrid);
 
-            // Unlockable Hats & Accessories Layer (with follow-through physics)
-            _hatFollowOffset = new TranslateTransform(0, 0);
-            _hatFollowTilt = new RotateTransform(0, size * 0.5, 22 * _k);
-            var hatTransform = new TransformGroup();
-            hatTransform.Children.Add(_hatFollowTilt);
-            hatTransform.Children.Add(_hatFollowOffset);
-
-            _hatCanvas = new Canvas
+            // Custom JSON pixel-art skin canvas
+            _customSkinCanvas = new Canvas
             {
                 Width = size,
                 Height = size,
-                RenderTransform = hatTransform,
+                Visibility = Visibility.Collapsed,
                 IsHitTestVisible = false,
             };
-            BuildHatVisuals();
-            _characterRig.Children.Add(_hatCanvas);
+            _characterRig.Children.Add(_customSkinCanvas);
+
+            // Unlockable Hats & Accessories Layer (with follow-through physics)
+            _hatLayer = new PetHatLayer(size);
+            _characterRig.Children.Add(_hatLayer);
+
+            // Visual Evolution Tiers (Star sparkle aura + Legend halo)
+            _starAura = new TextBlock
+            {
+                Text = "✦",
+                FontSize = Math.Max(7.0, 10 * _k),
+                Foreground = Frozen(Color.FromRgb(249, 226, 175)),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(4 * _k, 4 * _k, 0, 0),
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _characterRig.Children.Add(_starAura);
+
+            _legendHaloOffset = new TranslateTransform(0, 0);
+            _legendHalo = new Ellipse
+            {
+                Width = 26 * _k,
+                Height = 7 * _k,
+                Stroke = Frozen(Color.FromRgb(249, 217, 73)),
+                StrokeThickness = Math.Max(1.2, 2.0 * _k),
+                Fill = Frozen(Color.FromArgb(40, 249, 226, 175)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 1.5 * _k, 0, 0),
+                RenderTransform = _legendHaloOffset,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _characterRig.Children.Add(_legendHalo);
 
             // Floating reaction badge
             _badge = new TextBlock
@@ -992,303 +1030,154 @@ namespace MyCodingPet.Visuals
             SetSpecies(PetSpecies.Cat);
             SetExpression(PetExpression.Neutral);
             SetHat(PetHat.None);
-        }
-
-        private void BuildHatVisuals()
-        {
-            var borderBrush = Frozen(DefaultBorderColor);
-
-            // 1. Headphones
-            var hpGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            var arcFig = new PathFigure { StartPoint = new Point(12 * _k, 38 * _k), IsClosed = false };
-            arcFig.Segments.Add(new ArcSegment(new Point(64 * _k, 38 * _k), new Size(27 * _k, 27 * _k), 0, false, SweepDirection.Clockwise, true));
-            var arcGeom = new PathGeometry();
-            arcGeom.Figures.Add(arcFig);
-            arcGeom.Freeze();
-            hpGroup.Children.Add(new Path
-            {
-                Data = arcGeom,
-                Stroke = Frozen(Color.FromRgb(137, 180, 250)),
-                StrokeThickness = Math.Max(2.0, 3.6 * _k),
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                IsHitTestVisible = false,
-            });
-            var cupBrush = Frozen(Color.FromRgb(88, 91, 112));
-            var cupAccent = Frozen(Color.FromRgb(137, 220, 235));
-            var leftCup = new Border
-            {
-                Width = 8.5 * _k,
-                Height = 15 * _k,
-                CornerRadius = new CornerRadius(4 * _k),
-                Background = cupBrush,
-                BorderBrush = cupAccent,
-                BorderThickness = new Thickness(Math.Max(1.0, 1.4 * _k)),
-                IsHitTestVisible = false,
-            };
-            Canvas.SetLeft(leftCup, 7.5 * _k);
-            Canvas.SetTop(leftCup, 32 * _k);
-            var rightCup = new Border
-            {
-                Width = 8.5 * _k,
-                Height = 15 * _k,
-                CornerRadius = new CornerRadius(4 * _k),
-                Background = cupBrush,
-                BorderBrush = cupAccent,
-                BorderThickness = new Thickness(Math.Max(1.0, 1.4 * _k)),
-                IsHitTestVisible = false,
-            };
-            Canvas.SetLeft(rightCup, 60 * _k);
-            Canvas.SetTop(rightCup, 32 * _k);
-            hpGroup.Children.Add(leftCup);
-            hpGroup.Children.Add(rightCup);
-            _hatVisuals[(int)PetHat.Headphones] = hpGroup;
-            _hatCanvas.Children.Add(hpGroup);
-
-            // 2. Cute Ribbon
-            var ribGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            var ribBrush = Frozen(Color.FromRgb(243, 139, 168));
-            var ribLeft = new Polygon
-            {
-                Points = new PointCollection
-                {
-                    new Point(38 * _k, 19 * _k),
-                    new Point(25 * _k, 13 * _k),
-                    new Point(27 * _k, 23 * _k),
-                },
-                Fill = ribBrush,
-                Stroke = borderBrush,
-                StrokeThickness = Math.Max(0.8, 1.1 * _k),
-                StrokeLineJoin = PenLineJoin.Round,
-            };
-            var ribRight = new Polygon
-            {
-                Points = new PointCollection
-                {
-                    new Point(38 * _k, 19 * _k),
-                    new Point(51 * _k, 13 * _k),
-                    new Point(49 * _k, 23 * _k),
-                },
-                Fill = ribBrush,
-                Stroke = borderBrush,
-                StrokeThickness = Math.Max(0.8, 1.1 * _k),
-                StrokeLineJoin = PenLineJoin.Round,
-            };
-            var ribKnot = new Ellipse
-            {
-                Width = 6 * _k,
-                Height = 6 * _k,
-                Fill = Frozen(Color.FromRgb(245, 194, 231)),
-                Stroke = borderBrush,
-                StrokeThickness = Math.Max(0.8, 1.0 * _k),
-            };
-            Canvas.SetLeft(ribKnot, 35 * _k);
-            Canvas.SetTop(ribKnot, 16 * _k);
-            ribGroup.Children.Add(ribLeft);
-            ribGroup.Children.Add(ribRight);
-            ribGroup.Children.Add(ribKnot);
-            _hatVisuals[(int)PetHat.Ribbon] = ribGroup;
-            _hatCanvas.Children.Add(ribGroup);
-
-            // 3. Cool Shades (positioned over eyes!)
-            var shadesGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            var frameBrush = Frozen(Color.FromRgb(24, 24, 37));
-            var lensBorder = Frozen(Color.FromRgb(137, 220, 235));
-            var leftLens = new Border
-            {
-                Width = 17 * _k,
-                Height = 10 * _k,
-                CornerRadius = new CornerRadius(2.5 * _k),
-                Background = frameBrush,
-                BorderBrush = lensBorder,
-                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
-            };
-            Canvas.SetLeft(leftLens, 19 * _k);
-            Canvas.SetTop(leftLens, 32 * _k);
-            var rightLens = new Border
-            {
-                Width = 17 * _k,
-                Height = 10 * _k,
-                CornerRadius = new CornerRadius(2.5 * _k),
-                Background = frameBrush,
-                BorderBrush = lensBorder,
-                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
-            };
-            Canvas.SetLeft(rightLens, 40 * _k);
-            Canvas.SetTop(rightLens, 32 * _k);
-            var bridge = new Rectangle
-            {
-                Width = 6 * _k,
-                Height = Math.Max(1.5, 2.2 * _k),
-                Fill = frameBrush,
-            };
-            Canvas.SetLeft(bridge, 35 * _k);
-            Canvas.SetTop(bridge, 35 * _k);
-            shadesGroup.Children.Add(leftLens);
-            shadesGroup.Children.Add(rightLens);
-            shadesGroup.Children.Add(bridge);
-            _hatVisuals[(int)PetHat.CoolShades] = shadesGroup;
-            _hatCanvas.Children.Add(shadesGroup);
-
-            // 4. Detective Hat (Deerstalker/Fedora)
-            var detGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            var detCloth = Frozen(Color.FromRgb(180, 138, 96));
-            var detBand = Frozen(Color.FromRgb(88, 62, 42));
-            var detBrim = new Border
-            {
-                Width = 44 * _k,
-                Height = 5.5 * _k,
-                CornerRadius = new CornerRadius(2.8 * _k),
-                Background = detCloth,
-                BorderBrush = borderBrush,
-                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
-            };
-            Canvas.SetLeft(detBrim, 16 * _k);
-            Canvas.SetTop(detBrim, 19 * _k);
-            var detDome = new Border
-            {
-                Width = 28 * _k,
-                Height = 12 * _k,
-                CornerRadius = new CornerRadius(9 * _k, 9 * _k, 2 * _k, 2 * _k),
-                Background = detCloth,
-                BorderBrush = borderBrush,
-                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
-            };
-            Canvas.SetLeft(detDome, 24 * _k);
-            Canvas.SetTop(detDome, 9 * _k);
-            var detStripe = new Rectangle
-            {
-                Width = 26 * _k,
-                Height = 3.2 * _k,
-                Fill = detBand,
-            };
-            Canvas.SetLeft(detStripe, 25 * _k);
-            Canvas.SetTop(detStripe, 16.5 * _k);
-            detGroup.Children.Add(detDome);
-            detGroup.Children.Add(detStripe);
-            detGroup.Children.Add(detBrim);
-            _hatVisuals[(int)PetHat.DetectiveHat] = detGroup;
-            _hatCanvas.Children.Add(detGroup);
-
-            // 5. Wizard Hat
-            var wizGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            var wizCloth = Frozen(Color.FromRgb(136, 57, 239));
-            var wizStar = Frozen(Color.FromRgb(249, 226, 175));
-            var wizBrim = new Border
-            {
-                Width = 46 * _k,
-                Height = 5.5 * _k,
-                CornerRadius = new CornerRadius(2.8 * _k),
-                Background = wizCloth,
-                BorderBrush = borderBrush,
-                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
-            };
-            Canvas.SetLeft(wizBrim, 15 * _k);
-            Canvas.SetTop(wizBrim, 19 * _k);
-            var wizCone = new Polygon
-            {
-                Points = new PointCollection
-                {
-                    new Point(23 * _k, 20 * _k),
-                    new Point(42 * _k, 1.5 * _k),
-                    new Point(53 * _k, 20 * _k),
-                },
-                Fill = wizCloth,
-                Stroke = borderBrush,
-                StrokeThickness = Math.Max(0.8, 1.1 * _k),
-                StrokeLineJoin = PenLineJoin.Round,
-            };
-            var wizBadge = new TextBlock
-            {
-                Text = "✦",
-                FontSize = Math.Max(5.5, 9 * _k),
-                Foreground = wizStar,
-                IsHitTestVisible = false,
-            };
-            Canvas.SetLeft(wizBadge, 34 * _k);
-            Canvas.SetTop(wizBadge, 9.5 * _k);
-            wizGroup.Children.Add(wizCone);
-            wizGroup.Children.Add(wizBrim);
-            wizGroup.Children.Add(wizBadge);
-            _hatVisuals[(int)PetHat.WizardHat] = wizGroup;
-            _hatCanvas.Children.Add(wizGroup);
-
-            // 6. Royal Crown
-            var crownGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-            var goldBrush = Frozen(Color.FromRgb(249, 217, 73));
-            var crownPoly = new Polygon
-            {
-                Points = new PointCollection
-                {
-                    new Point(24 * _k, 21 * _k),
-                    new Point(22 * _k, 8 * _k),
-                    new Point(31 * _k, 14 * _k),
-                    new Point(38 * _k, 5 * _k),
-                    new Point(45 * _k, 14 * _k),
-                    new Point(54 * _k, 8 * _k),
-                    new Point(52 * _k, 21 * _k),
-                },
-                Fill = goldBrush,
-                Stroke = Frozen(Color.FromRgb(180, 125, 25)),
-                StrokeThickness = Math.Max(0.8, 1.2 * _k),
-                StrokeLineJoin = PenLineJoin.Round,
-            };
-            var gem = new Ellipse
-            {
-                Width = 4.5 * _k,
-                Height = 4.5 * _k,
-                Fill = Frozen(Color.FromRgb(243, 139, 168)),
-            };
-            Canvas.SetLeft(gem, 35.8 * _k);
-            Canvas.SetTop(gem, 14.5 * _k);
-            crownGroup.Children.Add(crownPoly);
-            crownGroup.Children.Add(gem);
-            _hatVisuals[(int)PetHat.Crown] = crownGroup;
-            _hatCanvas.Children.Add(crownGroup);
+            SetEvolution(EvolutionStage.Adult);
         }
 
         public void SetHat(PetHat hat, bool detectiveOverride = false)
         {
             _selectedHat = hat;
             _detectiveOverride = detectiveOverride;
-            var effective = detectiveOverride ? PetHat.DetectiveHat : hat;
-
-            for (var i = 1; i < _hatVisuals.Length; i++)
-            {
-                if (_hatVisuals[i] != null)
-                {
-                    _hatVisuals[i].Visibility = i == (int)effective ? Visibility.Visible : Visibility.Collapsed;
-                }
-            }
-
-            UpdateHatSpeciesOffset(effective);
+            _hatLayer.SetHat(hat, _species, detectiveOverride);
         }
 
-        private void UpdateHatSpeciesOffset(PetHat effective)
+        public void SetEvolution(EvolutionStage stage)
         {
-            double yOff = 0.0;
-            if (effective == PetHat.CoolShades)
+            _evolutionStage = stage;
+            var scale = stage switch
             {
-                yOff = _species == PetSpecies.ClaudeCode
-                    ? 11.5 * _k
-                    : _species == PetSpecies.Claude
-                        ? 3.0 * _k
-                        : 0.0;
-            }
-            else if (effective != PetHat.None)
+                EvolutionStage.Baby => 0.90,
+                EvolutionStage.Star => 1.04,
+                EvolutionStage.Legend => 1.06,
+                _ => 1.00,
+            };
+            _evolutionScale.ScaleX = scale;
+            _evolutionScale.ScaleY = scale;
+            _starAura.Visibility = (stage == EvolutionStage.Star || stage == EvolutionStage.Legend)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            _legendHalo.Visibility = stage == EvolutionStage.Legend
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        public void SetCustomSkin(CustomPixelPetDefinition? skin)
+        {
+            if (skin == null || !CustomSkinLoader.IsValid(skin))
             {
-                yOff = _species == PetSpecies.ClaudeCode
-                    ? 11.5 * _k
-                    : _species == PetSpecies.Claude
-                        ? 3.5 * _k
-                        : 0.0;
+                if (_customSkinId.Length > 0)
+                {
+                    _customSkinId = string.Empty;
+                    _customSkinCanvas.Visibility = Visibility.Collapsed;
+                    _customSkinCanvas.Children.Clear();
+                    _customLeftEye = null;
+                    _customRightEye = null;
+                    SetSpecies(_species);
+                }
+                return;
             }
-            _hatCanvas.Margin = new Thickness(0, yOff, 0, 0);
+
+            if (!string.Equals(_customSkinId, skin.Id, StringComparison.Ordinal))
+            {
+                _customSkinId = skin.Id;
+                _customSkinCanvas.Children.Clear();
+
+                var cols = skin.Rows[0].Length;
+                _customPixelSize = _size / Math.Max(12.0, cols);
+                _customOffsetY = _size - 2.5 * _k - skin.Rows.Length * _customPixelSize;
+
+                var hlBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.HighlightHex));
+                var bodyBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.BodyHex));
+                var shBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.ShadowHex));
+                var eyeBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.EyeHex));
+
+                for (var r = 0; r < skin.Rows.Length; r++)
+                {
+                    var row = skin.Rows[r];
+                    for (var c = 0; c < row.Length; c++)
+                    {
+                        var ch = row[c];
+                        if (ch == '.') continue;
+
+                        var fill = ch switch
+                        {
+                            'H' => hlBrush,
+                            'S' => shBrush,
+                            _ => bodyBrush,
+                        };
+
+                        var px = new Rectangle
+                        {
+                            Width = _customPixelSize + 0.35,
+                            Height = _customPixelSize + 0.35,
+                            Fill = fill,
+                            IsHitTestVisible = false,
+                        };
+                        Canvas.SetLeft(px, c * _customPixelSize);
+                        Canvas.SetTop(px, _customOffsetY + r * _customPixelSize);
+                        _customSkinCanvas.Children.Add(px);
+                    }
+                }
+
+                var eyeLeftCol = Math.Max(2, cols / 3 - 1);
+                var eyeRightCol = Math.Min(cols - 3, (cols * 2) / 3);
+                _customLeftEye = new Rectangle
+                {
+                    Width = _customPixelSize * 1.15,
+                    Height = _customPixelSize * 2.0,
+                    Fill = eyeBrush,
+                    RenderTransform = _pixEyeGaze,
+                    IsHitTestVisible = false,
+                };
+                _customRightEye = new Rectangle
+                {
+                    Width = _customPixelSize * 1.15,
+                    Height = _customPixelSize * 2.0,
+                    Fill = eyeBrush,
+                    RenderTransform = _pixEyeGaze,
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(_customLeftEye, eyeLeftCol * _customPixelSize);
+                Canvas.SetTop(_customLeftEye, _customOffsetY + 2.2 * _customPixelSize);
+                Canvas.SetLeft(_customRightEye, eyeRightCol * _customPixelSize);
+                Canvas.SetTop(_customRightEye, _customOffsetY + 2.2 * _customPixelSize);
+                _customSkinCanvas.Children.Add(_customLeftEye);
+                _customSkinCanvas.Children.Add(_customRightEye);
+            }
+
+            // Hide built-in species visuals so custom skin renders cleanly
+            _claudeGlow.Visibility = Visibility.Collapsed;
+            _claudeRays.Visibility = Visibility.Collapsed;
+            _claudeDisc.Visibility = Visibility.Collapsed;
+            _pixelCanvas.Visibility = Visibility.Collapsed;
+            _body.Visibility = Visibility.Collapsed;
+            _faceGrid.Visibility = Visibility.Collapsed;
+            _botVisor.Visibility = Visibility.Collapsed;
+            _tail.Visibility = Visibility.Collapsed;
+            _boltTail.Visibility = Visibility.Collapsed;
+            _leftFoot.Visibility = Visibility.Collapsed;
+            _rightFoot.Visibility = Visibility.Collapsed;
+            _leftEar.Visibility = Visibility.Collapsed;
+            _rightEar.Visibility = Visibility.Collapsed;
+            _leftInnerEar.Visibility = Visibility.Collapsed;
+            _rightInnerEar.Visibility = Visibility.Collapsed;
+            _leftEarTip.Visibility = Visibility.Collapsed;
+            _rightEarTip.Visibility = Visibility.Collapsed;
+            _botAntennaGroup.Visibility = Visibility.Collapsed;
+            _sproutStemGroup.Visibility = Visibility.Collapsed;
+            _divingMask.Visibility = Visibility.Collapsed;
+            _snorkelGroup.Visibility = Visibility.Collapsed;
+
+            _customSkinCanvas.Visibility = Visibility.Visible;
+            _hatLayer.SetHat(_selectedHat, PetSpecies.ClaudeCode, _detectiveOverride);
         }
 
         public void SetSpecies(PetSpecies species)
         {
             _species = species;
+            if (_customSkinId.Length > 0)
+            {
+                return;
+            }
             var isClaude = species == PetSpecies.Claude;
             var isClawd = species == PetSpecies.ClaudeCode;
             var isVolty = species == PetSpecies.Volty;
@@ -1556,8 +1445,7 @@ namespace MyCodingPet.Visuals
         {
             _secondaryYSpring.Impulse(verticalVelocity);
             _secondaryTiltSpring.Impulse(horizontalImpulse);
-            _hatBounceSpring.Impulse(verticalVelocity * 0.9);
-            _hatTiltSpring.Impulse(horizontalImpulse * 0.8);
+            _hatLayer.Impulse(verticalVelocity, horizontalImpulse);
         }
 
         public void SetExpression(PetExpression expression)
@@ -1576,6 +1464,19 @@ namespace MyCodingPet.Visuals
                 expression != PetExpression.Blink && prev.Value != PetExpression.Blink)
             {
                 _exprTakeRemaining = 0.085;
+            }
+
+            if (_customSkinId.Length > 0 && _customLeftEye != null && _customRightEye != null)
+            {
+                var p = _customPixelSize;
+                var h = (expression == PetExpression.Blink || expression == PetExpression.Sleepy)
+                    ? Math.Max(1.0, p * 0.55)
+                    : (expression == PetExpression.Happy || expression == PetExpression.Excited)
+                        ? p * 1.15
+                        : p * 2.0;
+                _customLeftEye.Height = h;
+                _customRightEye.Height = expression == PetExpression.Wink ? Math.Max(1.0, p * 0.55) : h;
+                return;
             }
 
             if (_species == PetSpecies.ClaudeCode)
@@ -1930,10 +1831,16 @@ namespace MyCodingPet.Visuals
             _botAntennaLag.Angle = PetMotionMath.Clamp(secTilt * 0.65 + Math.Sin(phaseSec * 3.8) * 3.5, -20.0, 20.0);
             _snorkelLag.Angle = PetMotionMath.Clamp(secTilt * 0.45 + Math.Sin(phaseSec * 3.0) * 2.5, -15.0, 15.0);
 
-            var hatY = _hatBounceSpring.Step(0.0, 230.0, 14.0, dt);
-            var hatTilt = _hatTiltSpring.Step(0.0, 175.0, 12.5, dt);
-            _hatFollowOffset.Y = PetMotionMath.Clamp(hatY * 0.032 * _k, -5.5 * _k, 4.5 * _k);
-            _hatFollowTilt.Angle = PetMotionMath.Clamp(hatTilt * 0.35, -14.0, 14.0);
+            _hatLayer.Step(dt);
+
+            if (_starAura.Visibility == Visibility.Visible)
+            {
+                _starAura.Opacity = 0.55 + 0.45 * Math.Sin(phaseSec * 3.8);
+            }
+            if (_legendHalo.Visibility == Visibility.Visible)
+            {
+                _legendHaloOffset.Y = Math.Sin(phaseSec * 2.8) * 1.6 * _k;
+            }
 
             // 4. Tail wag, sprout sway, legs & glow pulse
             if (_tail.Visibility == Visibility.Visible)

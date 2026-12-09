@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema/2011/design">
   <Metadata>
-    <Identity Id="MyCodingPet.rholly4502.8c4f1d2e-9a7b-4e31-b502-6f9c12a8e411" Version="2.0.0" Language="en-US" Publisher="Rholly" />
+    <Identity Id="MyCodingPet.rholly4502.8c4f1d2e-9a7b-4e31-b502-6f9c12a8e411" Version="3.0.0" Language="en-US" Publisher="Rholly" />
     <DisplayName>My Coding Pet</DisplayName>
-    <Description xml:space="preserve">Silky 60fps VSync &amp; cozy interactive coding pet party for Visual Studio. Features spring physics, anticipation &amp; follow-through acting, smooth eye gaze, 20 expressions, unlockable hats, debugger detective mode, custom party picker, live error reaction, Pomodoro timer, and 3 cozy themes — per-user install (no Admin required).</Description>
+    <Description xml:space="preserve">Silky 60fps VSync &amp; IDE-aware coding pet party for Visual Studio. Features TFS/TFVC &amp; Git commit/push detection, exception detective, Test Explorer reactions, Tools &gt; Options page, 28-day heatmap, 20-20-20 health reminder, custom 16x9 JSON pixel skins, spring physics, coins &amp; hat shop, Auto-Ghost fade, and Focus Shield — per-user install (no Admin required).</Description>
     <Tags>pet, companion, cozy, fun, productivity, toolwindow</Tags>
     <Icon>icon.png</Icon>
   </Metadata>

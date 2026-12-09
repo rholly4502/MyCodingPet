@@ -2,10 +2,10 @@
 .SYNOPSIS
     Build MyCodingPet.vsix (Release, format VSIX v3 OPC) langsung dari CLI / VS Code tanpa perlu Visual Studio terpasang.
 .DESCRIPTION
-    Menggunakan dotnet build + VSCT.exe + CreatePkgDef.exe dari NuGet package Microsoft.VSSDK.BuildTools,
-    menghasilkan extension.vsixmanifest (detokenized), manifest.json, dan catalog.json (VSIX v3),
-    lalu mengemasnya dengan System.IO.Packaging.ZipPackage agar valid baik untuk VSIXInstaller.exe
-    maupun Opsi 2 (ekstrak manual tanpa Admin).
+    Menggunakan dotnet build + VSCT.exe + CreatePkgDef.exe dari NuGet package Microsoft.VSSDK.BuildTools
+    (versi dipin lewat obj\project.assets.json bila tersedia), menghasilkan extension.vsixmanifest (detokenized),
+    manifest.json, dan catalog.json (VSIX v3), lalu mengemas MyCodingPet.dll + MyCodingPet.Core.dll dengan
+    System.IO.Packaging.ZipPackage agar valid untuk VSIXInstaller.exe maupun Opsi 2 (ekstrak manual tanpa Admin).
 #>
 [CmdletBinding()]
 param(
@@ -23,7 +23,7 @@ $releaseDir = Join-Path $repoRoot 'release'
 $stageDir = Join-Path $releaseDir 'stage'
 $vsixOut = Join-Path $releaseDir 'MyCodingPet.vsix'
 
-# 1. Restore & temukan tools Microsoft.VSSDK.BuildTools di NuGet cache
+# 1. Restore & baca resolved NuGet versions dari project.assets.json
 $assetsFile = Join-Path $projDir 'obj\project.assets.json'
 if (Test-Path $assetsFile) {
     Write-Host "[1/5] Menggunakan NuGet restore cache yang sudah ada..." -ForegroundColor Cyan
@@ -32,13 +32,41 @@ if (Test-Path $assetsFile) {
     dotnet restore $csproj | Out-Null
 }
 
-$nugetRoot = Join-Path $env:USERPROFILE '.nuget\packages\microsoft.vssdk.buildtools'
-$pkgVerDir = Get-ChildItem -Path $nugetRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1
-if (-not $pkgVerDir) {
-    throw "Package microsoft.vssdk.buildtools tidak ditemukan di $nugetRoot"
+$nugetPkgsRoot = Join-Path $env:USERPROFILE '.nuget\packages'
+$assetsJson = $null
+if (Test-Path $assetsFile) {
+    $assetsJson = Get-Content $assetsFile -Raw -Encoding UTF8 | ConvertFrom-Json
 }
-$vssdkBin = Join-Path $pkgVerDir.FullName 'tools\vssdk\bin'
-$vssdkInc = Join-Path $pkgVerDir.FullName 'tools\vssdk\inc'
+
+function Resolve-NuGetPackageDir([string]$packageId) {
+    $pkgBase = Join-Path $nugetPkgsRoot $packageId
+    if ($assetsJson -and $assetsJson.libraries) {
+        foreach ($prop in $assetsJson.libraries.PSObject.Properties) {
+            $parts = $prop.Name -split '/'
+            if ($parts.Length -eq 2 -and $parts[0].Equals($packageId, [StringComparison]::OrdinalIgnoreCase)) {
+                $candidate = Join-Path $pkgBase $parts[1]
+                if (Test-Path $candidate) {
+                    return $candidate
+                }
+            }
+        }
+    }
+
+    if (Test-Path $pkgBase) {
+        $latest = Get-ChildItem -Path $pkgBase -Directory | Sort-Object Name -Descending | Select-Object -First 1
+        if ($latest) {
+            return $latest.FullName
+        }
+    }
+    return $null
+}
+
+$vssdkPkgDir = Resolve-NuGetPackageDir 'microsoft.vssdk.buildtools'
+if (-not $vssdkPkgDir) {
+    throw "Package microsoft.vssdk.buildtools tidak ditemukan di $nugetPkgsRoot"
+}
+$vssdkBin = Join-Path $vssdkPkgDir 'tools\vssdk\bin'
+$vssdkInc = Join-Path $vssdkPkgDir 'tools\vssdk\inc'
 $vsctExe = Join-Path $vssdkBin 'VSCT.exe'
 $createPkgDefExe = Join-Path $vssdkBin 'CreatePkgDef.exe'
 
@@ -65,16 +93,21 @@ finally {
     $resWriter.Close()
 }
 
-# 3. Build Release DLL (dengan Menus.ctmenu tertanam sebagai EmbeddedResource)
+# 3. Build Release DLL + MyCodingPet.Core.dll (dengan Menus.ctmenu tertanam sebagai EmbeddedResource)
 Write-Host "[3/5] Build MyCodingPet ($Configuration)..." -ForegroundColor Cyan
 dotnet build $csproj -c $Configuration --no-restore
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet build gagal dengan kode $LASTEXITCODE"
 }
 
-$dllPath = Join-Path $projDir "bin\$Configuration\net472\MyCodingPet.dll"
+$outDir = Join-Path $projDir "bin\$Configuration\net472"
+$dllPath = Join-Path $outDir 'MyCodingPet.dll'
+$coreDllPath = Join-Path $outDir 'MyCodingPet.Core.dll'
 if (-not (Test-Path $dllPath)) {
     throw "DLL hasil build tidak ditemukan: $dllPath"
+}
+if (-not (Test-Path $coreDllPath)) {
+    throw "Core DLL hasil build tidak ditemukan: $coreDllPath"
 }
 
 # 4. Generate MyCodingPet.pkgdef
@@ -83,7 +116,6 @@ if (Test-Path $stageDir) { Remove-Item $stageDir -Recurse -Force }
 New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
 
 $pkgdefPath = Join-Path $stageDir 'MyCodingPet.pkgdef'
-$nugetPkgsRoot = Join-Path $env:USERPROFILE '.nuget\packages'
 $extraRefPkgs = @(
     'microsoft.visualstudio.text.ui.wpf',
     'microsoft.visualstudio.text.ui',
@@ -91,17 +123,14 @@ $extraRefPkgs = @(
     'microsoft.visualstudio.text.logic',
     'microsoft.visualstudio.coreutility'
 )
-$includeDlls = @()
+$includeDlls = @($coreDllPath)
 foreach ($pkgName in $extraRefPkgs) {
-    $pkgPath = Join-Path $nugetPkgsRoot $pkgName
-    if (Test-Path $pkgPath) {
-        $verDir = Get-ChildItem -Path $pkgPath -Directory | Sort-Object Name -Descending | Select-Object -First 1
-        if ($verDir) {
-            $found = Get-ChildItem -Path $verDir.FullName -Recurse -Filter '*.dll' |
-                Where-Object { $_.FullName -match '\\lib\\net4' } |
-                Select-Object -First 1
-            if ($found) { $includeDlls += $found.FullName }
-        }
+    $pkgDir = Resolve-NuGetPackageDir $pkgName
+    if ($pkgDir) {
+        $found = Get-ChildItem -Path $pkgDir -Recurse -Filter '*.dll' |
+            Where-Object { $_.FullName -match '\\lib\\net4' } |
+            Select-Object -First 1
+        if ($found) { $includeDlls += $found.FullName }
     }
 }
 $createPkgDefArgs = @("-out=$pkgdefPath", '-codebase')
@@ -116,65 +145,71 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Copy-Item $dllPath (Join-Path $stageDir 'MyCodingPet.dll') -Force
+Copy-Item $coreDllPath (Join-Path $stageDir 'MyCodingPet.Core.dll') -Force
 
-# Generate 128x128 pixel-art Clawd (Claude Code-inspired) icon.png for VSIX extension metadata
+# Gunakan icon.png dari project bila sudah ada, atau generate 128x128 pixel-art Clawd icon.png
+$projIconPath = Join-Path $projDir 'icon.png'
 $iconOutPath = Join-Path $stageDir 'icon.png'
-$bmp = New-Object System.Drawing.Bitmap 128, 128
-$g = [System.Drawing.Graphics]::FromImage($bmp)
-try {
-    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
-    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::None
-    $g.Clear([System.Drawing.Color]::FromArgb(255, 30, 30, 46))
+if (Test-Path $projIconPath) {
+    Copy-Item $projIconPath $iconOutPath -Force
+} else {
+    $bmp = New-Object System.Drawing.Bitmap 128, 128
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::None
+        $g.Clear([System.Drawing.Color]::FromArgb(255, 30, 30, 46))
 
-    $borderPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 217, 119, 87)), 4
-    $g.DrawRectangle($borderPen, 2, 2, 123, 123)
-    $borderPen.Dispose()
+        $borderPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 217, 119, 87)), 4
+        $g.DrawRectangle($borderPen, 2, 2, 123, 123)
+        $borderPen.Dispose()
 
-    $hlBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 234, 148, 118))
-    $bodyBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 217, 119, 87))
-    $shBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 184, 90, 58))
-    $eyeBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 27, 25, 24))
+        $hlBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 234, 148, 118))
+        $bodyBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 217, 119, 87))
+        $shBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 184, 90, 58))
+        $eyeBrush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 27, 25, 24))
 
-    $clawdRows = @(
-        '...HHHHHHHHHH...',
-        '..HXXXXXXXXXXH..',
-        '..XXXXXXXXXXXX..',
-        'XXXXXXXXXXXXXXXX',
-        'XXXXXXXXXXXXXXXX',
-        '..XXXXXXXXXXXX..',
-        '..SSSSSSSSSSSS..',
-        '...S.S....S.S...',
-        '...S.S....S.S...'
-    )
-    $pxSize = 6
-    $offsetX = 16
-    $offsetY = 37
-    for ($r = 0; $r -lt $clawdRows.Length; $r++) {
-        $rowStr = $clawdRows[$r]
-        for ($c = 0; $c -lt $rowStr.Length; $c++) {
-            $ch = $rowStr[$c]
-            if ($ch -eq '.') { continue }
-            $b = switch ($ch) {
-                'H' { $hlBrush }
-                'S' { $shBrush }
-                default { $bodyBrush }
+        $clawdRows = @(
+            '...HHHHHHHHHH...',
+            '..HXXXXXXXXXXH..',
+            '..XXXXXXXXXXXX..',
+            'XXXXXXXXXXXXXXXX',
+            'XXXXXXXXXXXXXXXX',
+            '..XXXXXXXXXXXX..',
+            '..SSSSSSSSSSSS..',
+            '...S.S....S.S...',
+            '...S.S....S.S...'
+        )
+        $pxSize = 6
+        $offsetX = 16
+        $offsetY = 37
+        for ($r = 0; $r -lt $clawdRows.Length; $r++) {
+            $rowStr = $clawdRows[$r]
+            for ($c = 0; $c -lt $rowStr.Length; $c++) {
+                $ch = $rowStr[$c]
+                if ($ch -eq '.') { continue }
+                $b = switch ($ch) {
+                    'H' { $hlBrush }
+                    'S' { $shBrush }
+                    default { $bodyBrush }
+                }
+                $g.FillRectangle($b, $offsetX + $c * $pxSize, $offsetY + $r * $pxSize, $pxSize, $pxSize)
             }
-            $g.FillRectangle($b, $offsetX + $c * $pxSize, $offsetY + $r * $pxSize, $pxSize, $pxSize)
         }
-    }
-    # Crisp pixel eyes
-    $g.FillRectangle($eyeBrush, $offsetX + 5 * $pxSize, $offsetY + 2 * $pxSize, $pxSize, $pxSize * 2)
-    $g.FillRectangle($eyeBrush, $offsetX + 10 * $pxSize, $offsetY + 2 * $pxSize, $pxSize, $pxSize * 2)
+        $g.FillRectangle($eyeBrush, $offsetX + 5 * $pxSize, $offsetY + 2 * $pxSize, $pxSize, $pxSize * 2)
+        $g.FillRectangle($eyeBrush, $offsetX + 10 * $pxSize, $offsetY + 2 * $pxSize, $pxSize, $pxSize * 2)
 
-    $hlBrush.Dispose()
-    $bodyBrush.Dispose()
-    $shBrush.Dispose()
-    $eyeBrush.Dispose()
-    $bmp.Save($iconOutPath, [System.Drawing.Imaging.ImageFormat]::Png)
-}
-finally {
-    $g.Dispose()
-    $bmp.Dispose()
+        $hlBrush.Dispose()
+        $bodyBrush.Dispose()
+        $shBrush.Dispose()
+        $eyeBrush.Dispose()
+        $bmp.Save($iconOutPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    }
+    finally {
+        $g.Dispose()
+        $bmp.Dispose()
+    }
+    Copy-Item $iconOutPath $projIconPath -Force
 }
 
 # Detokenize extension.vsixmanifest: ganti placeholder & hapus atribut design-time (xmlns:d, d:*)
@@ -213,6 +248,7 @@ function Get-FileEntry([string]$fileName) {
 $filesList = @(
     (Get-FileEntry 'extension.vsixmanifest'),
     (Get-FileEntry 'icon.png'),
+    (Get-FileEntry 'MyCodingPet.Core.dll'),
     (Get-FileEntry 'MyCodingPet.dll'),
     (Get-FileEntry 'MyCodingPet.pkgdef')
 )

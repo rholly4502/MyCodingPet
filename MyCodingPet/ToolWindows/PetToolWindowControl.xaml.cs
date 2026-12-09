@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using MyCodingPet.Services;
 using MyCodingPet.Visuals;
 
@@ -68,6 +69,7 @@ namespace MyCodingPet.ToolWindows
         private readonly DispatcherTimer _quipTimer;
         private readonly DispatcherTimer _napTimer;
         private readonly DispatcherTimer _focusTimer;
+        private readonly DispatcherTimer _eyeCareTimer;
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private readonly Random _rng = new Random();
 
@@ -131,6 +133,8 @@ namespace MyCodingPet.ToolWindows
             SpriteHost.Content = _sprite;
             _sprite.SetSpecies((PetSpecies)PetStore.State.Species);
             _sprite.SetHat((PetHat)PetStore.State.SelectedHat, _debugDetectiveActive);
+            _sprite.SetEvolution(PetNames.GetEvolutionStage(PetStore.State.Level));
+            SyncCustomSkin();
             PetBounceTransform.X = _petX;
 
             _quipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(40) };
@@ -141,6 +145,9 @@ namespace MyCodingPet.ToolWindows
 
             _focusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _focusTimer.Tick += OnFocusTick;
+
+            _eyeCareTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(20) };
+            _eyeCareTimer.Tick += OnEyeCareTick;
 
             _lastFrameSec = _clock.Elapsed.TotalSeconds;
             RefreshUi();
@@ -155,6 +162,8 @@ namespace MyCodingPet.ToolWindows
             SubscribeAndStart();
             _sprite.SetSpecies((PetSpecies)PetStore.State.Species);
             _sprite.SetHat((PetHat)PetStore.State.SelectedHat, _debugDetectiveActive);
+            _sprite.SetEvolution(PetNames.GetEvolutionStage(PetStore.State.Level));
+            SyncCustomSkin();
             RefreshUi();
         }
 
@@ -164,10 +173,12 @@ namespace MyCodingPet.ToolWindows
             _quipTimer.Stop();
             _napTimer.Stop();
             _focusTimer.Stop();
+            _eyeCareTimer.Stop();
 
             if (_isSubscribed)
             {
                 PetStore.Changed -= OnStoreChanged;
+                PetStore.MilestoneAnnounced -= OnMilestoneAnnounced;
                 PetEventHub.ActivityOccurred -= OnIdeActivity;
                 _isSubscribed = false;
             }
@@ -197,11 +208,21 @@ namespace MyCodingPet.ToolWindows
             if (!_isSubscribed)
             {
                 PetStore.Changed += OnStoreChanged;
+                PetStore.MilestoneAnnounced += OnMilestoneAnnounced;
                 PetEventHub.ActivityOccurred += OnIdeActivity;
                 _isSubscribed = true;
             }
 
             SyncTimersToPowerState();
+        }
+
+        private void OnMilestoneAnnounced(object sender, string message)
+        {
+            if (!PetStore.State.Enabled || PetStore.State.FocusShieldEnabled) return;
+            _particles.EmitConfetti(_petX + 38, 66, 12);
+            TriggerReaction("🏆", Color.FromRgb(249, 226, 175), PetExpression.Proud, 2.5);
+            SetSpeech(message);
+            RefreshUi();
         }
 
         private void SyncTimersToPowerState()
@@ -212,6 +233,7 @@ namespace MyCodingPet.ToolWindows
                 _quipTimer.Stop();
                 _napTimer.Stop();
                 _focusTimer.Stop();
+                _eyeCareTimer.Stop();
                 _particles.Clear();
                 PausedBanner.Visibility = Visibility.Visible;
                 PetStage.Opacity = 0.25;
@@ -224,6 +246,8 @@ namespace MyCodingPet.ToolWindows
             if (!_quipTimer.IsEnabled) _quipTimer.Start();
             if (_isNapping && !_napTimer.IsEnabled) _napTimer.Start();
             if (_focusRunning && !_focusTimer.IsEnabled) _focusTimer.Start();
+            if (PetStore.State.EyeBreakReminderEnabled && !_eyeCareTimer.IsEnabled) _eyeCareTimer.Start();
+            else if (!PetStore.State.EyeBreakReminderEnabled && _eyeCareTimer.IsEnabled) _eyeCareTimer.Stop();
         }
 
         private double GetTargetThrottleSeconds()
@@ -245,6 +269,8 @@ namespace MyCodingPet.ToolWindows
         {
             _sprite.SetSpecies((PetSpecies)PetStore.State.Species);
             _sprite.SetHat((PetHat)PetStore.State.SelectedHat, _debugDetectiveActive);
+            _sprite.SetEvolution(PetNames.GetEvolutionStage(PetStore.State.Level));
+            SyncCustomSkin();
             RefreshUi();
             SyncTimersToPowerState();
         }
@@ -663,25 +689,23 @@ namespace MyCodingPet.ToolWindows
                 _squashYSpring.Impulse(-6.0);
                 _sprite.ImpulseSecondary(110.0, 0);
 
-                var leveled = false;
-                PetStore.Mutate(s =>
-                {
-                    s.Happiness += 18;
-                    s.Energy -= 10;
-                    s.Hunger -= 4;
-                    leveled = s.AddXp(15);
-                });
+                var leveled = PetStore.RecordBallCatch();
 
                 _particles.EmitSparkles(_petX + 38, 72, 7);
                 if (leveled)
                 {
                     _particles.EmitConfetti(_petX + 38, 70, 14);
+                    PetSoundService.PlayLevelUp();
+                }
+                else
+                {
+                    PetSoundService.PlayPat();
                 }
 
                 TriggerReaction("🎾", Color.FromRgb(249, 226, 175), PetExpression.Excited, 1.7);
                 SetSpeech(leveled
                     ? $"Ketangkap! LEVEL UP ke Level {PetStore.State.Level}! 🎉"
-                    : "Ketangkap!! Seru banget mainnya! (+15 XP)");
+                    : "Ketangkap!! Seru banget mainnya! (+15 XP, +5 🪙)");
                 return 0.0;
             }
 
@@ -711,15 +735,20 @@ namespace MyCodingPet.ToolWindows
 
         private void OnQuipTick(object sender, EventArgs e)
         {
-            if (_isNapping || _ballActive) return;
+            if (_isNapping || _ballActive || PetStore.State.FocusShieldEnabled) return;
 
+            var species = (PetSpecies)PetStore.State.Species;
             if (PetStore.State.Hunger < 30)
             {
-                SetSpeech("Perutku bunyi nih... kasih makan dong 🍖");
+                SetSpeech(PetQuipCatalog.LowHungerQuip(species));
+            }
+            else if (PetStore.State.Energy < 20)
+            {
+                SetSpeech(PetQuipCatalog.LowEnergyQuip(species));
             }
             else if (_rng.Next(0, 3) == 0)
             {
-                SetSpeech(IdleQuips[_rng.Next(IdleQuips.Length)]);
+                SetSpeech(PetQuipCatalog.IdleQuip(species, _rng));
             }
         }
 
@@ -733,11 +762,15 @@ namespace MyCodingPet.ToolWindows
                     WakeUpIfNapping();
                     _squashYSpring.Impulse(-4.0);
                     _particles.EmitSparkles(_petX + 38, 72, 5);
-                    if (e.LeveledUp) _particles.EmitConfetti(_petX + 38, 70, 14);
+                    if (e.LeveledUp)
+                    {
+                        _particles.EmitConfetti(_petX + 38, 70, 14);
+                        PetSoundService.PlayLevelUp();
+                    }
                     TriggerReaction("★", Color.FromRgb(249, 226, 175), PetExpression.Happy, 1.5);
                     SetSpeech(e.LeveledUp
                         ? $"Save {e.Detail}! LEVEL UP ke Level {PetStore.State.Level}! 🎉"
-                        : $"Mantap! File {e.Detail} tersimpan (+10 XP).");
+                        : $"Mantap! File {e.Detail} tersimpan (+10 XP, +5 🪙).");
                     break;
 
                 case IdeActivityKind.BuildStarted:
@@ -752,10 +785,12 @@ namespace MyCodingPet.ToolWindows
                     _squashYSpring.Impulse(-6.0);
                     _sprite.ImpulseSecondary(120.0, 0);
                     _particles.EmitConfetti(_petX + 38, 68, 16);
+                    if (e.LeveledUp) PetSoundService.PlayLevelUp();
+                    else PetSoundService.PlayBuildSuccess();
                     TriggerReaction("🎉", Color.FromRgb(166, 227, 161), PetExpression.Excited, 2.2);
                     SetSpeech(e.LeveledUp
                         ? $"BUILD SUCCEEDED! LEVEL UP ke Level {PetStore.State.Level}! 🚀"
-                        : "Build hijau tanpa error! Keren! (+25 XP)");
+                        : "Build hijau tanpa error! Keren! (+25 XP, +15 🪙)");
                     break;
 
                 case IdeActivityKind.BuildFailed:
@@ -790,6 +825,58 @@ namespace MyCodingPet.ToolWindows
                     _squashYSpring.Impulse(-3.6);
                     TriggerReaction("▶", Color.FromRgb(166, 227, 161), PetExpression.Relieved, 1.6);
                     SetSpeech("Debugger lanjut jalan! 🚀");
+                    break;
+
+                case IdeActivityKind.ExceptionThrown:
+                    WakeUpIfNapping();
+                    _debugDetectiveActive = true;
+                    _sprite.SetHat((PetHat)PetStore.State.SelectedHat, detectiveOverride: true);
+                    _squashYSpring.Impulse(-4.0);
+                    TriggerReaction("💥", Color.FromRgb(243, 139, 168), PetExpression.Surprised, 2.8);
+                    if (!string.IsNullOrWhiteSpace(e.Detail)) SetSpeech(e.Detail);
+                    break;
+
+                case IdeActivityKind.VcsCommitted:
+                    WakeUpIfNapping();
+                    _squashYSpring.Impulse(-5.2);
+                    _particles.EmitConfetti(_petX + 38, 66, 12);
+                    if (e.LeveledUp) PetSoundService.PlayLevelUp();
+                    else PetSoundService.PlayBuildSuccess();
+                    TriggerReaction("📦", Color.FromRgb(166, 227, 161), PetExpression.Proud, 2.4);
+                    SetSpeech(string.Equals(e.SecondaryDetail, "TFS", StringComparison.OrdinalIgnoreCase)
+                        ? $"TFS Check-in masuk! {e.Detail} (+20 XP, +15 🪙) 📦✨"
+                        : $"Commit masuk! {e.Detail} (+15 XP, +10 🪙) 📦✨");
+                    break;
+
+                case IdeActivityKind.VcsPushed:
+                    WakeUpIfNapping();
+                    _squashYSpring.Impulse(-6.0);
+                    _particles.EmitConfetti(_petX + 38, 64, 16);
+                    PetSoundService.PlayLevelUp();
+                    TriggerReaction("🚀", Color.FromRgb(137, 220, 235), PetExpression.Excited, 2.6);
+                    SetSpeech($"Push ke {e.SecondaryDetail} sukses! (+15 XP, +12 🪙) 🚀🎉");
+                    break;
+
+                case IdeActivityKind.VcsPushFailed:
+                    WakeUpIfNapping();
+                    TriggerReaction("⚠", Color.FromRgb(249, 226, 175), PetExpression.Surprised, 2.2);
+                    SetSpeech("Push gagal, coba pull/sync dulu 💪");
+                    break;
+
+                case IdeActivityKind.TestRunPassed:
+                    WakeUpIfNapping();
+                    _squashYSpring.Impulse(-5.5);
+                    _particles.EmitConfetti(_petX + 38, 66, 14);
+                    if (e.LeveledUp) PetSoundService.PlayLevelUp();
+                    else PetSoundService.PlayBuildSuccess();
+                    TriggerReaction("🧪", Color.FromRgb(166, 227, 161), PetExpression.Excited, 2.4);
+                    SetSpeech($"Test hijau! ({e.CountA} passed, +20 XP, +15 🪙) 🧪✨");
+                    break;
+
+                case IdeActivityKind.TestRunFailed:
+                    WakeUpIfNapping();
+                    TriggerReaction("🧪", Color.FromRgb(243, 139, 168), PetExpression.Sweat, 2.4);
+                    SetSpeech($"{e.CountB} test merah! Yuk investigasi bareng 🔍");
                     break;
             }
 
@@ -866,41 +953,46 @@ namespace MyCodingPet.ToolWindows
                 return;
             }
 
-            var leveled = false;
-            PetStore.Mutate(s =>
-            {
-                s.Happiness += 6;
-                leveled = s.AddXp(5);
-            });
+            var leveled = PetStore.RecordPat();
             _squashYSpring.Impulse(-4.6);
             _sprite.ImpulseSecondary(85.0, 0);
             _particles.EmitHearts(_petX + 38, 70, 6);
-            if (leveled) _particles.EmitConfetti(_petX + 38, 68, 14);
+            if (leveled)
+            {
+                _particles.EmitConfetti(_petX + 38, 68, 14);
+                PetSoundService.PlayLevelUp();
+            }
+            else
+            {
+                PetSoundService.PlayPat();
+            }
 
             TriggerReaction("♥", Color.FromRgb(243, 139, 168), PetExpression.Love, 1.4);
             SetSpeech(leveled
                 ? $"Hehe makasih elusannya! LEVEL UP ke Level {PetStore.State.Level}! ♥"
-                : "Hehe, enak banget dielus! Semangat ngodingnya ♥ (+5 XP)");
+                : "Hehe, enak banget dielus! Semangat ngodingnya ♥ (+5 XP, +2 🪙)");
         }
 
         private void FeedButton_Click(object sender, RoutedEventArgs e)
         {
             WakeUpIfNapping();
-            var leveled = false;
-            PetStore.Mutate(s =>
-            {
-                s.Hunger += 25;
-                s.Happiness += 5;
-                leveled = s.AddXp(8);
-            });
+            var leveled = PetStore.RecordFeed();
             _squashYSpring.Impulse(-4.8);
             _particles.EmitHearts(_petX + 38, 72, 4);
-            if (leveled) _particles.EmitConfetti(_petX + 38, 68, 14);
+            if (leveled)
+            {
+                _particles.EmitConfetti(_petX + 38, 68, 14);
+                PetSoundService.PlayLevelUp();
+            }
+            else
+            {
+                PetSoundService.PlayPat();
+            }
 
             TriggerReaction("🍖", Color.FromRgb(166, 227, 161), PetExpression.Happy, 1.5);
             SetSpeech(leveled
                 ? $"Nyam nyam! Kenyang dan LEVEL UP ke Level {PetStore.State.Level}!"
-                : "Nyam nyam! Makasih makanannya! (+8 XP)");
+                : "Nyam nyam! Makasih makanannya! (+8 XP, +2 🪙)");
         }
 
         private void PlayButton_Click(object sender, RoutedEventArgs e)
@@ -994,7 +1086,10 @@ namespace MyCodingPet.ToolWindows
             PetStore.Mutate(s =>
             {
                 s.Species = (int)species;
-                s.Name = defaultName;
+                if (!s.CustomNameSet)
+                {
+                    s.Name = defaultName;
+                }
             });
             _squashYSpring.Impulse(-4.5);
             switch (species)
@@ -1080,7 +1175,8 @@ namespace MyCodingPet.ToolWindows
             {
                 _focusRunning = false;
                 _focusBreakMode = false;
-                _focusRemainingSec = 25 * 60;
+                PetStore.IsPomodoroActive = false;
+                _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
                 _focusTimer.Stop();
                 SetSpeech("🍅 Focus timer dihentikan.");
             }
@@ -1088,9 +1184,10 @@ namespace MyCodingPet.ToolWindows
             {
                 _focusRunning = true;
                 _focusBreakMode = false;
-                _focusRemainingSec = 25 * 60;
+                PetStore.IsPomodoroActive = true;
+                _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
                 _focusTimer.Start();
-                SetSpeech("🍅 Pomodoro 25 menit dimulai! Fokus ngoding ya (+20 XP kalau tuntas).");
+                SetSpeech($"🍅 Pomodoro {PetStore.State.PomodoroWorkMinutes} menit dimulai! Fokus ngoding ya (+20 XP & +20 🪙 kalau tuntas).");
             }
             RefreshUi();
         }
@@ -1099,6 +1196,7 @@ namespace MyCodingPet.ToolWindows
         {
             if (!PetStore.State.Enabled || !_focusRunning)
             {
+                PetStore.IsPomodoroActive = false;
                 _focusTimer.Stop();
                 return;
             }
@@ -1108,29 +1206,25 @@ namespace MyCodingPet.ToolWindows
             {
                 if (!_focusBreakMode)
                 {
-                    var leveledUp = false;
-                    PetStore.Mutate(s =>
-                    {
-                        s.TouchDailyStreak();
-                        s.Happiness += 10;
-                        leveledUp = s.AddXp(20);
-                    });
+                    var leveledUp = PetStore.RecordPomodoroCompleted();
                     _particles.EmitConfetti(_petX + 38, 64, 16);
+                    PetSoundService.PlayPomodoroDone();
                     TriggerReaction("🍅", Color.FromRgb(166, 227, 161), PetExpression.Excited, 2.5);
 
                     _focusBreakMode = true;
-                    _focusRemainingSec = 5 * 60;
+                    _focusRemainingSec = PetStore.State.PomodoroBreakMinutes * 60;
                     SetSpeech(leveledUp
-                        ? $"🍅 Fokus 25m selesai (+20 XP & LEVEL UP Lv {PetStore.State.Level})! Istirahat 5 menit ☕"
-                        : "🍅 Fokus 25m selesai! (+20 XP) Waktunya istirahat 5 menit ☕");
+                        ? $"🍅 Fokus selesai (+20 XP, +20 🪙 & LEVEL UP Lv {PetStore.State.Level})! Istirahat {PetStore.State.PomodoroBreakMinutes} menit ☕"
+                        : $"🍅 Fokus selesai! (+20 XP, +20 🪙) Waktunya istirahat {PetStore.State.PomodoroBreakMinutes} menit ☕");
                 }
                 else
                 {
                     _focusRunning = false;
                     _focusBreakMode = false;
-                    _focusRemainingSec = 25 * 60;
+                    PetStore.IsPomodoroActive = false;
+                    _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
                     _focusTimer.Stop();
-                    SetSpeech("☕ Istirahat 5 menit selesai! Klik 🍅 Fokus kalau siap sesi baru.");
+                    SetSpeech($"☕ Istirahat {PetStore.State.PomodoroBreakMinutes} menit selesai! Klik 🍅 Fokus kalau siap sesi baru.");
                 }
             }
 
@@ -1147,8 +1241,138 @@ namespace MyCodingPet.ToolWindows
             }
             else
             {
-                FocusButton.Content = "🍅 Fokus 25m";
+                FocusButton.Content = $"🍅 Fokus {PetStore.State.PomodoroWorkMinutes}m";
             }
+        }
+
+        private void OnEyeCareTick(object sender, EventArgs e)
+        {
+            if (!PetStore.State.Enabled || !PetStore.State.EyeBreakReminderEnabled || PetStore.IsQuietFocus)
+            {
+                return;
+            }
+
+            TriggerReaction("👀", Color.FromRgb(137, 220, 235), PetExpression.Relieved, 3.0);
+            SetSpeech("👀 Aturan 20-20-20: lihat objek jauh 20 detik, minum air, & stretch bahu yuk! 💧");
+        }
+
+        private void PomodoroPresetButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s =>
+            {
+                if (s.PomodoroWorkMinutes <= 15)
+                {
+                    s.PomodoroWorkMinutes = 25;
+                    s.PomodoroBreakMinutes = 5;
+                }
+                else if (s.PomodoroWorkMinutes <= 25)
+                {
+                    s.PomodoroWorkMinutes = 50;
+                    s.PomodoroBreakMinutes = 10;
+                }
+                else
+                {
+                    s.PomodoroWorkMinutes = 15;
+                    s.PomodoroBreakMinutes = 3;
+                }
+            });
+
+            if (!_focusRunning)
+            {
+                _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
+            }
+            SetSpeech($"⏱ Preset Pomodoro: {PetStore.State.PomodoroWorkMinutes}m fokus / {PetStore.State.PomodoroBreakMinutes}m istirahat.");
+        }
+
+        private void StartBreakButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!PetStore.State.Enabled) return;
+            _focusRunning = true;
+            _focusBreakMode = true;
+            PetStore.IsPomodoroActive = false;
+            _focusRemainingSec = PetStore.State.PomodoroBreakMinutes * 60;
+            _focusTimer.Start();
+            TriggerReaction("☕", Color.FromRgb(249, 226, 175), PetExpression.Relieved, 2.2);
+            SetSpeech($"☕ Istirahat {PetStore.State.PomodoroBreakMinutes} menit dimulai! Santai dulu yuk.");
+            RefreshUi();
+        }
+
+        private void EyeCareButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s => s.EyeBreakReminderEnabled = !s.EyeBreakReminderEnabled);
+            SetSpeech(PetStore.State.EyeBreakReminderEnabled
+                ? "👀 Pengingat mata 20-20-20 aktif tiap 20 menit!"
+                : "👀 Pengingat mata 20-20-20 dimatikan.");
+        }
+
+        private void CustomSkinButton_Click(object sender, RoutedEventArgs e)
+        {
+            var skins = CustomSkinLoader.LoadAll();
+            if (skins.Count == 0)
+            {
+                var dir = CustomSkinLoader.EnsureSampleSkin();
+                skins = CustomSkinLoader.LoadAll(dir);
+            }
+
+            if (skins.Count == 0)
+            {
+                SetSpeech("Belum ada custom skin JSON valid di folder skins.");
+                return;
+            }
+
+            var currentId = PetStore.State.ActiveCustomSkinId;
+            var curIdx = -1;
+            for (var i = 0; i < skins.Count; i++)
+            {
+                if (string.Equals(skins[i].Id, currentId, StringComparison.Ordinal))
+                {
+                    curIdx = i;
+                    break;
+                }
+            }
+
+            var nextId = curIdx + 1 < skins.Count ? skins[curIdx + 1].Id : string.Empty;
+            var nextName = curIdx + 1 < skins.Count ? $"{skins[curIdx + 1].Emoji} {skins[curIdx + 1].Name}" : "Bawaan";
+            PetStore.Mutate(s => s.ActiveCustomSkinId = nextId);
+            SetSpeech(string.IsNullOrEmpty(nextId)
+                ? "🧩 Kembali ke sprite bawaan!"
+                : $"🧩 Custom skin aktif: {nextName}!");
+        }
+
+        private void OpenSkinsFolderButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dir = CustomSkinLoader.EnsureSampleSkin();
+                Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
+                SetSpeech("📁 Folder skins dibuka! Edit/tambah JSON 16×9 di situ lalu klik 🧩 Skin.");
+            }
+            catch
+            {
+                SetSpeech("Gagal membuka folder skins.");
+            }
+        }
+
+        private void SyncCustomSkin()
+        {
+            var activeId = PetStore.State.ActiveCustomSkinId;
+            if (string.IsNullOrWhiteSpace(activeId))
+            {
+                _sprite.SetCustomSkin(null);
+                return;
+            }
+
+            var skins = CustomSkinLoader.LoadAll();
+            CustomPixelPetDefinition? match = null;
+            for (var i = 0; i < skins.Count; i++)
+            {
+                if (string.Equals(skins[i].Id, activeId, StringComparison.Ordinal))
+                {
+                    match = skins[i];
+                    break;
+                }
+            }
+            _sprite.SetCustomSkin(match);
         }
 
         private void ErrorReactButton_Click(object sender, RoutedEventArgs e)
@@ -1244,6 +1468,162 @@ namespace MyCodingPet.ToolWindows
             _celebrateRemaining = durationSec;
         }
 
+        private void RenameButton_Click(object sender, RoutedEventArgs e)
+        {
+            RenameBox.Text = PetStore.State.Name;
+            PetTitleText.Visibility = Visibility.Collapsed;
+            RenameButton.Visibility = Visibility.Collapsed;
+            RenameBox.Visibility = Visibility.Visible;
+            RenameBox.Focus();
+            RenameBox.SelectAll();
+        }
+
+        private void RenameBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                CommitRename();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                CancelRename();
+                e.Handled = true;
+            }
+        }
+
+        private void RenameBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (RenameBox.Visibility == Visibility.Visible)
+            {
+                CommitRename();
+            }
+        }
+
+        private void CommitRename()
+        {
+            var newName = (RenameBox.Text ?? string.Empty).Trim();
+            RenameBox.Visibility = Visibility.Collapsed;
+            PetTitleText.Visibility = Visibility.Visible;
+            RenameButton.Visibility = Visibility.Visible;
+
+            if (newName.Length > 0 && newName.Length <= 24)
+            {
+                PetStore.Mutate(s =>
+                {
+                    s.Name = newName;
+                    s.CustomNameSet = true;
+                });
+                SetSpeech($"Yeay! Mulai sekarang panggil aku {newName} ✨");
+            }
+        }
+
+        private void CancelRename()
+        {
+            RenameBox.Visibility = Visibility.Collapsed;
+            PetTitleText.Visibility = Visibility.Visible;
+            RenameButton.Visibility = Visibility.Visible;
+        }
+
+        private void FocusShieldButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s => s.FocusShieldEnabled = !s.FocusShieldEnabled);
+            if (PetStore.State.FocusShieldEnabled)
+            {
+                _particles.Clear();
+                SetSpeech("🛡 Mode Fokus Tenang aktif — pet duduk manis tanpa gangguan.");
+            }
+            else
+            {
+                SetSpeech("🛡 Mode Fokus Tenang dimatikan. Pet siap beraksi lagi! ✨");
+            }
+        }
+
+        private void AutoGhostButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s => s.AutoGhostMode = !s.AutoGhostMode);
+            SetSpeech(PetStore.State.AutoGhostMode
+                ? "👻 Auto-Ghost ON: pet otomatis memudar saat kursor/ketikan mendekat (Alt = click-through)."
+                : "👻 Auto-Ghost OFF: pet selalu tampil penuh di editor.");
+        }
+
+        private void SoundButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s => s.SoundEffectsEnabled = !s.SoundEffectsEnabled);
+            if (PetStore.State.SoundEffectsEnabled)
+            {
+                PetSoundService.PlayPat();
+                SetSpeech("🔊 Suara Cozy aktif! Chime lembut saat elus, build hijau, & level up.");
+            }
+            else
+            {
+                SetSpeech("🔇 Suara Cozy dimatikan.");
+            }
+        }
+
+        private void BuyHatButton_Click(object sender, RoutedEventArgs e)
+        {
+            var nextBuyable = PetNames.NextLockedBuyableHat(PetStore.State);
+            if (!nextBuyable.HasValue)
+            {
+                SetSpeech("Semua topi sudah terbuka! 🎉");
+                return;
+            }
+
+            var target = nextBuyable.Value;
+            var price = PetNames.HatPriceCoins(target);
+            var bought = false;
+            PetStore.Mutate(s => bought = PetNames.TryBuyHat(target, s));
+            if (bought)
+            {
+                PetSoundService.PlayCoin();
+                _particles.EmitConfetti(_petX + 38, 60, 12);
+                SetSpeech($"🛒 Berhasil beli {PetNames.HatLabel(target)} seharga {price} 🪙!");
+            }
+            else
+            {
+                SetSpeech($"Koin belum cukup untuk {PetNames.HatLabel(target)} (butuh {price} 🪙, punya {PetStore.State.Coins} 🪙).");
+            }
+        }
+
+        private void EditorSizeButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s => s.EditorSize = (s.EditorSize + 1) % 3);
+            var sizeLabel = PetNames.EditorSizeLabel((EditorPetSize)PetStore.State.EditorSize);
+            SetSpeech($"📐 Ukuran pet di editor diubah ke {sizeLabel}!");
+        }
+
+        private void ExportSaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new SaveFileDialog
+            {
+                Title = "Export MyCodingPet Save",
+                Filter = "JSON files (*.json)|*.json",
+                FileName = $"mycodingpet-backup-{DateTime.Now:yyyyMMdd}.json",
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                SetSpeech(PetStore.ExportState(dlg.FileName)
+                    ? "💾 Backup progres berhasil di-export!"
+                    : "Gagal meng-export file backup.");
+            }
+        }
+
+        private void ImportSaveButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Import MyCodingPet Save",
+                Filter = "JSON files (*.json)|*.json",
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                SetSpeech(PetStore.ImportState(dlg.FileName)
+                    ? "📂 Progres berhasil dipulihkan! Selamat datang kembali ✨"
+                    : "File JSON tidak valid atau gagal dibaca.");
+            }
+        }
+
         private void SetSpeech(string text)
         {
             SpeechText.Text = text;
@@ -1261,15 +1641,22 @@ namespace MyCodingPet.ToolWindows
             PowerButton.Background = state.Enabled ? PowerOnBg : PowerOffBg;
             PowerButton.BorderBrush = state.Enabled ? PowerOnBorder : PowerOffBorder;
 
+            var stage = PetNames.GetEvolutionStage(state.Level);
+            EvolutionText.Text = PetNames.EvolutionLabel(stage);
+            CoinsText.Text = $"🪙 {state.Coins}";
+            _sprite.SetEvolution(stage);
+
             var mood = !state.Enabled
                 ? "Paused · Mode Hemat (OFF)"
-                : _isNapping
-                    ? "Sleeping · Recharging"
-                    : state.Hunger < 30
-                        ? "Hungry · Need food"
-                        : state.Happiness >= 70
-                            ? "Happy · Ready to code"
-                            : "Okay · Pat me!";
+                : state.FocusShieldEnabled
+                    ? "Fokus Tenang (Shield) 🛡"
+                    : _isNapping
+                        ? "Sleeping · Recharging"
+                        : state.Hunger < 30
+                            ? "Hungry · Need food"
+                            : state.Happiness >= 70
+                                ? "Happy · Ready to code"
+                                : "Okay · Pat me!";
             MoodText.Text = $"Mood: {mood}";
 
             XpBar.Maximum = state.XpToNextLevel;
@@ -1308,7 +1695,40 @@ namespace MyCodingPet.ToolWindows
                 : $"{PetNames.HatEmoji(hat)} ({unlockedCount}/6)";
 
             ErrorReactButton.Content = state.ReactToErrors ? "🐛 Error: ON" : "🐛 Error: OFF";
-            LowPowerButton.Content = state.LowPowerMode ? "⚡ Ringan: ON (~25fps)" : "⚡ Ringan: OFF (60fps)";
+            LowPowerButton.Content = state.LowPowerMode ? "⚡ Ringan: ON" : "⚡ Ringan: OFF";
+            EditorSizeButton.Content = $"📐 Ukuran: {PetNames.EditorSizeLabel((EditorPetSize)state.EditorSize)}";
+            FocusShieldButton.Content = state.FocusShieldEnabled ? "🛡 Tenang: ON" : "🛡 Tenang: OFF";
+            AutoGhostButton.Content = state.AutoGhostMode ? "👻 Ghost: ON" : "👻 Ghost: OFF";
+            SoundButton.Content = state.SoundEffectsEnabled ? "🔊 Suara: ON" : "🔇 Suara: OFF";
+
+            state.EnsureDailyQuestsFresh(DateTime.Now);
+            var qSave = state.DailySaveQuestClaimed ? "✅" : $"{Math.Min(5, state.DailySavesProgress)}/5";
+            var qBuild = state.DailyBuildQuestClaimed ? "✅" : $"{Math.Min(3, state.DailyBuildsProgress)}/3";
+            var qFocus = state.DailyFocusQuestClaimed ? "✅" : $"{Math.Min(1, state.DailyPomodorosProgress)}/1";
+            DailyQuestsText.Text = $"Quest Hari Ini · Save {qSave} · Build {qBuild} · Fokus {qFocus}";
+
+            var nextBuy = PetNames.NextLockedBuyableHat(state);
+            if (nextBuy.HasValue)
+            {
+                var price = PetNames.HatPriceCoins(nextBuy.Value);
+                BuyHatButton.Content = $"🛒 Beli {PetNames.HatLabel(nextBuy.Value)} ({price} 🪙)";
+                BuyHatButton.IsEnabled = state.Coins >= price;
+            }
+            else
+            {
+                BuyHatButton.Content = "🎉 Semua Topi Sudah Terbuka!";
+                BuyHatButton.IsEnabled = false;
+            }
+
+            var achCount = state.UnlockedAchievements?.Count ?? 0;
+            AchievementsText.Text = $"🏆 Achievement: {achCount}/{PetAchievementCatalog.All.Count} · 📦 Commit/TFS: {state.TotalCommits} · 🚀 Push: {state.TotalPushes} · 🧪 Test OK: {state.TotalTestsPassedRuns}";
+
+            HeatmapText.Text = state.BuildHeatmapSummary(DateTime.Now, 28);
+            PomodoroPresetButton.Content = $"⏱ {state.PomodoroWorkMinutes}m/{state.PomodoroBreakMinutes}m";
+            EyeCareButton.Content = state.EyeBreakReminderEnabled ? "👀 20m: ON" : "👀 20m: OFF";
+            CustomSkinButton.Content = string.IsNullOrWhiteSpace(state.ActiveCustomSkinId)
+                ? "🧩 Skin: Bawaan"
+                : $"🧩 {state.ActiveCustomSkinId}";
             UpdateFocusButtonLabel();
 
             var cozyTheme = (CozyTheme)state.Theme;

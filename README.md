@@ -2,7 +2,20 @@
 
 Extension Visual Studio 2022 (64-bit) berbentuk **coding pet interaktif** di dalam Tool Window (`View > Other Windows > My Coding Pet`), dirancang khusus dengan `AllUsers="false"` dan `DeployExtension="false"` agar bisa dipasang **secara manual tanpa VSIXInstaller.exe dan tanpa hak Administrator** (Opsi 2).
 
-## Fitur Utama (v2.0.0 — 60fps Spring Physics, Expressive Acting & Unlockable Hats)
+## Fitur Utama (v3.0.0 — TFS/Git VCS Awareness, Exception Detective, Custom Skins & Health)
+- **Kesadaran IDE, TFS/TFVC & Git (Baru di v3.0.0):**
+  - **TFS/TFVC Check-in & Git Commit/Push:** Pet otomatis bersorak & memberi XP/koin saat TFS check-in, Git commit, atau push (termasuk TFS Git / Azure DevOps) lewat Output Pane & `.git/logs`.
+  - **Exception Detective & Test Explorer:** Mode detektif spesifik per jenis exception (`NullReference`, `Timeout`, `SqlException`, dll.), reaksi hasil Test Explorer, dan pengingat warning/TODO.
+  - **Custom 16×9 Pixel Skins & Dashboard Kesehatan:** Muat skin JSON dari `%LocalAppData%\MyCodingPet\skins\`, pantau heatmap 28 hari, pengingat mata 20-20-20, preset Pomodoro (`15/25/50m`), dan `Tools > Options > My Coding Pet`.
+- **Ekonomi Koin (`🪙`), Quest Harian, Achievement & Evolusi (Baru di v2.5.0):**
+  - Dapatkan koin dari aktivitas coding & interaksi pet, selesaikan 3 Quest Harian, buka 8 Achievement, dan beli topi di toko mini.
+  - **Visual Tier Evolution:** `🥚 Baby` → `🐾 Dewasa` → `✨ Star` (sparkle aura) → `👑 Legend` (golden halo).
+- **Kenyamanan Editor & Personalisasi (Baru di v2.5.0):**
+  - **Auto-Ghost (`👻`)** memudar otomatis saat kursor/ketikan mendekat (+ tahan `Alt` untuk *click-through*), **Mode Fokus Tenang (`🛡`)**, **Ukuran Pet (`S/M/L`)**, **Rename Pet Kustom (`✏`)**, **Quip Khas Per-Spesies**, **Cozy SFX Opsional (`🔊`)**, dan **Export/Import Save JSON**.
+- **Fondasi Aman, Anti-Farm XP & Teruji (Baru di v2.1.0):**
+  - *Atomic Save & Backup:* state disimpan lewat `.tmp` → replace, file korup otomatis di-backup ke `.bak`, lengkap dengan `SchemaVersion` migrasi dan logging ke `ActivityLog` VS.
+  - *Anti-Farm XP (`XpRewardGuard`):* cooldown save per-file (`90s`) & global (`15s`), mengabaikan `Clean`, dan maksimal 1 reward per sesi build.
+  - *Unit Test & CI:* logika domain dipisah ke `MyCodingPet.Core` (`net472;net10.0`) dengan test xUnit di `MyCodingPet.Tests` dan workflow GitHub Actions.
 - **60fps VSync & Zero-Layout Thrashing:**
   - Loop animasi memakai `CompositionTarget.Rendering` (VSync 60fps) dengan *adaptive throttling* ke ~25fps di **Mode Ringan (`⚡ Ringan: ON`)**, ~6fps saat tidur tanpa partikel, dan `0` render hook saat dimatikan (`⏻ OFF`).
   - Seluruh pergerakan pet, speech bubble, dan partikel memakai `TranslateTransform` / `ScaleTransform` / `RotateTransform` tanpa `Canvas.SetLeft/Top` per-frame dan seluruh brush di-*freeze* agar bebas *layout thrashing* dan minim GC.
@@ -33,13 +46,19 @@ Extension Visual Studio 2022 (64-bit) berbentuk **coding pet interaktif** di dal
 
 ---
 
-## Cara Build `.vsix`
-1. Buka `MyCodingPet.sln` di **Visual Studio 2022** (pastikan workload *Visual Studio extension development* terpasang, atau cukup NuGet restore `Microsoft.VSSDK.BuildTools`).
-2. Pilih konfigurasi **Release**, lalu **Build Solution** (`Ctrl+Shift+B`).
-3. File hasil build akan muncul di:
-   `MyCodingPet\bin\Release\net472\MyCodingPet.vsix`
+## Cara Build `.vsix` (Jalur Resmi)
+Gunakan script CLI resmi agar seluruh aset (`MyCodingPet.dll`, `MyCodingPet.Core.dll`, `MyCodingPet.pkgdef`, `icon.png`, `manifest.json`, `catalog.json`) terkemas lengkap:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-vsix.ps1
+```
+Output Release akan tersimpan di `release\MyCodingPet.vsix`.
 
-*(Catatan: `<DeployExtension>false</DeployExtension>` sudah diset agar proses build tidak memicu `VSIXInstaller.exe` / UAC.)*
+Untuk menjalankan unit test:
+```powershell
+dotnet test .\MyCodingPet.Tests\MyCodingPet.Tests.csproj -c Release
+```
+
+*(Catatan: `<DeployExtension>false</DeployExtension>` sudah diset agar proses build tidak memicu `VSIXInstaller.exe` / UAC. Target manifest `[17.0,19.0)` `amd64`, telah diuji di Visual Studio 2022 17.x.)*
 
 ---
 
