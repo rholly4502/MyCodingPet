@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema/2011/design">
+  <Metadata>
+    <Identity Id="MyCodingPet.rholly4502.8c4f1d2e-9a7b-4e31-b502-6f9c12a8e411" Version="2.0.0" Language="en-US" Publisher="Rholly" />
+    <DisplayName>My Coding Pet</DisplayName>
+    <Description xml:space="preserve">Silky 60fps VSync &amp; cozy interactive coding pet party for Visual Studio. Features spring physics, anticipation &amp; follow-through acting, smooth eye gaze, 20 expressions, unlockable hats, debugger detective mode, custom party picker, live error reaction, Pomodoro timer, and 3 cozy themes — per-user install (no Admin required).</Description>
+    <Tags>pet, companion, cozy, fun, productivity, toolwindow</Tags>
+    <Icon>icon.png</Icon>
+  </Metadata>
+  <!-- AllUsers="false" wajib agar bisa dipasang per-user tanpa VSIXInstaller / Admin -->
+  <Installation AllUsers="false" InstalledByMsi="false">
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.0,19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+    <InstallationTarget Id="Microsoft.VisualStudio.Pro" Version="[17.0,19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+    <InstallationTarget Id="Microsoft.VisualStudio.Enterprise" Version="[17.0,19.0)">
+      <ProductArchitecture>amd64</ProductArchitecture>
+    </InstallationTarget>
+  </Installation>
+  <Dependencies>
+    <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" d:Source="Manual" Version="[4.7.2,)" />
+  </Dependencies>
+  <Prerequisites>
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[17.0,19.0)" DisplayName="Visual Studio core editor" />
+  </Prerequisites>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.VsPackage" d:Source="Project" d:ProjectName="%CurrentProject%" Path="|%CurrentProject%;PkgdefProjectOutputGroup|" />
+    <Asset Type="Microsoft.VisualStudio.MefComponent" Path="MyCodingPet.dll" />
+  </Assets>
+</PackageManifest>

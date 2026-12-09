@@ -1,0 +1,354 @@
+<UserControl x:Class="MyCodingPet.ToolWindows.PetToolWindowControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="520" d:DesignWidth="310"
+             Background="#1E1E2E"
+             Foreground="#CDD6F4"
+             FontFamily="Segoe UI">
+
+    <UserControl.Resources>
+        <Style x:Key="ActionButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#313244" />
+            <Setter Property="Foreground" Value="#CDD6F4" />
+            <Setter Property="BorderBrush" Value="#45475A" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,6" />
+            <Setter Property="Margin" Value="2.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#45475A" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#89B4FA" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#585B70" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SpeciesChipStyle" TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+            <Setter Property="Padding" Value="4,5" />
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+
+        <Style x:Key="StatBarStyle" TargetType="ProgressBar">
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="Background" Value="#313244" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+
+        <Style x:Key="CozyExpanderStyle" TargetType="Expander">
+            <Setter Property="Foreground" Value="#A6ADC8" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,2,0,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="12">
+            <!-- Header: Pet Name, Species, Master Power & Level -->
+            <Grid Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="PetTitleText"
+                               Text="Mochi (Cat)"
+                               FontSize="16"
+                               FontWeight="Bold"
+                               Foreground="#F5E0DC" />
+                    <TextBlock x:Name="MoodText"
+                               Text="Mood: Happy · Ready to code"
+                               FontSize="11"
+                               Foreground="#A6ADC8" />
+                </StackPanel>
+                <Button x:Name="PowerButton"
+                        Grid.Column="1"
+                        Content="⏻ ON"
+                        Style="{StaticResource ActionButtonStyle}"
+                        Padding="8,4"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        ToolTip="Nyalakan / Matikan MyCodingPet tanpa disable extension"
+                        Click="PowerButton_Click" />
+                <Border Grid.Column="2"
+                        Background="#313244"
+                        BorderBrush="#89B4FA"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="LevelText"
+                               Text="LVL 1"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Foreground="#89B4FA" />
+                </Border>
+            </Grid>
+
+            <!-- Speech Bubble with smooth pop-in -->
+            <Border x:Name="SpeechBorder"
+                    Background="#313244"
+                    BorderBrush="#45475A"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,7"
+                    Margin="0,0,0,8"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <ScaleTransform x:Name="SpeechScale" ScaleX="1" ScaleY="1" />
+                </Border.RenderTransform>
+                <TextBlock x:Name="SpeechText"
+                           Text="Halo! Klik aku untuk elus, double-klik untuk trik, atau klik panggung untuk lempar bola 🎾!"
+                           TextWrapping="Wrap"
+                           FontSize="12"
+                           Foreground="#E6E9EF" />
+            </Border>
+
+            <!-- Interactive Animated Stage (click background to toss ball!) -->
+            <Border x:Name="StageBorder"
+                    Background="#181825"
+                    BorderBrush="#45475A"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Height="162"
+                    ClipToBounds="True"
+                    Margin="0,0,0,8">
+                <Grid>
+                    <!-- Subtle ambient stars in backdrop -->
+                    <TextBlock Text="✦" FontSize="9" Foreground="#44FFFFFF" Margin="18,14,0,0" IsHitTestVisible="False" />
+                    <TextBlock Text="✧" FontSize="8" Foreground="#44FFFFFF" HorizontalAlignment="Right" Margin="0,22,28,0" IsHitTestVisible="False" />
+                    <TextBlock Text="⋆" FontSize="11" Foreground="#33FFFFFF" HorizontalAlignment="Center" Margin="34,10,0,0" IsHitTestVisible="False" />
+
+                    <!-- Cozy theme props along floor -->
+                    <TextBlock x:Name="StageDecorText"
+                               Text="🌾    ✿          🌱     ❀"
+                               FontSize="12"
+                               Opacity="0.72"
+                               VerticalAlignment="Bottom"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,28"
+                               IsHitTestVisible="False" />
+
+                    <!-- Floor line -->
+                    <Border x:Name="StageFloor"
+                            VerticalAlignment="Bottom"
+                            Height="28"
+                            Background="#24273A"
+                            BorderBrush="#363A4F"
+                            BorderThickness="0,1,0,0"
+                            IsHitTestVisible="False" />
+
+                    <Canvas x:Name="PetStage"
+                            Background="Transparent"
+                            Cursor="Cross"
+                            ToolTip="Klik area panggung untuk lempar bola 🎾"
+                            SizeChanged="PetStage_SizeChanged"
+                            MouseMove="PetStage_MouseMove"
+                            MouseLeave="PetStage_MouseLeave"
+                            MouseLeftButtonDown="PetStage_MouseLeftButtonDown">
+                        <!-- Particles layer -->
+                        <Canvas x:Name="ParticleCanvas" IsHitTestVisible="False" />
+
+                        <!-- Bouncing Toy Ball (zero-layout TranslateTransform) -->
+                        <TextBlock x:Name="ToyBall"
+                                   Text="🎾"
+                                   FontSize="16"
+                                   Canvas.Left="0"
+                                   Canvas.Top="0"
+                                   Visibility="Collapsed"
+                                   IsHitTestVisible="False">
+                            <TextBlock.RenderTransform>
+                                <TranslateTransform x:Name="ToyBallTransform" X="0" Y="0" />
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+
+                        <!-- Pet Sprite Container (zero-layout X/Y via PetBounceTransform) -->
+                        <Grid x:Name="PetSpriteContainer"
+                              Width="76"
+                              Height="76"
+                              Canvas.Left="0"
+                              Canvas.Top="64"
+                              Cursor="Hand"
+                              ToolTip="Klik: Elus ♥ · Double-klik: Trik ✨"
+                              MouseEnter="PetSpriteContainer_MouseEnter"
+                              MouseLeave="PetSpriteContainer_MouseLeave"
+                              MouseLeftButtonDown="PetSpriteContainer_MouseLeftButtonDown">
+                            <Grid.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="PetFlipTransform" ScaleX="1" ScaleY="1" CenterX="38" CenterY="38" />
+                                    <ScaleTransform x:Name="PetSquashTransform" ScaleX="1" ScaleY="1" CenterX="38" CenterY="76" />
+                                    <RotateTransform x:Name="PetTrickRotate" Angle="0" CenterX="38" CenterY="38" />
+                                    <TranslateTransform x:Name="PetBounceTransform" X="90" Y="0" />
+                                </TransformGroup>
+                            </Grid.RenderTransform>
+                            <ContentControl x:Name="SpriteHost" IsHitTestVisible="False" />
+                        </Grid>
+                    </Canvas>
+
+                    <!-- Paused overlay when master switch is OFF -->
+                    <Border x:Name="PausedBanner"
+                            Background="#CC11111B"
+                            Visibility="Collapsed"
+                            IsHitTestVisible="False">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="💤 MyCodingPet Dimatikan (OFF)"
+                                       FontSize="13"
+                                       FontWeight="Bold"
+                                       Foreground="#F5E0DC"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="Klik ⏻ ON/OFF di atas untuk mengaktifkan lagi"
+                                       FontSize="10.5"
+                                       Foreground="#A6ADC8"
+                                       Margin="0,3,0,0"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Quick 1-Click Species Selector (3x3 balanced grid, right-click toggles party!) -->
+            <UniformGrid Columns="3" Margin="0,0,0,6">
+                <Button x:Name="CatChip" Tag="0" Content="🐱 Mochi" Style="{StaticResource SpeciesChipStyle}" Click="SelectCat_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="FoxChip" Tag="1" Content="🦊 Fox" Style="{StaticResource SpeciesChipStyle}" Click="SelectFox_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="BotChip" Tag="2" Content="🤖 Bot" Style="{StaticResource SpeciesChipStyle}" Click="SelectBot_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="ClaudeChip" Tag="3" Content="✳ Claude" Style="{StaticResource SpeciesChipStyle}" Click="SelectClaude_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="ClawdChip" Tag="4" Content="👾 Clawd" Style="{StaticResource SpeciesChipStyle}" Click="SelectClawd_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="VoltyChip" Tag="5" Content="⚡ Volty" Style="{StaticResource SpeciesChipStyle}" Click="SelectVolty_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="KuroChip" Tag="6" Content="🐈 Kuro" Style="{StaticResource SpeciesChipStyle}" Click="SelectKuro_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="SproutChip" Tag="7" Content="🌱 Sprout" Style="{StaticResource SpeciesChipStyle}" Click="SelectSprout_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                <Button x:Name="FinnyChip" Tag="8" Content="🤿 Finny" Style="{StaticResource SpeciesChipStyle}" Click="SelectFinny_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+            </UniformGrid>
+
+            <!-- Interactive Action Buttons -->
+            <UniformGrid Columns="2" Margin="0,0,0,4">
+                <Button x:Name="FeedButton" Content="🍖 Feed" Style="{StaticResource ActionButtonStyle}" Click="FeedButton_Click" />
+                <Button x:Name="PlayButton" Content="🎾 Lempar Bola" Style="{StaticResource ActionButtonStyle}" Click="PlayButton_Click" />
+                <Button x:Name="DanceButton" Content="💃 Dance" Style="{StaticResource ActionButtonStyle}" Click="DanceButton_Click" />
+                <Button x:Name="NapButton" Content="💤 Nap" Style="{StaticResource ActionButtonStyle}" Click="NapButton_Click" />
+            </UniformGrid>
+
+            <!-- Quick Cozy Controls (Hats, Theme, Pomodoro) -->
+            <UniformGrid Columns="3" Margin="0,0,0,4">
+                <Button x:Name="HatButton"
+                        Content="🎩 Topi (1/6)"
+                        Style="{StaticResource ActionButtonStyle}"
+                        ToolTip="Ganti topi / aksesoris yang sudah terbuka dari Level &amp; Streak"
+                        Click="HatButton_Click" />
+                <Button x:Name="ThemeButton"
+                        Content="🎨 🌾 Meadow"
+                        Style="{StaticResource ActionButtonStyle}"
+                        Click="ThemeButton_Click" />
+                <Button x:Name="FocusButton"
+                        Content="🍅 Fokus 25m"
+                        Style="{StaticResource ActionButtonStyle}"
+                        ToolTip="Pomodoro Fokus 25 menit (+20 XP saat selesai)"
+                        Click="FocusButton_Click" />
+            </UniformGrid>
+
+            <!-- Collapsible Editor & Party Settings -->
+            <Expander Header="⚙ Pengaturan Editor &amp; Party"
+                      Style="{StaticResource CozyExpanderStyle}"
+                      IsExpanded="True">
+                <StackPanel Margin="0,4,0,0">
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="ToggleRoamingButton"
+                                Content="🏃 Roaming: ON"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="ToggleRoamingButton_Click" />
+                        <Button x:Name="TogglePerchButton"
+                                Content="🪜 Baris: ON"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="TogglePerchButton_Click" />
+                        <Button x:Name="ToggleClimbButton"
+                                Content="🧗 Panjat: ON"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="ToggleClimbButton_Click" />
+                        <Button x:Name="PartyButton"
+                                Content="👥 Party: 3"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="PartyButton_Click" />
+                        <Button x:Name="PickPartyButton"
+                                Content="✨ Pilih Party"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Pilih karakter mana saja yang muncul di Party"
+                                Click="PickPartyButton_Click" />
+                        <Button x:Name="ErrorReactButton"
+                                Content="🐛 Error: ON"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Pet lari ke baris error merah di editor"
+                                Click="ErrorReactButton_Click" />
+                    </UniformGrid>
+                    <Button x:Name="LowPowerButton"
+                            Content="⚡ Ringan: OFF (60fps)"
+                            Style="{StaticResource ActionButtonStyle}"
+                            ToolTip="Mode hemat CPU/baterai (~25fps &amp; tanpa partikel latar)"
+                            Click="LowPowerButton_Click" />
+                </StackPanel>
+            </Expander>
+
+            <!-- XP Progress -->
+            <Grid Margin="0,0,0,4">
+                <TextBlock Text="XP Progress" FontSize="11" Foreground="#A6ADC8" />
+                <TextBlock x:Name="XpText" Text="0 / 100 XP" FontSize="11" Foreground="#89B4FA" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar x:Name="XpBar" Style="{StaticResource StatBarStyle}" Foreground="#89B4FA" Margin="0,0,0,10" />
+
+            <!-- Pet Stats -->
+            <Grid Margin="0,0,0,3">
+                <TextBlock Text="Hunger" FontSize="11" Foreground="#A6ADC8" />
+                <TextBlock x:Name="HungerText" Text="85%" FontSize="11" Foreground="#A6E3A1" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar x:Name="HungerBar" Style="{StaticResource StatBarStyle}" Foreground="#A6E3A1" Margin="0,0,0,7" />
+
+            <Grid Margin="0,0,0,3">
+                <TextBlock Text="Happiness" FontSize="11" Foreground="#A6ADC8" />
+                <TextBlock x:Name="HappinessText" Text="90%" FontSize="11" Foreground="#F38BA8" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar x:Name="HappinessBar" Style="{StaticResource StatBarStyle}" Foreground="#F38BA8" Margin="0,0,0,7" />
+
+            <Grid Margin="0,0,0,3">
+                <TextBlock Text="Energy" FontSize="11" Foreground="#A6ADC8" />
+                <TextBlock x:Name="EnergyText" Text="90%" FontSize="11" Foreground="#F9E2AF" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar x:Name="EnergyBar" Style="{StaticResource StatBarStyle}" Foreground="#F9E2AF" Margin="0,0,0,12" />
+
+            <!-- IDE Activity Counters -->
+            <Border Background="#181825"
+                    BorderBrush="#313244"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="8,6">
+                <TextBlock x:Name="ActivityCounterText"
+                           Text="Saves: 0  ·  Build OK: 0  ·  🔥 0d"
+                           FontSize="11"
+                           Foreground="#9399B2"
+                           HorizontalAlignment="Center" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

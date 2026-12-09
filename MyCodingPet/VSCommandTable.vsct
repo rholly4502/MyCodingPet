@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <Extern href="stdidcmd.h" />
+  <Extern href="vsshlids.h" />
+
+  <Commands package="guidMyCodingPetPackage">
+    <Buttons>
+      <Button guid="guidMyCodingPetCmdSet" id="ShowPetWindowCommandId" priority="0x0100" type="Button">
+        <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
+        <Strings>
+          <ButtonText>My Coding Pet</ButtonText>
+        </Strings>
+      </Button>
+      <Button guid="guidMyCodingPetCmdSet" id="TogglePetEnabledCommandId" priority="0x0101" type="Button">
+        <Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
+        <Strings>
+          <ButtonText>Toggle My Coding Pet (ON/OFF)</ButtonText>
+        </Strings>
+      </Button>
+    </Buttons>
+  </Commands>
+
+  <Symbols>
+    <GuidSymbol name="guidMyCodingPetPackage" value="{7E4A1C2B-8D3F-4E91-A6C0-5B2F1D8E3A90}" />
+    <GuidSymbol name="guidMyCodingPetCmdSet" value="{A1B2C3D4-5E6F-4789-90AB-CDEF12345678}">
+      <IDSymbol name="ShowPetWindowCommandId" value="0x0100" />
+      <IDSymbol name="TogglePetEnabledCommandId" value="0x0101" />
+    </GuidSymbol>
+  </Symbols>
+</CommandTable>
