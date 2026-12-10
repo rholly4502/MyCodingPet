@@ -52,6 +52,8 @@ namespace MyCodingPet.Adornments
         private double _lastMouseX;
         private double _lastMouseY;
         private double _lastMouseMoveSec = -20.0;
+        private double _lastEditSec = -20.0;
+        private int _appliedEditorSize = -1;
 
         private double _lastTypingXpSec = -10.0;
         private double _lastFlowCheerSec = -20.0;
@@ -59,6 +61,7 @@ namespace MyCodingPet.Adornments
         private bool _hadErrorsLastCheck;
         private int _lastErrorLine = -1;
         private double _lastErrorReactSec = -20.0;
+        private double _lastWarningMoodSec = -90.0;
 
         public EditorPetHost(IWpfTextView view, IViewTagAggregatorFactoryService? tagAggregatorFactory = null)
         {
@@ -128,6 +131,7 @@ namespace MyCodingPet.Adornments
 
             PetEventHub.ActivityOccurred += OnIdeActivity;
             PetStore.Changed += OnStoreChanged;
+            PetStore.MilestoneAnnounced += OnMilestoneAnnounced;
 
             _lastFrameSec = _clock.Elapsed.TotalSeconds;
             UpdateVisibilityAndTimer();
@@ -156,6 +160,7 @@ namespace MyCodingPet.Adornments
 
             PetEventHub.ActivityOccurred -= OnIdeActivity;
             PetStore.Changed -= OnStoreChanged;
+            PetStore.MilestoneAnnounced -= OnMilestoneAnnounced;
 
             for (var i = 0; i < _agents.Count; i++)
             {
@@ -194,8 +199,9 @@ namespace MyCodingPet.Adornments
         private void SyncAgents()
         {
             var desiredSpecies = PetStore.State.GetActiveParty();
+            var desiredSize = PetStore.State.EditorSize;
 
-            var needsRebuild = _agents.Count != desiredSpecies.Count;
+            var needsRebuild = _agents.Count != desiredSpecies.Count || _appliedEditorSize != desiredSize;
             if (!needsRebuild)
             {
                 for (var i = 0; i < desiredSpecies.Count; i++)
@@ -213,12 +219,16 @@ namespace MyCodingPet.Adornments
                 return;
             }
 
-            // Preserve existing agents where slot + species + role match
+            var forceRebuildAll = _appliedEditorSize != desiredSize;
+            _appliedEditorSize = desiredSize;
+
+            // Preserve existing agents where slot + species + role + size match
             var oldAgents = new List<EditorPetAgent>(_agents);
             _agents.Clear();
 
             var usedOld = new bool[oldAgents.Count];
             var vw = Math.Max(80.0, _view.ViewportWidth);
+            var editorSizeEnum = (EditorPetSize)desiredSize;
 
             for (var i = 0; i < desiredSpecies.Count; i++)
             {
@@ -226,7 +236,7 @@ namespace MyCodingPet.Adornments
                 var isLeader = i == 0;
                 EditorPetAgent? reused = null;
 
-                if (i < oldAgents.Count && !usedOld[i] &&
+                if (!forceRebuildAll && i < oldAgents.Count && !usedOld[i] &&
                     oldAgents[i].Species == sp && oldAgents[i].IsLeader == isLeader)
                 {
                     reused = oldAgents[i];
@@ -239,7 +249,9 @@ namespace MyCodingPet.Adornments
                 }
                 else
                 {
-                    var size = isLeader ? 34.0 : 28.0;
+                    var size = isLeader
+                        ? PetNames.GetEditorLeaderSizePx(editorSizeEnum)
+                        : PetNames.GetEditorCompanionSizePx(editorSizeEnum);
                     var spawnX = 18.0 + _rng.NextDouble() * Math.Max(20.0, vw - size - 36.0);
                     var agent = new EditorPetAgent(
                         _view,
@@ -262,6 +274,19 @@ namespace MyCodingPet.Adornments
                 {
                     oldAgents[i].Dispose();
                 }
+            }
+        }
+
+        private void OnMilestoneAnnounced(object sender, string message)
+        {
+            if (_view.IsClosed || !PetStore.State.Enabled || !PetStore.State.EditorOverlayEnabled || PetStore.State.FocusShieldEnabled)
+            {
+                return;
+            }
+
+            if (_agents.Count > 0)
+            {
+                _agents[0].CelebrateMilestone(message);
             }
         }
 
@@ -381,12 +406,15 @@ namespace MyCodingPet.Adornments
                 _errorTagAggregator == null ||
                 !PetStore.State.Enabled ||
                 !PetStore.State.EditorOverlayEnabled ||
-                !PetStore.State.ReactToErrors)
+                !PetStore.State.ReactToErrors ||
+                PetStore.IsQuietFocus)
             {
                 return;
             }
 
             var errorCount = 0;
+            var warningCount = 0;
+            var todoCount = 0;
             var firstLineNum = -1;
             var firstX = 0.0;
             var firstTopY = 0.0;
@@ -406,6 +434,10 @@ namespace MyCodingPet.Adornments
                     var errorType = mappingTag.Tag?.ErrorType;
                     if (!IsSevereErrorType(errorType))
                     {
+                        if (string.Equals(errorType, PredefinedErrorTypeNames.Warning, StringComparison.OrdinalIgnoreCase))
+                        {
+                            warningCount++;
+                        }
                         continue;
                     }
 
@@ -427,6 +459,16 @@ namespace MyCodingPet.Adornments
                         firstX = bounds.Left - _view.ViewportLeft;
                         firstTopY = viewLine.Top - _view.ViewportTop;
                         firstBottomY = viewLine.Bottom - _view.ViewportTop;
+                    }
+                }
+
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    var lineText = lines[i].Extent.GetText();
+                    if (lineText.IndexOf("TODO", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        lineText.IndexOf("FIXME", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        todoCount++;
                     }
                 }
             }
@@ -455,6 +497,15 @@ namespace MyCodingPet.Adornments
                 if (_agents.Count > 0)
                 {
                     _agents[0].CelebrateErrorFixed();
+                }
+            }
+            else if (errorCount == 0 && (warningCount + todoCount) >= 5 && _agents.Count > 0)
+            {
+                var now = _clock.Elapsed.TotalSeconds;
+                if (now - _lastWarningMoodSec >= 90.0)
+                {
+                    _lastWarningMoodSec = now;
+                    _agents[0].OnWarningMood(warningCount, todoCount);
                 }
             }
         }
@@ -493,6 +544,7 @@ namespace MyCodingPet.Adornments
             if (!CanReactToEditorInput()) return;
 
             var now = _clock.Elapsed.TotalSeconds;
+            _lastEditSec = now;
             _recentEditTimes.Enqueue(now);
             while (_recentEditTimes.Count > 0 && now - _recentEditTimes.Peek() > 3.0)
             {
@@ -596,13 +648,14 @@ namespace MyCodingPet.Adornments
             _particles.Update(dt);
 
             var hasMouseGaze = (now - _lastMouseMoveSec) < 3.5;
+            var recentlyTyped = (now - _lastEditSec) < 2.2;
             for (var i = 0; i < _agents.Count; i++)
             {
-                _agents[i].Step(now, dt, _map, hasMouseGaze, _lastMouseX, _lastMouseY);
+                _agents[i].Step(now, dt, _map, hasMouseGaze, _lastMouseX, _lastMouseY, recentlyTyped);
             }
 
             // Friendly social interaction when two pets meet on the same platform
-            if (_agents.Count > 1 && now >= _nextGreetAtSec)
+            if (_agents.Count > 1 && !PetStore.IsQuietFocus && now >= _nextGreetAtSec)
             {
                 CheckSocialGreet(now);
             }

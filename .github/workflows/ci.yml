@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore solution
+        run: dotnet restore MyCodingPet.sln
+
+      - name: Run unit tests
+        run: dotnet test MyCodingPet.Tests\MyCodingPet.Tests.csproj -c Release --no-restore
+
+      - name: Build Release VSIX
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\scripts\build-vsix.ps1
+          $hash = (Get-FileHash -Path .\release\MyCodingPet.vsix -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  MyCodingPet.vsix" | Out-File -FilePath .\release\MyCodingPet.vsix.sha256 -Encoding ascii
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyCodingPet-vsix
+          path: |
+            release/MyCodingPet.vsix
+            release/MyCodingPet.vsix.sha256
+          if-no-files-found: error

@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Generic;
+
+namespace MyCodingPet.Services
+{
+    public sealed class PetAchievement
+    {
+        public PetAchievement(string id, string title, string emoji, string description, int coinReward)
+        {
+            Id = id;
+            Title = title;
+            Emoji = emoji;
+            Description = description;
+            CoinReward = coinReward;
+        }
+
+        public string Id { get; }
+        public string Title { get; }
+        public string Emoji { get; }
+        public string Description { get; }
+        public int CoinReward { get; }
+    }
+
+    public static class PetAchievementCatalog
+    {
+        private static readonly PetAchievement[] Items =
+        {
+            new PetAchievement("first_save", "First Commit-Free Save", "💾", "Simpan file pertama kali", 15),
+            new PetAchievement("save_50", "Ctrl+S Artisan", "✍", "50 kali save produktif", 35),
+            new PetAchievement("save_100", "Century Saver", "📚", "100 kali save produktif", 60),
+            new PetAchievement("build_streak_5", "Green Streak", "🟢", "5× build hijau beruntun", 45),
+            new PetAchievement("build_25", "Build Master", "🏗", "25× total build sukses", 75),
+            new PetAchievement("streak_7", "Weekly Habit", "🔥", "7 hari coding streak", 100),
+            new PetAchievement("focus_3", "Deep Focus", "🍅", "Selesaikan 3 sesi Pomodoro", 60),
+            new PetAchievement("night_owl", "Night Owl", "🦉", "Ngoding antara jam 23:00–04:59", 30),
+            new PetAchievement("vcs_hero", "Ship It!", "🚀", "5× commit/TFS check-in atau push", 50),
+            new PetAchievement("test_champion", "Test Champion", "🧪", "5× test run lulus semua", 60),
+        };
+
+        public static IReadOnlyList<PetAchievement> All => Items;
+
+        public static List<PetAchievement> EvaluateAndUnlock(PetState state, DateTime localNow)
+        {
+            state.UnlockedAchievements ??= new List<string>();
+            var unlockedNow = new List<PetAchievement>();
+
+            for (var i = 0; i < Items.Length; i++)
+            {
+                var item = Items[i];
+                if (state.UnlockedAchievements.Contains(item.Id))
+                {
+                    continue;
+                }
+
+                if (IsSatisfied(item.Id, state, localNow))
+                {
+                    state.UnlockedAchievements.Add(item.Id);
+                    state.Coins += item.CoinReward;
+                    unlockedNow.Add(item);
+                }
+            }
+
+            return unlockedNow;
+        }
+
+        private static bool IsSatisfied(string id, PetState s, DateTime localNow) => id switch
+        {
+            "first_save" => s.TotalSaves >= 1,
+            "save_50" => s.TotalSaves >= 50,
+            "save_100" => s.TotalSaves >= 100,
+            "build_streak_5" => s.ConsecutiveBuildSuccesses >= 5,
+            "build_25" => s.TotalBuildsSucceeded >= 25,
+            "streak_7" => s.CodingStreakDays >= 7,
+            "focus_3" => s.TotalPomodorosCompleted >= 3,
+            "night_owl" => s.TotalSaves >= 1 && (localNow.Hour >= 23 || localNow.Hour < 5),
+            "vcs_hero" => (s.TotalCommits + s.TotalPushes) >= 5,
+            "test_champion" => s.TotalTestsPassedRuns >= 5,
+            _ => false,
+        };
+    }
+}

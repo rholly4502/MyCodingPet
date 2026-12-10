@@ -76,15 +76,50 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock x:Name="PetTitleText"
-                               Text="Mochi (Cat)"
-                               FontSize="16"
-                               FontWeight="Bold"
-                               Foreground="#F5E0DC" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="PetTitleText"
+                                   Text="Mochi (Cat)"
+                                   FontSize="15.5"
+                                   FontWeight="Bold"
+                                   Foreground="#F5E0DC"
+                                   VerticalAlignment="Center" />
+                        <TextBox x:Name="RenameBox"
+                                 Width="105"
+                                 FontSize="12.5"
+                                 Padding="4,1"
+                                 Background="#313244"
+                                 Foreground="#F5E0DC"
+                                 BorderBrush="#89B4FA"
+                                 Visibility="Collapsed"
+                                 VerticalAlignment="Center"
+                                 KeyDown="RenameBox_KeyDown"
+                                 LostFocus="RenameBox_LostFocus" />
+                        <Button x:Name="RenameButton"
+                                Content="✏"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Padding="4,1"
+                                Margin="4,0,0,0"
+                                FontSize="10.5"
+                                ToolTip="Beri nama kustom untuk pet kamu"
+                                Click="RenameButton_Click" />
+                    </StackPanel>
                     <TextBlock x:Name="MoodText"
                                Text="Mood: Happy · Ready to code"
                                FontSize="11"
                                Foreground="#A6ADC8" />
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <TextBlock x:Name="EvolutionText"
+                                   Text="🥚 Baby"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#A6E3A1"
+                                   Margin="0,0,8,0" />
+                        <TextBlock x:Name="CoinsText"
+                                   Text="🪙 0"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F9E2AF" />
+                    </StackPanel>
                 </StackPanel>
                 <Button x:Name="PowerButton"
                         Grid.Column="1"
@@ -252,12 +287,12 @@
                 <Button x:Name="NapButton" Content="💤 Nap" Style="{StaticResource ActionButtonStyle}" Click="NapButton_Click" />
             </UniformGrid>
 
-            <!-- Quick Cozy Controls (Hats, Theme, Pomodoro) -->
+            <!-- Quick Cozy Controls (Hats, Theme, Pomodoro, Shield, Ghost, Sound) -->
             <UniformGrid Columns="3" Margin="0,0,0,4">
                 <Button x:Name="HatButton"
                         Content="🎩 Topi (1/6)"
                         Style="{StaticResource ActionButtonStyle}"
-                        ToolTip="Ganti topi / aksesoris yang sudah terbuka dari Level &amp; Streak"
+                        ToolTip="Ganti topi / aksesoris yang sudah terbuka dari Level, Streak, atau Toko"
                         Click="HatButton_Click" />
                 <Button x:Name="ThemeButton"
                         Content="🎨 🌾 Meadow"
@@ -266,9 +301,105 @@
                 <Button x:Name="FocusButton"
                         Content="🍅 Fokus 25m"
                         Style="{StaticResource ActionButtonStyle}"
-                        ToolTip="Pomodoro Fokus 25 menit (+20 XP saat selesai)"
+                        ToolTip="Pomodoro Fokus 25 menit (+20 XP &amp; +20 🪙 saat selesai)"
                         Click="FocusButton_Click" />
+                <Button x:Name="FocusShieldButton"
+                        Content="🛡 Tenang: OFF"
+                        Style="{StaticResource ActionButtonStyle}"
+                        ToolTip="Mode Fokus Tenang: redam bubble &amp; partikel saat share screen"
+                        Click="FocusShieldButton_Click" />
+                <Button x:Name="AutoGhostButton"
+                        Content="👻 Ghost: ON"
+                        Style="{StaticResource ActionButtonStyle}"
+                        ToolTip="Auto-Ghost: pet memudar otomatis saat kursor/ketikan mendekat (tahan Alt = click-through)"
+                        Click="AutoGhostButton_Click" />
+                <Button x:Name="SoundButton"
+                        Content="🔇 Suara: OFF"
+                        Style="{StaticResource ActionButtonStyle}"
+                        ToolTip="Efek suara cozy opsional saat elus, build sukses, &amp; level up"
+                        Click="SoundButton_Click" />
             </UniformGrid>
+
+            <!-- Collapsible Daily Quests, Mini-Shop & Achievements -->
+            <Expander Header="🎯 Quest Harian, Toko &amp; Achievement"
+                      Style="{StaticResource CozyExpanderStyle}"
+                      IsExpanded="False">
+                <Border Background="#181825"
+                        BorderBrush="#313244"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="8"
+                        Margin="0,4,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="DailyQuestsText"
+                                   Text="Quest Hari Ini: Save 0/5 · Build 0/3 · Fokus 0/1"
+                                   FontSize="10.5"
+                                   Foreground="#CDD6F4"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,6" />
+                        <Button x:Name="BuyHatButton"
+                                Content="🛒 Beli 🎀 Ribbon (40 🪙)"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Margin="0,0,0,6"
+                                Click="BuyHatButton_Click" />
+                        <TextBlock x:Name="AchievementsText"
+                                   Text="Achievement: 0/8 terbuka"
+                                   FontSize="10.5"
+                                   Foreground="#A6ADC8"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Expander>
+
+            <!-- Collapsible Dashboard, Health & Custom Skins -->
+            <Expander Header="📊 Dashboard, Kesehatan &amp; Custom Skin"
+                      Style="{StaticResource CozyExpanderStyle}"
+                      IsExpanded="False">
+                <Border Background="#181825"
+                        BorderBrush="#313244"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="8"
+                        Margin="0,4,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="HeatmapText"
+                                   Text="░░░░░░░░░░░░░░░░░░░░░░░░░░░░"
+                                   FontFamily="Consolas"
+                                   FontSize="10.5"
+                                   Foreground="#A6E3A1"
+                                   Margin="0,0,0,6" />
+                        <UniformGrid Columns="3" Margin="0,0,0,4">
+                            <Button x:Name="PomodoroPresetButton"
+                                    Content="⏱ 25m/5m"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    ToolTip="Ganti preset Pomodoro (15/3, 25/5, 50/10)"
+                                    Click="PomodoroPresetButton_Click" />
+                            <Button x:Name="StartBreakButton"
+                                    Content="☕ Break"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    ToolTip="Mulai istirahat singkat sekarang"
+                                    Click="StartBreakButton_Click" />
+                            <Button x:Name="EyeCareButton"
+                                    Content="👀 20m: ON"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    ToolTip="Pengingat mata 20-20-20 &amp; stretch tiap 20 menit"
+                                    Click="EyeCareButton_Click" />
+                        </UniformGrid>
+                        <UniformGrid Columns="2">
+                            <Button x:Name="CustomSkinButton"
+                                    Content="🧩 Skin: Bawaan"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    ToolTip="Pilih custom pixel-art skin (16x9 JSON)"
+                                    Click="CustomSkinButton_Click" />
+                            <Button x:Name="OpenSkinsFolderButton"
+                                    Content="📁 Folder Skins"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    ToolTip="Buka folder skins JSON (membuat sample-slime.json bila kosong)"
+                                    Click="OpenSkinsFolderButton_Click" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+            </Expander>
 
             <!-- Collapsible Editor & Party Settings -->
             <Expander Header="⚙ Pengaturan Editor &amp; Party"
@@ -303,11 +434,30 @@
                                 ToolTip="Pet lari ke baris error merah di editor"
                                 Click="ErrorReactButton_Click" />
                     </UniformGrid>
-                    <Button x:Name="LowPowerButton"
-                            Content="⚡ Ringan: OFF (60fps)"
-                            Style="{StaticResource ActionButtonStyle}"
-                            ToolTip="Mode hemat CPU/baterai (~25fps &amp; tanpa partikel latar)"
-                            Click="LowPowerButton_Click" />
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <Button x:Name="EditorSizeButton"
+                                Content="📐 Ukuran: M"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Ubah ukuran pet di editor (S / M / L)"
+                                Click="EditorSizeButton_Click" />
+                        <Button x:Name="LowPowerButton"
+                                Content="⚡ Ringan: OFF"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Mode hemat CPU/baterai (~25fps &amp; tanpa partikel latar)"
+                                Click="LowPowerButton_Click" />
+                    </UniformGrid>
+                    <UniformGrid Columns="2">
+                        <Button x:Name="ExportSaveButton"
+                                Content="💾 Export Save"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Backup progres ke file JSON"
+                                Click="ExportSaveButton_Click" />
+                        <Button x:Name="ImportSaveButton"
+                                Content="📂 Import Save"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Pulihkan progres dari file JSON"
+                                Click="ImportSaveButton_Click" />
+                    </UniformGrid>
                 </StackPanel>
             </Expander>
 

@@ -1,0 +1,43 @@
+# Changelog
+
+Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
+
+## [3.0.0] — 2026-12-09 (Milestone M2 + M3: IDE Awareness, TFS/Git VCS, Custom Skins & Health)
+### Ditambahkan
+- **Deteksi TFS/TFVC & Git Commit/Push (`VcsAndOutputMonitor` & `IdeOutputParser`):** Mendeteksi TFS check-in (*Changeset #... successfully checked in*), TFS-Git / Azure DevOps push, Git commit/push via Output Pane dan `.git/logs` `FileSystemWatcher` dengan XP, koin, dan selebrasi confetti.
+- **Exception Detective & Test Explorer:** Hook `OnExceptionThrown` / `OnExceptionNotHandled` dengan hint per jenis exception, reaksi Test Explorer (hijau/merah), serta pengingat halus saat banyak warning/TODO.
+- **Custom 16×9 Pixel-Art Pet Skins (`CustomSkinLoader`):** Muat skin JSON data-only dari `%LocalAppData%\MyCodingPet\skins\` (disertai `sample-slime.json`).
+- **Dashboard Heatmap, Kesehatan 20-20-20 & Pomodoro Fleksibel:** Heatmap aktivitas 28 hari (`░▒▓█`), preset Pomodoro (`15/3`, `25/5`, `50/10`) + tombol `☕ Break`, serta pengingat mata 20-20-20.
+- **Halaman `Tools > Options > My Coding Pet` (`PetOptionsPage`):** Pengaturan lengkap nama, ukuran pet, interval decay, XP save/build, Pomodoro, suara, dan Auto-Ghost.
+
+## [2.5.0] — 2026-12-09 (Milestone M1: Progression, Economy & Cozy Editor UX)
+### Ditambahkan
+- **Ekonomi Koin (`🪙`), Toko Topi, Daily Quests & Achievements:** Kumpulkan koin dari Save (`+5`), Build Hijau (`+15`), Pomodoro (`+20`), Pat/Feed/Ball, selesaikan 3 Quest Harian, dan buka 8 Achievement (`PetAchievementCatalog`) + beli topi di Toko.
+- **Visual Tier Evolution:** `🥚 Baby` (Lv 1–2), `🐾 Dewasa` (Lv 3–5), `✨ Star` (Lv 6–9 dengan aura sparkle), dan `👑 Legend` (Lv 10+ dengan golden halo).
+- **Kenyamanan Editor:** **Auto-Ghost (`👻`)** memudar saat kursor/ketikan mendekat + tahan `Alt` untuk *click-through*, **Fokus Tenang (`🛡`)** untuk share screen/deep focus, **Ukuran Pet Editor (`S/M/L`)**, serta perilaku lesu saat `Hunger < 30` / `Energy < 20`.
+- **Personalisasi & Backup:** **Rename Pet Kustom (`✏`)**, **Quip Per-Spesies (`PetQuipCatalog`)**, **Cozy SFX Opsional (`PetSoundService`)**, serta **Export/Import Save JSON**.
+- **Modularisasi & Unit Tests:** Ekstrak `PetHatLayer.cs` & `PetContextMenuBuilder.cs`, plus `PetProgressionTests.cs`.
+
+## [2.1.0] — 2026-12-09 (Milestone M0: Foundation & Stabilization)
+### Ditambahkan
+- **`MyCodingPet.Core` (`net472;net10.0`):** Memisahkan logika domain murni (`PetState`, `PetNames`, `PetStateStorage`, `XpRewardGuard`, `IClock`).
+- **`MyCodingPet.Tests` (xUnit):** Unit test untuk XP/level, streak lintas culture, party management, unlock topi, offline decay, migrasi skema, cooldown anti-farm, dan storage atomik.
+- **Anti-Farm XP (`XpRewardGuard`):** Cooldown save per-file (`90s`) & global (`15s`), mengabaikan `vsBuildActionClean`, dan membatasi reward build 1× per sesi.
+- **Keamanan Data & Migrasi (`SchemaVersion = 2`):** Penulisan atomik (`.tmp` → replace), backup file korup ke `.bak`, offline decay lembut (floor Hunger `20`, Energy `25`), serta logging error I/O ke `ActivityLog` VS dan `%LocalAppData%\MyCodingPet\mycodingpet.log`.
+- **CI Workflow (`.github/workflows/ci.yml`):** Build, unit test, packaging `.vsix`, dan checksum SHA256 otomatis di GitHub Actions.
+
+### Diubah & Diperbaiki
+- Parsing tanggal streak memakai `DateTime.TryParseExact(..., CultureInfo.InvariantCulture)` agar aman lintas culture.
+- Menghapus batas enum yang di-hardcode dengan `Enum.GetValues` dan `Enum.IsDefined`.
+- `MyCodingPetPackage.Dispose` tidak lagi memblokir UI thread saat Visual Studio ditutup.
+- Menyinkronkan `icon.png` ke project dan memperbarui `scripts/build-vsix.ps1` agar mengemas `MyCodingPet.Core.dll` serta membaca versi NuGet dari `project.assets.json`.
+
+## [2.0.0] — 2026-12-07 (60fps Spring Physics, Expressive Acting & Hats)
+### Ditambahkan
+- Loop animasi 60fps VSync (`CompositionTarget.Rendering`) dengan adaptive throttling (~25fps `LowPowerMode`, ~6fps sleep) dan zero-layout `RenderTransform`.
+- Spring physics (`Spring1D`), anticipation crouch sebelum melompat, follow-through telinga/antena/snorkel/ekor/topi, smooth eye gaze, volume-preserving breathing, dan 20 ekspresi.
+- 6 topi unlockable (`Headphones`, `Ribbon`, `CoolShades`, `DetectiveHat`, `WizardHat`, `Crown`) + Mode Detektif saat `DebuggerEvents.OnEnterBreakMode`.
+- 4 gaya dance, 3 interaksi sosial antar-pet di Party, dan collapsible `Expander` di Tool Window.
+
+## [1.6.0] — Initial Public Milestone
+- Extension Visual Studio 2022 per-user (`AllUsers="false"`), 9 spesies pet, Party 1–4 pet, deteksi squiggle error merah, Pomodoro timer, daily coding streak, dan 3 tema cozy.

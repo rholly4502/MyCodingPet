@@ -1,138 +1,79 @@
 # MyCodingPet — Roadmap v3.0
 
-Roadmap ini disusun setelah membaca `README.md`, `MyCodingPetPackage.cs`, `Services/*`, `source.extension.vsixmanifest`, `MyCodingPet.csproj`, dan `scripts/build-vsix.ps1`. File besar (`EditorPetAgent.cs` ±81 KB, `PetSprite.cs` ±86 KB, `PetToolWindowControl.xaml.cs` ±58 KB, `EditorPetHost.cs` ±23 KB) **hanya dinilai dari ukurannya, isinya belum dibaca baris per baris**. Poin yang bergantung pada isi file itu ditandai *(perlu verifikasi)*.
-
-Daftar perbaikan kecil yang lebih rinci ada di [`IMPROVEMENTS.md`](IMPROVEMENTS.md).
+Roadmap ini disusun dan diselaraskan setelah verifikasi kode lengkap (v2.0.0 → v2.1.0). Daftar perbaikan rinci ada di [`IMPROVEMENTS.md`](IMPROVEMENTS.md).
 
 ---
 
-## 1. Kondisi Saat Ini (v2.0.0)
+## 1. Kondisi Saat Ini (v2.1.0 — M0 Selesai)
 
 | Area | Status |
 |---|---|
-| Animasi dan visual | Kuat: spring physics, 20 ekspresi, 9 pet, party 1–4, 3 tema, 6 topi |
-| Event IDE | Save, build (sukses/gagal), debugger break/run, squiggle error di editor |
-| Progres | XP dan level, streak harian, Pomodoro. Hunger, Energy, Happiness ada tapi efeknya belum jelas *(perlu verifikasi di ToolWindows)* |
-| Penyimpanan | `pet-state.json` via `DataContractJsonSerializer`, tanpa versi skema dan tanpa backup |
-| Target VS | Manifest sudah `[17.0,19.0)` (VS 2022 sampai versi 18.x), amd64 |
-| Build dan distribusi | Script `build-vsix.ps1` dan `install-manual.ps1`. Tidak terlihat CI, release otomatis, atau auto-update |
-| Kualitas kode | Tidak terlihat proyek test. Beberapa file monolit sangat besar |
-
-## 2. Temuan Baru dari Review Kode
-
-Temuan ini belum ada di dokumen improvement versi awal.
-
-1. **XP mudah di-farm (P1).** `OnDocumentSaved` memberi `+10 XP` tanpa cooldown, jadi menahan `Ctrl+S` menaikkan level. `OnBuildDone` memberi `+25 XP` tanpa melihat jenis build. Parameter `vsBuildAction` dari `OnBuildBegin` diabaikan, sehingga **Clean** pun dihitung sebagai build sukses. Akibatnya topi (Lv 7 = Crown) dan streak kehilangan makna.
-2. **Parsing tanggal streak bergantung culture (P2).** `LastActiveDate` ditulis `yyyy-MM-dd` tetapi dibaca dengan `DateTime.TryParse` tanpa `InvariantCulture`. Gunakan `TryParseExact`. Gunakan juga satu sumber waktu agar bisa dites dan aman terhadap pergantian hari atau perubahan jam sistem.
-3. **Detektif debugger belum tahu jenis masalah (P2).** `IdeActivityKind` hanya `DebugBreakEntered`/`DebugRunEntered`. DTE punya `OnExceptionThrown` dan `OnExceptionNotHandled` yang belum dipakai, jadi pet tidak bisa bereaksi berbeda terhadap `NullReferenceException` dan `TimeoutException`.
-4. **Event hub terlalu sederhana (P2).** `PetEventHub` memakai satu enum dan `detail` bertipe string. Untuk fitur baru (test, git, warning) lebih baik payload bertipe (record per event) dan event bus yang bisa di-unit-test.
-5. **`Dispose` memblokir (P3).** `MyCodingPetPackage.Dispose` memanggil `JoinableTaskFactory.Run` untuk berpindah ke UI thread. Ini berpotensi menahan penutupan VS. Cukup simpan state secara sinkron lalu lepas event handler.
-6. **Jalur build ganda yang tidak sinkron (P2).** README menyarankan build dari Visual Studio (`bin\Release\net472\MyCodingPet.vsix`), padahal `icon.png` dan `catalog.json` hanya dibuat oleh `build-vsix.ps1`, sedangkan manifest mereferensikan `icon.png`. *(Perlu verifikasi: VSIX hasil build VS kemungkinan tanpa ikon.)* Pilih satu jalur resmi dan dokumentasikan di README.
-7. **Script build rapuh (P3).** `build-vsix.ps1` mengambil DLL pertama dari `lib\net4*` untuk lima paket NuGet memakai `Select-Object -First 1` dan versi NuGet terbaru di cache pengguna. Hasil build bisa berbeda antar mesin. Pin versi lewat `project.assets.json`.
-8. **File monolit (P2).** `EditorPetAgent.cs`, `PetSprite.cs`, dan `PetToolWindowControl.xaml.cs` berukuran puluhan KB. Menambah fitur besar (skin plugin, evolusi, quest) akan sulit tanpa memecahnya lebih dulu. *(Perlu verifikasi isi.)*
+| Animasi dan visual | Kuat: 60fps VSync, spring physics, 20 ekspresi, 9 pet, party 1–4, 3 tema, 6 topi |
+| Event IDE | Save (anti-farm cooldown), build (abaikan Clean, 1 reward/sesi), debugger break/run, squiggle error |
+| Progres | XP & level, streak harian (`InvariantCulture`), Pomodoro. Feed/Pat/Ball/Nap sudah ada di ToolWindow; efek low-stat di editor masuk M1 |
+| Penyimpanan | `MyCodingPet.Core`: atomik (`.tmp` → replace), backup `.bak`, `SchemaVersion = 2`, offline decay lembut, log error ke `ActivityLog` & file log |
+| Kualitas kode & CI | `MyCodingPet.Core` (`net472;net10.0`) + `MyCodingPet.Tests` (xUnit) + GitHub Actions CI + `build-vsix.ps1` deterministik |
+| Target VS | `[17.0,19.0)` (VS 2022 17.x teruji), `amd64`, per-user (`AllUsers="false"`) |
 
 ---
 
-## 3. Tahapan
+## 2. Tahapan
 
-Ukuran usaha: **S** ≤ 1 hari, **M** 2–4 hari, **L** 1–2 minggu, **XL** > 2 minggu. Perkiraan kasar untuk satu pengembang.
+Ukuran usaha: **S** ≤ 1 hari, **M** 2–4 hari, **L** 1–2 minggu, **XL** > 2 minggu.
 
-### M0 — Fondasi dan Stabilisasi (rilis v2.1)
-Tujuan: aman dikembangkan dan datanya tidak hilang.
+### M0 — Fondasi dan Stabilisasi (rilis v2.1.0) ✅
+Tujuan: aman dikembangkan, anti-farm XP, ada unit test dan CI.
 
-- [ ] Anti-farm XP: cooldown save (mis. maksimal 1 reward per file per N menit), abaikan Clean, reward build hanya sekali per sesi build. **S**
-- [ ] Tulis state atomik (`.tmp` lalu rename), backup `.bak` saat file korup, `SchemaVersion` dan migrasi. **M**
-- [ ] `TryParseExact` + abstraksi waktu (`IClock`) untuk streak dan decay. **S**
-- [ ] Logging error I/O ke `ActivityLog` VS. **S**
-- [ ] Proyek `MyCodingPet.Core` (netstandard2.0): pindahkan `PetState`, `PetNames`, logika XP, streak, party, topi. Proyek test xUnit untuk logika itu. **M**
-- [ ] Ganti batas enum hardcode dengan `Enum.GetValues` atau konstanta. **S**
-- [ ] GitHub Actions: build, test, dan unggah `.vsix` sebagai artefak. **M**
-- [ ] README: satu jalur build resmi, tangkapan layar atau GIF, `CHANGELOG.md`. **S**
+- [x] Anti-farm XP (`XpRewardGuard`): cooldown save per-file (`90s`) & global (`15s`), abaikan `vsBuildActionClean`, reward build 1× per sesi. **S**
+- [x] Tulis state atomik (`.tmp` lalu replace), backup `.bak` saat file korup, `SchemaVersion = 2` dan `MigrateIfNeeded()`. **M**
+- [x] `TryParseExact` (`InvariantCulture`) + abstraksi waktu `IClock` untuk streak & `ApplyOfflineDecay()` lembut. **S**
+- [x] Logging error I/O ke `ActivityLog` VS dan `%LocalAppData%\MyCodingPet\mycodingpet.log`. **S**
+- [x] Proyek `MyCodingPet.Core` (`net472;net10.0`) + proyek test xUnit `MyCodingPet.Tests`. **M**
+- [x] Ganti batas enum hardcode dengan `Enum.GetValues` / `Enum.IsDefined`. **S**
+- [x] Perbaiki `MyCodingPetPackage.Dispose` agar tidak memblokir shutdown VS, sinkronkan `icon.png`, dan pin versi NuGet di `build-vsix.ps1`. **S**
+- [x] GitHub Actions CI (`.github/workflows/ci.yml`): restore, test, build `.vsix`, SHA256, upload artefak. **M**
+- [x] Dokumentasi: satu jalur build resmi di `README.md` + `CHANGELOG.md`. **S**
 
-### M1 — Progres dan Ekonomi (rilis v2.5)
-Tujuan: alasan untuk membuka pet setiap hari.
+### M1 — Progres, Ekonomi & Kenyamanan Editor (rilis v2.5.0) ✅
+Tujuan: alasan membuka pet setiap hari + UX editor bebas gangguan.
 
-- [ ] Mekanik makan, istirahat, dan elus yang benar-benar memulihkan Hunger, Energy, dan Happiness (cek dulu apa yang sudah ada di ToolWindows). **M**
-- [ ] Koin dan toko: topi, tema, dan aksesori dibeli dengan koin selain dibuka lewat level. **L**
-- [ ] Quest harian dan mingguan dengan progres tersimpan di state (mis. "5 build sukses beruntun", "2 sesi fokus"). **L**
-- [ ] Achievement dan badge, memakai counter yang sudah ada (`TotalSaves`, `TotalBuildsSucceeded`, `CodingStreakDays`). **M**
-- [ ] Evolusi pet per rentang level (telur, anak, dewasa, legend) dengan tampilan berbeda. **L**
+- [x] Efek visual & perilaku stat rendah di **Editor Overlay** (pelan/lesu/badge `🍖`/`💤` saat Hunger < 30 atau Energy < 20). **S**
+- [x] **Auto-Ghost / Fade Mode (`👻`)**: pet otomatis memudar (`Opacity 0.30`) saat kursor/ketikan mendekat + tahan `Alt` untuk *click-through*. **S**
+- [x] **Presentation / Meeting Shield (`🛡`)**: mode tenang instan (tanpa bubble/partikel/lompatan) saat share screen. **S**
+- [x] **Kepribadian & Quip Per-Spesies (`PetQuipCatalog`) + Rename Pet Kustom** (nama tidak tertimpa saat ganti spesies). **M**
+- [x] **Ukuran Pet di Editor (`S / M / L`)** + **Export/Import `pet-state.json`**. **S**
+- [x] **Cozy Sound Effects Opsional (`PetSoundService`, Default OFF)** via WAV PCM ringan in-memory untuk Pat, Build Sukses, Level Up, & Pomodoro. **S**
+- [x] Koin (`🪙`), toko topi, 3 daily quest harian, dan 8 achievement/badge (`PetAchievementCatalog`). **L**
+- [x] **Visual Tier Evolution** ringan (`🥚 Baby` Lv 1–2, `🐾 Dewasa` Lv 3–5, `✨ Star` Lv 6–9 sparkle aura, `👑 Legend` Lv 10+ golden halo). **M**
+- [x] Pemecahan modular awal: `PetHatLayer.cs`, `PetContextMenuBuilder.cs`, `PetQuipCatalog.cs`, `PetAchievementCatalog`. **M**
 
-### M2 — Kesadaran IDE (bagian dari v3.0)
+### M2 — Kesadaran IDE (rilis v3.0.0) ✅
 Tujuan: pet terasa tahu apa yang sedang dikerjakan.
 
-- [ ] Event bertipe: `ExceptionThrown(type, handled)`, `TestRunCompleted(passed, failed)`, `GitCommit`, `WarningCountChanged`. **M**
-- [ ] Detektif debugger spesifik per jenis exception. **M**
-- [ ] Reaksi ke Test Explorer (hijau/merah) dan ke commit atau push. **L**
-- [ ] Jumlah warning dan TODO/FIXME memengaruhi suasana pet. **M**
-- [ ] Evaluasi migrasi dari event DTE (COM) ke layanan VS modern (`IVsSolutionBuildManager`, `IVsDebugger`, Running Document Table). **M**
+- [x] Event bertipe di `PetEventHub`: `ExceptionThrown`, `TestRunPassed/Failed`, `VcsCommitted/Pushed/PushFailed`, `WarningMoodChanged`. **M**
+- [x] Detektif debugger spesifik per jenis exception (`OnExceptionThrown` / `OnExceptionNotHandled` + `IdeOutputParser.ClassifyException`). **M**
+- [x] **TFS/TFVC & Git Commit/Push Watcher:** `VcsAndOutputMonitor` membaca Output Pane (`Source Control - Team Foundation`, `Source Control - Git`) serta `.git/logs` (`FileSystemWatcher`). **S**
+- [x] Reaksi ke Test Explorer (`Tests` Output Pane) & jumlah warning/TODO di layar. **L**
+- [ ] Evaluasi migrasi event DTE (COM) ke layanan VS modern (`IVsSolutionBuildManager`, `IVsDebugger`, RDT). **M**
 
-### M3 — Pet AI, Teman Debug (bagian dari v3.0)
-Tujuan: fitur unggulan, dengan privasi sebagai syarat utama.
+### M3 — Custom Pixel-Art Pet & Dashboard Kesehatan (rilis v3.0.0) ✅
+Tujuan: ekspansi konten tanpa compile ulang + produktivitas sehat.
 
-- [ ] **Opt-in penuh**, nonaktif secara default. **S**
-- [ ] API key milik pengguna disimpan terenkripsi (Windows Credential Manager/DPAPI), bukan di `pet-state.json`. **M**
-- [ ] Pemicu hanya manual: klik kanan pet lalu "Jelaskan error ini" atau "Rubber duck". Tidak ada pengiriman otomatis. **M**
-- [ ] Pratinjau teks yang akan dikirim sebelum dikirim, dengan opsi menyunting atau membatalkan. **M**
-- [ ] Redaksi dasar (string koneksi, token, kunci) sebelum kirim, plus batas ukuran. **M**
-- [ ] Kepribadian per pet lewat template prompt. Jawaban tampil di speech bubble atau panel. **M**
-- [ ] Tanpa menyimpan kode atau jawaban ke disk, kecuali pengguna memintanya. **S**
+- [x] **Custom Pixel-Art Pet Loader (grid 16×9 ala Clawd dalam JSON)** di `%LocalAppData%\MyCodingPet\skins\` (`CustomSkinLoader` + `sample-slime.json`). **M**
+- [x] Heatmap harian bergaya GitHub (28 hari) dan ringkasan aktivitas (`BuildHeatmapSummary`). **M**
+- [x] Pengingat 20-20-20 untuk mata, minum, dan peregangan (`_eyeCareTimer`). **S**
+- [x] Pomodoro dengan durasi bisa diatur (`15/3`, `25/5`, `50/10`) + tombol istirahat + peredam notifikasi (`MuteDuringPomodoro`). **S**
+- [x] Halaman `Tools > Options > My Coding Pet` (`PetOptionsPage`) untuk interval decay, nilai XP, ukuran pet, Pomodoro, dan nama pet. **M**
 
-### M4 — Skin dan Spesies Berbasis Data (bagian dari v3.0)
-Tujuan: menambah pet tanpa kompilasi ulang.
-
-- [ ] Format definisi JSON: nama, palet, sprite, ekspresi, titik tempel topi, kepribadian. **L**
-- [ ] Pemuat dari `%LocalAppData%\MyCodingPet\skins\`. **M**
-- [ ] **Data saja, tanpa kode.** Skin tidak boleh membawa DLL atau skrip, supaya aman dibagikan. **S**
-- [ ] Migrasikan 9 pet bawaan ke format ini sebagai bukti desain (membutuhkan pemecahan `PetSprite.cs`). **XL**
-
-### M5 — Dashboard dan Kesehatan
-- [ ] Heatmap harian bergaya GitHub dan ringkasan mingguan. **M**
-- [ ] Pengingat 20-20-20 untuk mata, minum, dan peregangan, dengan pet ikut memperagakan. **S**
-- [ ] Mode fokus: partikel dan notifikasi pet diredam selama Pomodoro. **S**
-- [ ] Pomodoro dengan durasi bisa diatur dan tombol istirahat. **S**
-- [ ] Halaman `Tools > Options` untuk interval decay, nilai XP, ukuran pet, dan nama pet. **M**
-
-### M6 — Sosial (opsional, setelah v3.0)
-- [ ] Backend kecil untuk leaderboard streak dan level (bisa self-host di VPS). **XL**
-- [ ] Kartu pet yang bisa dibagikan, dan pet teman berkunjung. **L**
-- [ ] Hanya mengirim statistik agregat, tanpa nama file, nama proyek, atau kode. **S**
+### M4 — Fitur Opsional (Setelah v3.0)
+- [ ] **Pet AI / Rubber Duck (Opt-in penuh):** klik kanan "Jelaskan error ini" dengan pratinjau + redaksi token/connection-string (mendukung endpoint custom/local). **L**
+- [ ] **Sosial (jika dipakai tim):** backend kecil untuk leaderboard streak & kunjungan pet teman (hanya statistik agregat). **XL**
 
 ---
 
-## 4. Rilis dan Distribusi
+## 3. Rilis dan Distribusi
 
-- [ ] GitHub Releases dengan `.vsix` dan checksum SHA256 dari workflow CI. **M**
+- [x] GitHub Actions CI dengan artefak `.vsix` dan checksum SHA256. **M**
 - [ ] Auto-update lewat *private gallery feed* (Atom) di GitHub Pages. **L**
-- [ ] Penomoran SemVer, sinkron antara manifest, README, dan `CHANGELOG.md`. **S**
-- [ ] Catatan IP tetap berlaku: karakter `Claude`, `Clawd`, `Volty`, dan referensi game pihak ketiga hanya untuk **penggunaan pribadi**. Jika kelak ingin dipublikasikan ke Marketplace, ganti aset bermerek terlebih dahulu. **S**
-
-## 5. Urutan yang Disarankan
-
-1. **M0** (wajib dulu: data aman, ada test dan CI)
-2. **M1** (alasan pakai harian)
-3. **M2**, lalu **M4**, karena keduanya menuntut pemecahan file monolit
-4. **M3** (Pet AI), setelah desain privasi disepakati
-5. **M5**, dan **M6** bila ada pengguna lain
-
-## 6. Risiko dan Keputusan Terbuka
-
-| Risiko / pertanyaan | Catatan |
-|---|---|
-| Performa 60fps saat menambah fitur | Pertahankan prinsip transform-only dan brush ter-freeze. Ukur sebelum dan sesudah tiap milestone |
-| Pemecahan file monolit merusak perilaku | Lakukan bertahap, mulai dari M0 dengan test pada logika murni |
-| Privasi Pet AI | Opt-in, pratinjau, redaksi, tanpa kirim otomatis. Kode perusahaan tidak boleh terkirim tanpa disengaja |
-| Layanan AI mana yang dipakai | Belum diputuskan. Rancang antarmuka `IPetAssistant` agar penyedia mudah diganti |
-| Kompatibilitas versi VS baru | Manifest sudah mengizinkan sampai 18.x. Perlu diuji nyata di VS versi terbaru |
-| Batas waktu pengembangan | Ini proyek pribadi. M0 + M1 sudah memberi nilai besar bila M2–M6 tertunda |
-
-## 7. Usulan Issue Pertama
-
-Urutan issue yang bisa dibuat langsung dari M0:
-
-1. `fix: anti-farm XP (cooldown save, abaikan Clean)`
-2. `fix: tulis state atomik, backup, dan SchemaVersion`
-3. `chore: TryParseExact dan IClock untuk streak/decay`
-4. `refactor: ekstrak MyCodingPet.Core + proyek test xUnit`
-5. `ci: GitHub Actions build + test + artefak vsix`
-6. `docs: satu jalur build resmi, screenshot/GIF, CHANGELOG`
+- [x] Penomoran SemVer sinkron antara manifest, `README.md`, dan `CHANGELOG.md`. **S**
+- [x] Catatan IP tetap berlaku: karakter `Claude`, `Clawd`, `Volty`, dan referensi game pihak ketiga hanya untuk **penggunaan pribadi**. **S**
