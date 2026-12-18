@@ -64,11 +64,27 @@ namespace MyCodingPet.ToolWindows
         private static readonly SolidColorBrush MidnightFloorBorder = Freeze(Color.FromRgb(54, 58, 79));
         private static readonly SolidColorBrush MidnightDecorFg = Freeze(Color.FromRgb(147, 153, 178));
 
+        // Semantic Focus Phase accents & atmosphere glows
+        private static readonly SolidColorBrush PhaseIdleBrush = Freeze(Color.FromRgb(137, 180, 250));
+        private static readonly SolidColorBrush PhaseIdleBg = Freeze(Color.FromRgb(45, 74, 110));
+        private static readonly SolidColorBrush PhaseFocusBrush = Freeze(Color.FromRgb(250, 179, 135));
+        private static readonly SolidColorBrush PhaseFocusBg = Freeze(Color.FromRgb(92, 62, 48));
+        private static readonly SolidColorBrush PhasePausedBrush = Freeze(Color.FromRgb(147, 153, 178));
+        private static readonly SolidColorBrush PhasePausedBg = Freeze(Color.FromRgb(58, 61, 78));
+        private static readonly SolidColorBrush PhaseOvertimeBrush = Freeze(Color.FromRgb(203, 166, 247));
+        private static readonly SolidColorBrush PhaseOvertimeBg = Freeze(Color.FromRgb(74, 56, 98));
+        private static readonly SolidColorBrush PhaseBreakBrush = Freeze(Color.FromRgb(166, 227, 161));
+        private static readonly SolidColorBrush PhaseBreakBg = Freeze(Color.FromRgb(43, 74, 58));
+
+        private static readonly Brush FocusWarmGlowBrush = CreatePhaseAtmosphereBrush(Color.FromArgb(62, 250, 179, 135), Color.FromArgb(0, 250, 179, 135));
+        private static readonly Brush FocusOvertimeGlowBrush = CreatePhaseAtmosphereBrush(Color.FromArgb(66, 203, 166, 247), Color.FromArgb(0, 203, 166, 247));
+        private static readonly Brush FocusBreakGlowBrush = CreatePhaseAtmosphereBrush(Color.FromArgb(60, 166, 227, 161), Color.FromArgb(0, 166, 227, 161));
+        private const double RingCircumferenceInThicknessUnits = Math.PI * (54.0 - 4.5) / 4.5;
+
         private readonly PetSprite _sprite = new PetSprite(76);
         private readonly PetParticleSystem _particles;
         private readonly DispatcherTimer _quipTimer;
         private readonly DispatcherTimer _napTimer;
-        private readonly DispatcherTimer _focusTimer;
         private readonly DispatcherTimer _eyeCareTimer;
         private readonly Stopwatch _clock = Stopwatch.StartNew();
         private readonly Random _rng = new Random();
@@ -118,9 +134,8 @@ namespace MyCodingPet.ToolWindows
         private bool _isHovered;
         private bool _isSubscribed;
         private bool _editingParty;
-        private bool _focusRunning;
-        private bool _focusBreakMode;
-        private int _focusRemainingSec = 25 * 60;
+        private bool _syncingPresetRadios;
+        private double _parallaxNormX;
         private int _lastAppliedTheme = -1;
         private bool _debugDetectiveActive;
 
@@ -143,11 +158,13 @@ namespace MyCodingPet.ToolWindows
             _napTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             _napTimer.Tick += OnNapTick;
 
-            _focusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _focusTimer.Tick += OnFocusTick;
-
             _eyeCareTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(20) };
             _eyeCareTimer.Tick += OnEyeCareTick;
+
+            FocusIntentionBox.Text = PetStore.State.LastFocusIntention;
+            FocusIntentionPlaceholder.Visibility = string.IsNullOrEmpty(FocusIntentionBox.Text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             _lastFrameSec = _clock.Elapsed.TotalSeconds;
             RefreshUi();
@@ -172,13 +189,13 @@ namespace MyCodingPet.ToolWindows
             UnhookRendering();
             _quipTimer.Stop();
             _napTimer.Stop();
-            _focusTimer.Stop();
             _eyeCareTimer.Stop();
 
             if (_isSubscribed)
             {
                 PetStore.Changed -= OnStoreChanged;
                 PetStore.MilestoneAnnounced -= OnMilestoneAnnounced;
+                PetStore.FocusStateChanged -= OnFocusStateChanged;
                 PetEventHub.ActivityOccurred -= OnIdeActivity;
                 _isSubscribed = false;
             }
@@ -209,11 +226,43 @@ namespace MyCodingPet.ToolWindows
             {
                 PetStore.Changed += OnStoreChanged;
                 PetStore.MilestoneAnnounced += OnMilestoneAnnounced;
+                PetStore.FocusStateChanged += OnFocusStateChanged;
                 PetEventHub.ActivityOccurred += OnIdeActivity;
                 _isSubscribed = true;
             }
 
             SyncTimersToPowerState();
+        }
+
+        private void OnFocusStateChanged(object sender, FocusEventArgs e)
+        {
+            if (e.SessionCompleted)
+            {
+                WakeUpIfNapping();
+                if (!PetStore.State.FocusShieldEnabled)
+                {
+                    _particles.EmitConfetti(_petX + 38, 64, 16);
+                }
+                TriggerReaction("🍅", Color.FromRgb(166, 227, 161), PetExpression.Excited, 2.5);
+            }
+            else if (e.EnteredBreak)
+            {
+                WakeUpIfNapping();
+                TriggerReaction("☕", Color.FromRgb(166, 227, 161), PetExpression.Relieved, 2.2);
+            }
+            else if (e.Snapshot.Phase == FocusPhase.Focusing && !string.IsNullOrEmpty(e.Announcement))
+            {
+                WakeUpIfNapping();
+                _sprite.SetExpression(PetExpression.TypingFocus);
+            }
+
+            if (!string.IsNullOrEmpty(e.Announcement))
+            {
+                SetSpeech(e.Announcement);
+            }
+
+            RefreshFocusUi(e.Snapshot);
+            RefreshUiMoodAndStats();
         }
 
         private void OnMilestoneAnnounced(object sender, string message)
@@ -232,7 +281,6 @@ namespace MyCodingPet.ToolWindows
                 UnhookRendering();
                 _quipTimer.Stop();
                 _napTimer.Stop();
-                _focusTimer.Stop();
                 _eyeCareTimer.Stop();
                 _particles.Clear();
                 PausedBanner.Visibility = Visibility.Visible;
@@ -245,7 +293,6 @@ namespace MyCodingPet.ToolWindows
             HookRendering();
             if (!_quipTimer.IsEnabled) _quipTimer.Start();
             if (_isNapping && !_napTimer.IsEnabled) _napTimer.Start();
-            if (_focusRunning && !_focusTimer.IsEnabled) _focusTimer.Start();
             if (PetStore.State.EyeBreakReminderEnabled && !_eyeCareTimer.IsEnabled) _eyeCareTimer.Start();
             else if (!PetStore.State.EyeBreakReminderEnabled && _eyeCareTimer.IsEnabled) _eyeCareTimer.Stop();
         }
@@ -474,6 +521,28 @@ namespace MyCodingPet.ToolWindows
                 }
             }
 
+            // 3-plane 2.5D parallax (z-far 0.2x, z-mid 0.6x, z-near 1.3x opposing)
+            var allowParallax = !PetStore.State.LowPowerMode && SystemParameters.ClientAreaAnimation;
+            ParallaxNearLayer.Visibility = allowParallax ? Visibility.Visible : Visibility.Collapsed;
+            if (allowParallax)
+            {
+                var targetNorm = _hasStageMouse
+                    ? ((_stageMouseX / Math.Max(140.0, _stageWidth)) - 0.5) * 2.0
+                    : (((_petX + 38.0) / Math.Max(140.0, _stageWidth)) - 0.5) * 1.1;
+                targetNorm = PetMotionMath.Clamp(targetNorm, -1.0, 1.0);
+                _parallaxNormX = PetMotionMath.Damp(_parallaxNormX, targetNorm, 7.0, dt);
+                ParallaxFarTransform.X = _parallaxNormX * 2.4;
+                ParallaxMidTransform.X = _parallaxNormX * 6.0;
+                ParallaxNearTransform.X = -_parallaxNormX * 9.5;
+            }
+            else if (Math.Abs(_parallaxNormX) > 0.001)
+            {
+                _parallaxNormX = 0.0;
+                ParallaxFarTransform.X = 0.0;
+                ParallaxMidTransform.X = 0.0;
+                ParallaxNearTransform.X = 0.0;
+            }
+
             var targetTilt = 0.0;
 
             if (_isNapping)
@@ -584,8 +653,15 @@ namespace MyCodingPet.ToolWindows
             }
             else
             {
+                var focusPhase = PetStore.FocusPhase;
+                var walkSpeed = focusPhase == FocusPhase.Focusing
+                    ? 16.0
+                    : focusPhase == FocusPhase.Break
+                        ? 24.0
+                        : 46.0;
+
                 var maxX = Math.Max(10.0, _stageWidth - PetSpriteContainer.Width - 10.0);
-                _petX += _dir * 46.0 * dt;
+                _petX += _dir * walkSpeed * dt;
                 if (_petX <= 10.0)
                 {
                     _petX = 10.0;
@@ -598,13 +674,23 @@ namespace MyCodingPet.ToolWindows
                 }
 
                 PetBounceTransform.X = _petX;
-                _walkPhase += dt * 1.1;
-                var walkBob = Math.Abs(Math.Sin(_walkPhase * 8.0)) * 4.0;
+                _walkPhase += dt * (focusPhase == FocusPhase.Focusing ? 0.55 : 1.1);
+                var walkBob = focusPhase == FocusPhase.Focusing
+                    ? Math.Abs(Math.Sin(_walkPhase * 5.0)) * 1.6
+                    : Math.Abs(Math.Sin(_walkPhase * 8.0)) * 4.0;
                 PetBounceTransform.Y = -walkBob;
-                targetTilt = 3.5;
+                targetTilt = focusPhase == FocusPhase.Focusing ? 1.5 : 3.5;
                 _sprite.SetAirborneFactor(walkBob / 16.0);
-                _sprite.StepMotion(_walkPhase, dt, 1.0, 1.3, airborne: false);
-                if (_trickRemaining <= 0) _sprite.AnimateRays(now * 40.0);
+                _sprite.StepMotion(_walkPhase, dt, focusPhase == FocusPhase.Focusing ? 0.45 : 1.0, 1.3, airborne: false);
+                if (_trickRemaining <= 0) _sprite.AnimateRays(now * (focusPhase == FocusPhase.Focusing ? 18.0 : 40.0));
+
+                var restExpr = focusPhase == FocusPhase.Focusing
+                    ? PetExpression.TypingFocus
+                    : focusPhase == FocusPhase.Break
+                        ? PetExpression.Relieved
+                        : focusPhase == FocusPhase.Overtime
+                            ? PetExpression.Cool
+                            : PetExpression.Neutral;
 
                 if (now >= _nextBlinkAtSec)
                 {
@@ -615,7 +701,11 @@ namespace MyCodingPet.ToolWindows
                 else if (_blinkUntilSec > 0 && now >= _blinkUntilSec)
                 {
                     _blinkUntilSec = 0;
-                    _sprite.SetExpression(PetExpression.Neutral);
+                    _sprite.SetExpression(restExpr);
+                }
+                else if (_blinkUntilSec == 0 && focusPhase != FocusPhase.Idle)
+                {
+                    _sprite.SetExpression(restExpr);
                 }
             }
 
@@ -1163,86 +1253,138 @@ namespace MyCodingPet.ToolWindows
                 : $"Party tersimpan ({PetStore.State.GetActiveParty().Count} pet)!");
         }
 
-        private void FocusButton_Click(object sender, RoutedEventArgs e)
+        private void FocusIntentionBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            FocusIntentionPlaceholder.Visibility = string.IsNullOrEmpty(FocusIntentionBox.Text)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void FocusIntentionBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && PetStore.FocusPhase == FocusPhase.Idle)
+            {
+                StartFocusFromUi();
+                e.Handled = true;
+            }
+        }
+
+        private void Preset15Radio_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_syncingPresetRadios) return;
+            PetStore.SetPomodoroPreset(15, 3);
+            SetSpeech("⏱ Preset Fokus: 15m fokus / 3m istirahat.");
+        }
+
+        private void Preset25Radio_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_syncingPresetRadios) return;
+            PetStore.SetPomodoroPreset(25, 5);
+            SetSpeech("⏱ Preset Fokus: 25m fokus / 5m istirahat.");
+        }
+
+        private void Preset50Radio_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_syncingPresetRadios) return;
+            PetStore.SetPomodoroPreset(50, 10);
+            SetSpeech("⏱ Preset Fokus: 50m fokus / 10m istirahat.");
+        }
+
+        private void StartFocusFromUi()
         {
             if (!PetStore.State.Enabled)
             {
-                SetSpeech("Nyalakan MyCodingPet (⏻) dulu untuk menjalankan Focus Timer.");
+                SetSpeech("Nyalakan MyCodingPet (⏻) dulu untuk menjalankan Focus Pet.");
                 return;
             }
 
-            if (_focusRunning)
-            {
-                _focusRunning = false;
-                _focusBreakMode = false;
-                PetStore.IsPomodoroActive = false;
-                _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
-                _focusTimer.Stop();
-                SetSpeech("🍅 Focus timer dihentikan.");
-            }
-            else
-            {
-                _focusRunning = true;
-                _focusBreakMode = false;
-                PetStore.IsPomodoroActive = true;
-                _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
-                _focusTimer.Start();
-                SetSpeech($"🍅 Pomodoro {PetStore.State.PomodoroWorkMinutes} menit dimulai! Fokus ngoding ya (+20 XP & +20 🪙 kalau tuntas).");
-            }
-            RefreshUi();
+            WakeUpIfNapping();
+            PetStore.StartFocus(FocusIntentionBox.Text);
         }
 
-        private void OnFocusTick(object sender, EventArgs e)
+        private void FocusPrimaryButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!PetStore.State.Enabled || !_focusRunning)
+            if (!PetStore.State.Enabled)
             {
-                PetStore.IsPomodoroActive = false;
-                _focusTimer.Stop();
+                SetSpeech("Nyalakan MyCodingPet (⏻) dulu untuk menjalankan Focus Pet.");
                 return;
             }
 
-            _focusRemainingSec--;
-            if (_focusRemainingSec <= 0)
+            switch (PetStore.FocusPhase)
             {
-                if (!_focusBreakMode)
-                {
-                    var leveledUp = PetStore.RecordPomodoroCompleted();
-                    _particles.EmitConfetti(_petX + 38, 64, 16);
-                    PetSoundService.PlayPomodoroDone();
-                    TriggerReaction("🍅", Color.FromRgb(166, 227, 161), PetExpression.Excited, 2.5);
-
-                    _focusBreakMode = true;
-                    _focusRemainingSec = PetStore.State.PomodoroBreakMinutes * 60;
-                    SetSpeech(leveledUp
-                        ? $"🍅 Fokus selesai (+20 XP, +20 🪙 & LEVEL UP Lv {PetStore.State.Level})! Istirahat {PetStore.State.PomodoroBreakMinutes} menit ☕"
-                        : $"🍅 Fokus selesai! (+20 XP, +20 🪙) Waktunya istirahat {PetStore.State.PomodoroBreakMinutes} menit ☕");
-                }
-                else
-                {
-                    _focusRunning = false;
-                    _focusBreakMode = false;
-                    PetStore.IsPomodoroActive = false;
-                    _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
-                    _focusTimer.Stop();
-                    SetSpeech($"☕ Istirahat {PetStore.State.PomodoroBreakMinutes} menit selesai! Klik 🍅 Fokus kalau siap sesi baru.");
-                }
+                case FocusPhase.Idle:
+                    StartFocusFromUi();
+                    break;
+                case FocusPhase.Focusing:
+                    PetStore.PauseFocus();
+                    break;
+                case FocusPhase.Paused:
+                    PetStore.ResumeFocus();
+                    break;
+                case FocusPhase.Overtime:
+                    PetStore.StartBreak();
+                    break;
+                case FocusPhase.Break:
+                    PetStore.SkipBreak();
+                    break;
             }
-
-            UpdateFocusButtonLabel();
         }
 
-        private void UpdateFocusButtonLabel()
+        private void FocusQuickBreakButton_Click(object sender, RoutedEventArgs e)
         {
-            if (_focusRunning)
+            if (!PetStore.State.Enabled) return;
+            WakeUpIfNapping();
+            PetStore.StartBreak();
+        }
+
+        private void FocusExtendButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.ExtendFocusMinutes(5);
+        }
+
+        private void FocusStopButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.StopFocus();
+        }
+
+        private void BreakEyeButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_eyeCareTimer.IsEnabled)
             {
-                var mins = Math.Max(0, _focusRemainingSec) / 60;
-                var secs = Math.Max(0, _focusRemainingSec) % 60;
-                FocusButton.Content = _focusBreakMode ? $"☕ {mins:D2}:{secs:D2}" : $"🍅 {mins:D2}:{secs:D2}";
+                _eyeCareTimer.Stop();
+                _eyeCareTimer.Start();
             }
-            else
-            {
-                FocusButton.Content = $"🍅 Fokus {PetStore.State.PomodoroWorkMinutes}m";
-            }
+            TriggerReaction("👀", Color.FromRgb(137, 220, 235), PetExpression.Relieved, 2.2);
+            SetSpeech("👀 Mantap! Lihat jauh 20 detik bikin mata segar · timer 20-20-20 direset.");
+        }
+
+        private void BreakWaterButton_Click(object sender, RoutedEventArgs e)
+        {
+            TriggerReaction("💧", Color.FromRgb(137, 220, 235), PetExpression.Happy, 2.0);
+            SetSpeech("💧 Minum segelas air putih dulu yuk, biar tetap fokus!");
+        }
+
+        private void BreakStretchButton_Click(object sender, RoutedEventArgs e)
+        {
+            _squashYSpring.Impulse(-3.2);
+            TriggerReaction("🤸", Color.FromRgb(166, 227, 161), PetExpression.Happy, 2.0);
+            SetSpeech("🤸 Stretch bahu & pergelangan tangan 10 detik — mantap!");
+        }
+
+        private void SoftOvertimeButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s => s.SoftOvertimeEnabled = !s.SoftOvertimeEnabled);
+            SetSpeech(PetStore.State.SoftOvertimeEnabled
+                ? "✨ Soft Overtime ON: saat timer habis, lanjut +mm:ss agar flow ngoding tidak terpotong."
+                : "✨ Soft Overtime OFF: otomatis masuk istirahat saat timer fokus selesai.");
+        }
+
+        private void StatusBarFocusButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s => s.ShowFocusInStatusBar = !s.ShowFocusInStatusBar);
+            SetSpeech(PetStore.State.ShowFocusInStatusBar
+                ? "📌 Timer fokus tampil di Status Bar Visual Studio (otomatis mengalah ke pesan Build)."
+                : "📌 Timer fokus di Status Bar Visual Studio disembunyikan.");
         }
 
         private void OnEyeCareTick(object sender, EventArgs e)
@@ -1256,53 +1398,135 @@ namespace MyCodingPet.ToolWindows
             SetSpeech("👀 Aturan 20-20-20: lihat objek jauh 20 detik, minum air, & stretch bahu yuk! 💧");
         }
 
-        private void PomodoroPresetButton_Click(object sender, RoutedEventArgs e)
-        {
-            PetStore.Mutate(s =>
-            {
-                if (s.PomodoroWorkMinutes <= 15)
-                {
-                    s.PomodoroWorkMinutes = 25;
-                    s.PomodoroBreakMinutes = 5;
-                }
-                else if (s.PomodoroWorkMinutes <= 25)
-                {
-                    s.PomodoroWorkMinutes = 50;
-                    s.PomodoroBreakMinutes = 10;
-                }
-                else
-                {
-                    s.PomodoroWorkMinutes = 15;
-                    s.PomodoroBreakMinutes = 3;
-                }
-            });
-
-            if (!_focusRunning)
-            {
-                _focusRemainingSec = PetStore.State.PomodoroWorkMinutes * 60;
-            }
-            SetSpeech($"⏱ Preset Pomodoro: {PetStore.State.PomodoroWorkMinutes}m fokus / {PetStore.State.PomodoroBreakMinutes}m istirahat.");
-        }
-
-        private void StartBreakButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (!PetStore.State.Enabled) return;
-            _focusRunning = true;
-            _focusBreakMode = true;
-            PetStore.IsPomodoroActive = false;
-            _focusRemainingSec = PetStore.State.PomodoroBreakMinutes * 60;
-            _focusTimer.Start();
-            TriggerReaction("☕", Color.FromRgb(249, 226, 175), PetExpression.Relieved, 2.2);
-            SetSpeech($"☕ Istirahat {PetStore.State.PomodoroBreakMinutes} menit dimulai! Santai dulu yuk.");
-            RefreshUi();
-        }
-
         private void EyeCareButton_Click(object sender, RoutedEventArgs e)
         {
             PetStore.Mutate(s => s.EyeBreakReminderEnabled = !s.EyeBreakReminderEnabled);
             SetSpeech(PetStore.State.EyeBreakReminderEnabled
                 ? "👀 Pengingat mata 20-20-20 aktif tiap 20 menit!"
                 : "👀 Pengingat mata 20-20-20 dimatikan.");
+        }
+
+        private void RefreshFocusUi(FocusSessionSnapshot snap)
+        {
+            var state = PetStore.State;
+            FocusClockText.Text = snap.FormattedClock;
+            FocusRingIcon.Text = snap.PhaseIcon;
+            FocusStatsText.Text = $"Hari ini: {state.DailyFocusSessions} sesi · {state.DailyFocusMinutes}m · 🔥 {state.FocusStreakDays}d";
+
+            var progress = snap.Progress;
+            if (progress <= 0.001)
+            {
+                FocusRingArc.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                FocusRingArc.Visibility = Visibility.Visible;
+                var filled = RingCircumferenceInThicknessUnits * Math.Min(1.0, progress);
+                FocusRingArc.StrokeDashArray = new DoubleCollection { filled, RingCircumferenceInThicknessUnits + 1.0 };
+            }
+
+            SolidColorBrush accent;
+            SolidColorBrush ctaBg;
+            string phaseText;
+            switch (snap.Phase)
+            {
+                case FocusPhase.Focusing:
+                    accent = PhaseFocusBrush;
+                    ctaBg = PhaseFocusBg;
+                    phaseText = string.IsNullOrEmpty(snap.Intention) ? "Sedang fokus" : $"Fokus · {snap.Intention}";
+                    FocusPrimaryButton.Content = "⏸ Jeda";
+                    FocusPresetContainer.Visibility = Visibility.Collapsed;
+                    FocusQuickBreakButton.Visibility = Visibility.Collapsed;
+                    FocusExtendButton.Visibility = Visibility.Visible;
+                    FocusStopButton.Visibility = Visibility.Visible;
+                    BreakRitualBar.Visibility = Visibility.Collapsed;
+                    FocusDeskLampProp.Visibility = Visibility.Visible;
+                    BreakCupProp.Visibility = Visibility.Collapsed;
+                    FocusAtmosphereOverlay.Background = FocusWarmGlowBrush;
+                    FocusAtmosphereOverlay.Opacity = 1.0;
+                    break;
+
+                case FocusPhase.Paused:
+                    accent = PhasePausedBrush;
+                    ctaBg = PhasePausedBg;
+                    phaseText = "Dijeda · santai";
+                    FocusPrimaryButton.Content = "▶ Lanjut";
+                    FocusPresetContainer.Visibility = Visibility.Collapsed;
+                    FocusQuickBreakButton.Visibility = Visibility.Collapsed;
+                    FocusExtendButton.Visibility = Visibility.Visible;
+                    FocusStopButton.Visibility = Visibility.Visible;
+                    BreakRitualBar.Visibility = Visibility.Collapsed;
+                    FocusDeskLampProp.Visibility = Visibility.Visible;
+                    BreakCupProp.Visibility = Visibility.Collapsed;
+                    FocusAtmosphereOverlay.Opacity = 0.35;
+                    break;
+
+                case FocusPhase.Overtime:
+                    accent = PhaseOvertimeBrush;
+                    ctaBg = PhaseOvertimeBg;
+                    phaseText = "Mode Flow ✨";
+                    FocusPrimaryButton.Content = "☕ Mulai Break";
+                    FocusPresetContainer.Visibility = Visibility.Collapsed;
+                    FocusQuickBreakButton.Visibility = Visibility.Collapsed;
+                    FocusExtendButton.Visibility = Visibility.Collapsed;
+                    FocusStopButton.Visibility = Visibility.Visible;
+                    BreakRitualBar.Visibility = Visibility.Collapsed;
+                    FocusDeskLampProp.Visibility = Visibility.Visible;
+                    BreakCupProp.Visibility = Visibility.Collapsed;
+                    FocusAtmosphereOverlay.Background = FocusOvertimeGlowBrush;
+                    FocusAtmosphereOverlay.Opacity = 1.0;
+                    break;
+
+                case FocusPhase.Break:
+                    accent = PhaseBreakBrush;
+                    ctaBg = PhaseBreakBg;
+                    phaseText = "Istirahat sejenak";
+                    FocusPrimaryButton.Content = "⏭ Lewati Break";
+                    FocusPresetContainer.Visibility = Visibility.Collapsed;
+                    FocusQuickBreakButton.Visibility = Visibility.Collapsed;
+                    FocusExtendButton.Visibility = Visibility.Collapsed;
+                    FocusStopButton.Visibility = Visibility.Visible;
+                    BreakRitualBar.Visibility = Visibility.Visible;
+                    FocusDeskLampProp.Visibility = Visibility.Collapsed;
+                    BreakCupProp.Visibility = Visibility.Visible;
+                    FocusAtmosphereOverlay.Background = FocusBreakGlowBrush;
+                    FocusAtmosphereOverlay.Opacity = 1.0;
+                    break;
+
+                default:
+                    accent = PhaseIdleBrush;
+                    ctaBg = PhaseIdleBg;
+                    phaseText = $"Siap fokus {state.PomodoroWorkMinutes}m";
+                    FocusPrimaryButton.Content = "🍅 Mulai Fokus";
+                    FocusPresetContainer.Visibility = Visibility.Visible;
+                    FocusQuickBreakButton.Visibility = Visibility.Visible;
+                    FocusExtendButton.Visibility = Visibility.Collapsed;
+                    FocusStopButton.Visibility = Visibility.Collapsed;
+                    BreakRitualBar.Visibility = Visibility.Collapsed;
+                    FocusDeskLampProp.Visibility = Visibility.Collapsed;
+                    BreakCupProp.Visibility = Visibility.Collapsed;
+                    FocusAtmosphereOverlay.Opacity = 0.0;
+                    break;
+            }
+
+            FocusRingArc.Stroke = accent;
+            FocusPhaseLabel.Text = phaseText;
+            FocusPhaseLabel.Foreground = accent;
+            FocusPrimaryButton.Background = ctaBg;
+            FocusPrimaryButton.BorderBrush = accent;
+            FocusCardBorder.BorderBrush = snap.IsActive ? accent : ChipDefaultBorder;
+
+            _syncingPresetRadios = true;
+            try
+            {
+                if (state.PomodoroWorkMinutes <= 15) Preset15Radio.IsChecked = true;
+                else if (state.PomodoroWorkMinutes >= 45) Preset50Radio.IsChecked = true;
+                else Preset25Radio.IsChecked = true;
+            }
+            finally
+            {
+                _syncingPresetRadios = false;
+            }
         }
 
         private void CustomSkinButton_Click(object sender, RoutedEventArgs e)
@@ -1646,18 +1870,7 @@ namespace MyCodingPet.ToolWindows
             CoinsText.Text = $"🪙 {state.Coins}";
             _sprite.SetEvolution(stage);
 
-            var mood = !state.Enabled
-                ? "Paused · Mode Hemat (OFF)"
-                : state.FocusShieldEnabled
-                    ? "Fokus Tenang (Shield) 🛡"
-                    : _isNapping
-                        ? "Sleeping · Recharging"
-                        : state.Hunger < 30
-                            ? "Hungry · Need food"
-                            : state.Happiness >= 70
-                                ? "Happy · Ready to code"
-                                : "Okay · Pat me!";
-            MoodText.Text = $"Mood: {mood}";
+            RefreshUiMoodAndStats();
 
             XpBar.Maximum = state.XpToNextLevel;
             XpBar.Value = state.Xp;
@@ -1700,6 +1913,8 @@ namespace MyCodingPet.ToolWindows
             FocusShieldButton.Content = state.FocusShieldEnabled ? "🛡 Tenang: ON" : "🛡 Tenang: OFF";
             AutoGhostButton.Content = state.AutoGhostMode ? "👻 Ghost: ON" : "👻 Ghost: OFF";
             SoundButton.Content = state.SoundEffectsEnabled ? "🔊 Suara: ON" : "🔇 Suara: OFF";
+            SoftOvertimeButton.Content = state.SoftOvertimeEnabled ? "✨ Flow: ON" : "✨ Flow: OFF";
+            StatusBarFocusButton.Content = state.ShowFocusInStatusBar ? "📌 Bar: ON" : "📌 Bar: OFF";
 
             state.EnsureDailyQuestsFresh(DateTime.Now);
             var qSave = state.DailySaveQuestClaimed ? "✅" : $"{Math.Min(5, state.DailySavesProgress)}/5";
@@ -1723,13 +1938,14 @@ namespace MyCodingPet.ToolWindows
             var achCount = state.UnlockedAchievements?.Count ?? 0;
             AchievementsText.Text = $"🏆 Achievement: {achCount}/{PetAchievementCatalog.All.Count} · 📦 Commit/TFS: {state.TotalCommits} · 🚀 Push: {state.TotalPushes} · 🧪 Test OK: {state.TotalTestsPassedRuns}";
 
+            FocusDashboardSummaryText.Text =
+                $"🍅 Fokus hari ini: {state.DailyFocusSessions} sesi · {state.DailyFocusMinutes}m · Total: {state.TotalFocusMinutes}m · Streak: {state.FocusStreakDays}d (rekor {state.LongestFocusStreakDays}d)";
             HeatmapText.Text = state.BuildHeatmapSummary(DateTime.Now, 28);
-            PomodoroPresetButton.Content = $"⏱ {state.PomodoroWorkMinutes}m/{state.PomodoroBreakMinutes}m";
             EyeCareButton.Content = state.EyeBreakReminderEnabled ? "👀 20m: ON" : "👀 20m: OFF";
             CustomSkinButton.Content = string.IsNullOrWhiteSpace(state.ActiveCustomSkinId)
                 ? "🧩 Skin: Bawaan"
                 : $"🧩 {state.ActiveCustomSkinId}";
-            UpdateFocusButtonLabel();
+            RefreshFocusUi(PetStore.FocusSnapshot);
 
             var cozyTheme = (CozyTheme)state.Theme;
             ThemeButton.Content = $"🎨 {PetNames.ThemeLabel(cozyTheme)}";
@@ -1811,6 +2027,43 @@ namespace MyCodingPet.ToolWindows
 
             chip.Background = (isLeader || inParty) ? ChipActiveBg : ChipDefaultBg;
             chip.BorderBrush = isLeader ? leaderBorder : inParty ? ChipActiveBorder : ChipDefaultBorder;
+        }
+
+        private void RefreshUiMoodAndStats()
+        {
+            var state = PetStore.State;
+            var phase = PetStore.FocusPhase;
+            var mood = !state.Enabled
+                ? "Paused · Mode Hemat (OFF)"
+                : state.FocusShieldEnabled
+                    ? "Fokus Tenang (Shield) 🛡"
+                    : phase == FocusPhase.Focusing
+                        ? "Sedang Fokus · Menemani 🍅"
+                        : phase == FocusPhase.Overtime
+                            ? "Mode Flow · Hebat! ✨"
+                            : phase == FocusPhase.Break
+                                ? "Istirahat Santai ☕"
+                                : _isNapping
+                                    ? "Sleeping · Recharging"
+                                    : state.Hunger < 30
+                                        ? "Hungry · Need food"
+                                        : state.Happiness >= 70
+                                            ? "Happy · Ready to code"
+                                            : "Okay · Pat me!";
+            MoodText.Text = $"Mood: {mood}";
+        }
+
+        private static Brush CreatePhaseAtmosphereBrush(Color top, Color bottom)
+        {
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0.5, 0.0),
+                EndPoint = new Point(0.5, 1.0),
+            };
+            brush.GradientStops.Add(new GradientStop(top, 0.0));
+            brush.GradientStops.Add(new GradientStop(bottom, 1.0));
+            brush.Freeze();
+            return brush;
         }
 
         private static SolidColorBrush Freeze(Color color)

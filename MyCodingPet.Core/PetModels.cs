@@ -291,7 +291,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 4;
+        public const int CurrentSchemaVersion = 5;
 
         public PetState()
         {
@@ -362,6 +362,16 @@ namespace MyCodingPet.Services
             BuildXpValue = 25;
             ActiveCustomSkinId = string.Empty;
             DailyActivityMap = null;
+
+            TotalFocusMinutes = 0;
+            DailyFocusMinutes = 0;
+            FocusStreakDays = 0;
+            LongestFocusStreakDays = 0;
+            LastFocusDate = string.Empty;
+            LastFocusIntention = string.Empty;
+            SoftOvertimeEnabled = true;
+            AutoPauseOnLock = true;
+            ShowFocusInStatusBar = true;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -421,6 +431,17 @@ namespace MyCodingPet.Services
         [DataMember] public string ActiveCustomSkinId { get; set; } = string.Empty;
         [DataMember] public Dictionary<string, int>? DailyActivityMap { get; set; }
 
+        [DataMember] public int TotalFocusMinutes { get; set; } = 0;
+        [DataMember] public int DailyFocusMinutes { get; set; } = 0;
+        [DataMember] public int FocusStreakDays { get; set; } = 0;
+        [DataMember] public int LongestFocusStreakDays { get; set; } = 0;
+        [DataMember] public string LastFocusDate { get; set; } = string.Empty;
+        [DataMember] public string LastFocusIntention { get; set; } = string.Empty;
+        [DataMember] public bool SoftOvertimeEnabled { get; set; } = true;
+        [DataMember] public bool AutoPauseOnLock { get; set; } = true;
+        [DataMember] public bool ShowFocusInStatusBar { get; set; } = true;
+
+        public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
 
         public void MigrateIfNeeded()
@@ -513,22 +534,10 @@ namespace MyCodingPet.Services
             DailySavesProgress = 0;
             DailyBuildsProgress = 0;
             DailyPomodorosProgress = 0;
+            DailyFocusMinutes = 0;
             DailySaveQuestClaimed = false;
             DailyBuildQuestClaimed = false;
             DailyFocusQuestClaimed = false;
-
-            TotalCommits = 0;
-            TotalPushes = 0;
-            TotalTestsPassedRuns = 0;
-            PomodoroWorkMinutes = 25;
-            PomodoroBreakMinutes = 5;
-            EyeBreakReminderEnabled = true;
-            MuteDuringPomodoro = false;
-            DecayIntervalMinutes = 1;
-            SaveXpValue = 10;
-            BuildXpValue = 25;
-            ActiveCustomSkinId = string.Empty;
-            DailyActivityMap = null;
         }
 
         public QuestClaimSummary TryClaimCompletedQuests(DateTime localNow)
@@ -677,6 +686,39 @@ namespace MyCodingPet.Services
             LastActiveDate = todayStr;
         }
 
+        public void TouchFocusStreak(DateTime? nowOverride = null)
+        {
+            var today = (nowOverride ?? DateTime.Now).Date;
+            var todayStr = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (string.Equals(LastFocusDate, todayStr, StringComparison.Ordinal))
+            {
+                if (FocusStreakDays < 1) FocusStreakDays = 1;
+                if (FocusStreakDays > LongestFocusStreakDays) LongestFocusStreakDays = FocusStreakDays;
+                return;
+            }
+
+            if (DateTime.TryParseExact(
+                    LastFocusDate,
+                    "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var prev) &&
+                (today - prev.Date).Days == 1)
+            {
+                FocusStreakDays = Math.Max(1, FocusStreakDays + 1);
+            }
+            else
+            {
+                FocusStreakDays = 1;
+            }
+
+            LastFocusDate = todayStr;
+            if (FocusStreakDays > LongestFocusStreakDays)
+            {
+                LongestFocusStreakDays = FocusStreakDays;
+            }
+        }
+
         public void ApplyOfflineDecay(DateTime utcNow)
         {
             if (!Enabled || string.IsNullOrWhiteSpace(LastSavedUtc))
@@ -749,6 +791,10 @@ namespace MyCodingPet.Services
             if (TotalCommits < 0) TotalCommits = 0;
             if (TotalPushes < 0) TotalPushes = 0;
             if (TotalTestsPassedRuns < 0) TotalTestsPassedRuns = 0;
+            if (TotalFocusMinutes < 0) TotalFocusMinutes = 0;
+            if (DailyFocusMinutes < 0) DailyFocusMinutes = 0;
+            if (FocusStreakDays < 0) FocusStreakDays = 0;
+            if (LongestFocusStreakDays < FocusStreakDays) LongestFocusStreakDays = FocusStreakDays;
 
             PomodoroWorkMinutes = Math.Max(5, Math.Min(90, PomodoroWorkMinutes));
             PomodoroBreakMinutes = Math.Max(1, Math.Min(30, PomodoroBreakMinutes));
@@ -756,6 +802,8 @@ namespace MyCodingPet.Services
             SaveXpValue = Math.Max(1, Math.Min(50, SaveXpValue));
             BuildXpValue = Math.Max(5, Math.Min(100, BuildXpValue));
             ActiveCustomSkinId ??= string.Empty;
+            LastFocusDate ??= string.Empty;
+            LastFocusIntention = FocusSessionStateMachine.SanitizeIntention(LastFocusIntention);
 
             if (!Enum.IsDefined(typeof(PetHat), SelectedHat) || !PetNames.IsHatUnlocked((PetHat)SelectedHat, this))
             {

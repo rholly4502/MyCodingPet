@@ -6,6 +6,7 @@ using EnvDTE;
 using EnvDTE80;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.Win32;
 using MyCodingPet.Commands;
 using MyCodingPet.Options;
 using MyCodingPet.Services;
@@ -34,6 +35,10 @@ namespace MyCodingPet
         private OutputWindowEvents? _outputWindowEvents;
         private SolutionEvents? _solutionEvents;
         private VcsAndOutputMonitor? _vcsMonitor;
+        private IVsStatusbar? _statusBar;
+        private string _lastStatusBarText = string.Empty;
+        private bool _systemEventsHooked;
+        private bool _storeFocusHooked;
         private bool _currentBuildSucceeded = true;
 
         protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
@@ -54,7 +59,134 @@ namespace MyCodingPet
 
             PetStore.Initialize();
             await ShowPetWindowCommand.InitializeAsync(this);
+            _statusBar = await GetServiceAsync(typeof(SVsStatusbar)) as IVsStatusbar;
+            HookFocusAndSystemEvents();
             HookIdeEvents();
+        }
+
+        private void HookFocusAndSystemEvents()
+        {
+            if (!_storeFocusHooked)
+            {
+                PetStore.FocusStateChanged += OnFocusStateChanged;
+                PetStore.Changed += OnStoreChangedForStatusBar;
+                _storeFocusHooked = true;
+            }
+
+            if (!_systemEventsHooked)
+            {
+                try
+                {
+                    SystemEvents.SessionSwitch += OnSystemSessionSwitch;
+                    SystemEvents.PowerModeChanged += OnSystemPowerModeChanged;
+                    _systemEventsHooked = true;
+                }
+                catch
+                {
+                    // Non-fatal if OS session events cannot be registered.
+                }
+            }
+        }
+
+        private void OnSystemSessionSwitch(object sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionLock ||
+                e.Reason == SessionSwitchReason.ConsoleDisconnect ||
+                e.Reason == SessionSwitchReason.RemoteDisconnect)
+            {
+                RequestAutoPauseForLock();
+            }
+        }
+
+        private void OnSystemPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Suspend)
+            {
+                RequestAutoPauseForLock();
+            }
+        }
+
+        private void RequestAutoPauseForLock()
+        {
+            JoinableTaskFactory.RunAsync(async () =>
+            {
+                await JoinableTaskFactory.SwitchToMainThreadAsync(DisposalToken);
+                if (!DisposalToken.IsCancellationRequested &&
+                    PetStore.State.Enabled &&
+                    PetStore.State.AutoPauseOnLock &&
+                    PetStore.FocusPhase == FocusPhase.Focusing)
+                {
+                    PetStore.PauseFocus(dueToSystemLock: true);
+                }
+            }).Task.FileAndForget("MyCodingPet/FocusAutoPause");
+        }
+
+        private void OnFocusStateChanged(object sender, FocusEventArgs e)
+        {
+            UpdateStatusBar(e.Snapshot);
+        }
+
+        private void OnStoreChangedForStatusBar(object sender, EventArgs e)
+        {
+            UpdateStatusBar(PetStore.FocusSnapshot);
+        }
+
+        private static bool IsOurStatusBarText(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            return text!.StartsWith("🍅 ", StringComparison.Ordinal) ||
+                   text.StartsWith("⏸ ", StringComparison.Ordinal) ||
+                   text.StartsWith("✨ ", StringComparison.Ordinal) ||
+                   text.StartsWith("☕ ", StringComparison.Ordinal);
+        }
+
+        private void UpdateStatusBar(FocusSessionSnapshot snap)
+        {
+            if (_statusBar == null || !ThreadHelper.CheckAccess()) return;
+
+            try
+            {
+#pragma warning disable VSTHRD010
+                _statusBar.IsFrozen(out var frozen);
+                if (frozen != 0)
+                {
+                    return;
+                }
+
+                _statusBar.GetText(out var current);
+                var canTouch = string.IsNullOrWhiteSpace(current) ||
+                               string.Equals(current, "Ready", StringComparison.OrdinalIgnoreCase) ||
+                               IsOurStatusBarText(current);
+                if (!canTouch)
+                {
+                    return;
+                }
+
+                if (!PetStore.State.Enabled || !PetStore.State.ShowFocusInStatusBar || !snap.IsActive)
+                {
+                    if (IsOurStatusBarText(current))
+                    {
+                        _statusBar.SetText(string.Empty);
+                    }
+                    _lastStatusBarText = string.Empty;
+                    return;
+                }
+
+                var desired = string.IsNullOrEmpty(snap.Intention)
+                    ? snap.OverlayBadgeText
+                    : $"{snap.OverlayBadgeText} · {snap.Intention}";
+
+                if (!string.Equals(desired, _lastStatusBarText, StringComparison.Ordinal) || !IsOurStatusBarText(current))
+                {
+                    _statusBar.SetText(desired);
+                    _lastStatusBarText = desired;
+                }
+#pragma warning restore VSTHRD010
+            }
+            catch
+            {
+                // Non-fatal: never disrupt IDE status bar.
+            }
         }
 
         private void HookIdeEvents()
@@ -196,6 +328,25 @@ namespace MyCodingPet
             {
                 PetStore.SaveNow();
                 _vcsMonitor?.Dispose();
+                if (_storeFocusHooked)
+                {
+                    PetStore.FocusStateChanged -= OnFocusStateChanged;
+                    PetStore.Changed -= OnStoreChangedForStatusBar;
+                    _storeFocusHooked = false;
+                }
+                if (_systemEventsHooked)
+                {
+                    try
+                    {
+                        SystemEvents.SessionSwitch -= OnSystemSessionSwitch;
+                        SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged;
+                    }
+                    catch
+                    {
+                        // Ignore teardown errors.
+                    }
+                    _systemEventsHooked = false;
+                }
                 try
                 {
                     if (ThreadHelper.CheckAccess())
