@@ -2,8 +2,12 @@
 
 Extension Visual Studio 2022 (64-bit) berbentuk **coding pet interaktif** di dalam Tool Window (`View > Other Windows > My Coding Pet`), dirancang khusus dengan `AllUsers="false"` dan `DeployExtension="false"` agar bisa dipasang **secara manual tanpa VSIXInstaller.exe dan tanpa hak Administrator** (Opsi 2).
 
-## Fitur Utama (v3.0.0 — TFS/Git VCS Awareness, Exception Detective, Custom Skins & Health)
-- **Kesadaran IDE, TFS/TFVC & Git (Baru di v3.0.0):**
+## Fitur Utama (v3.1.0 — "Focus Pet", 2.5D Parallax Stage, Soft Overtime & VS Status Bar)
+- **Focus Pet Complete Edition (Baru di v3.1.0):**
+  - **Focus Hero Card & 3-Plane 2.5D Parallax Stage:** Panggung pet dengan 3 layer kedalaman vector (`z-far` sky/atmosfer, `z-mid` horizon + lampu meja fokus / cangkir kopi, `z-near` foreground), circular progress ring murni WPF, angka *tabular* anti-jitter, segmented preset `15m | 25m | 50m`, dan label niat sesi (*"Lagi ngerjain apa?"*).
+  - **Package-Level 5-State Engine (`Idle` / `Focusing` / `Paused` / `Overtime` / `Break`):** Timer tetap jalan saat pindah tab ke `Solution Explorer`, mendukung **Pause/Resume**, **`+5m` Flow Extension**, **Soft Overtime** (tidak memotong flow debugging secara paksa), **Zero-Guilt partial credit** (`>= 5m`), dan **Auto-Pause saat Windows Lock/Sleep**.
+  - **Editor Overlay & VS Status Bar:** Pill timer non-flipped khusus leader pet (`🍅 mm:ss` / `✨ +mm:ss` / `☕ mm:ss`), mode tenang *body-doubling*, submenu klik kanan **`🍅 Focus Pet`**, indikator sopan di Status Bar Visual Studio, ritual micro-break (`👀 Mata 20s` / `💧 Minum` / `🤸 Regang`), Focus Streak, dan 4 achievement fokus baru (total 14).
+- **Kesadaran IDE, TFS/TFVC & Git (v3.0.0):**
   - **TFS/TFVC Check-in & Git Commit/Push:** Pet otomatis bersorak & memberi XP/koin saat TFS check-in, Git commit, atau push (termasuk TFS Git / Azure DevOps) lewat Output Pane & `.git/logs`.
   - **Exception Detective & Test Explorer:** Mode detektif spesifik per jenis exception (`NullReference`, `Timeout`, `SqlException`, dll.), reaksi hasil Test Explorer, dan pengingat warning/TODO.
   - **Custom 16×9 Pixel Skins & Dashboard Kesehatan:** Muat skin JSON dari `%LocalAppData%\MyCodingPet\skins\`, pantau heatmap 28 hari, pengingat mata 20-20-20, preset Pomodoro (`15/25/50m`), dan `Tools > Options > My Coding Pet`.

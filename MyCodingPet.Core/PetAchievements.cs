@@ -35,6 +35,10 @@ namespace MyCodingPet.Services
             new PetAchievement("night_owl", "Night Owl", "🦉", "Ngoding antara jam 23:00–04:59", 30),
             new PetAchievement("vcs_hero", "Ship It!", "🚀", "5× commit/TFS check-in atau push", 50),
             new PetAchievement("test_champion", "Test Champion", "🧪", "5× test run lulus semua", 60),
+            new PetAchievement("first_focus", "First Deep Dive", "🍅", "Selesaikan 1 sesi fokus Pomodoro", 20),
+            new PetAchievement("focus_60min_day", "Hour of Flow", "⏳", "Kumpulkan 60 menit fokus dalam sehari", 50),
+            new PetAchievement("focus_streak_3", "Focus Rhythm", "🔥", "3 hari focus streak berturut-turut", 45),
+            new PetAchievement("focus_streak_7", "Zen Master", "🧘", "7 hari focus streak berturut-turut", 120),
         };
 
         public static IReadOnlyList<PetAchievement> All => Items;
@@ -75,6 +79,10 @@ namespace MyCodingPet.Services
             "night_owl" => s.TotalSaves >= 1 && (localNow.Hour >= 23 || localNow.Hour < 5),
             "vcs_hero" => (s.TotalCommits + s.TotalPushes) >= 5,
             "test_champion" => s.TotalTestsPassedRuns >= 5,
+            "first_focus" => s.TotalPomodorosCompleted >= 1,
+            "focus_60min_day" => s.DailyFocusMinutes >= 60,
+            "focus_streak_3" => s.FocusStreakDays >= 3,
+            "focus_streak_7" => s.FocusStreakDays >= 7,
             _ => false,
         };
     }

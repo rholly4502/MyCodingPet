@@ -15,12 +15,16 @@ namespace MyCodingPet.Services
         private static readonly byte[] BuildSuccessWav = BuildChime(new[] { (523.25, 65), (659.25, 65), (783.99, 110) }, 0.14);
         private static readonly byte[] LevelUpWav = BuildChime(new[] { (523.25, 70), (659.25, 70), (783.99, 70), (1046.5, 140) }, 0.16);
         private static readonly byte[] PomodoroWav = BuildChime(new[] { (587.33, 90), (739.99, 90), (880.0, 160) }, 0.15);
+        private static readonly byte[] FocusStartWav = BuildChime(new[] { (440.0, 65), (587.33, 105) }, 0.12);
+        private static readonly byte[] BreakReadyWav = BuildChime(new[] { (659.25, 75), (523.25, 115) }, 0.11);
 
         public static void PlayPat() => Play(PatWav);
         public static void PlayCoin() => Play(CoinWav);
         public static void PlayBuildSuccess() => Play(BuildSuccessWav);
         public static void PlayLevelUp() => Play(LevelUpWav);
         public static void PlayPomodoroDone() => Play(PomodoroWav);
+        public static void PlayFocusStart() => Play(FocusStartWav);
+        public static void PlayBreakReady() => Play(BreakReadyWav);
 
         private static void Play(byte[] wavBytes)
         {

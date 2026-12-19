@@ -87,6 +87,24 @@ namespace MyCodingPet.Adornments
         private readonly ScaleTransform _bubbleScale;
         private readonly TranslateTransform _bubblePos;
 
+        // Non-flipped leader-only Focus Pet timer pill
+        private readonly Border _focusPill;
+        private readonly TextBlock _focusPillText;
+        private readonly TranslateTransform _focusPillPos;
+        private string _lastFocusPillText = string.Empty;
+
+        private static readonly SolidColorBrush PillFocusBorder = FreezeBrush(Color.FromRgb(250, 179, 135));
+        private static readonly SolidColorBrush PillPausedBorder = FreezeBrush(Color.FromRgb(147, 153, 178));
+        private static readonly SolidColorBrush PillOvertimeBorder = FreezeBrush(Color.FromRgb(203, 166, 247));
+        private static readonly SolidColorBrush PillBreakBorder = FreezeBrush(Color.FromRgb(166, 227, 161));
+
+        private static SolidColorBrush FreezeBrush(Color color)
+        {
+            var b = new SolidColorBrush(color);
+            b.Freeze();
+            return b;
+        }
+
         private Mode _mode = Mode.Wander;
         private DanceStyle _danceStyle = DanceStyle.BounceGroove;
         private double _danceOriginX;
@@ -289,6 +307,34 @@ namespace MyCodingPet.Adornments
             Canvas.SetLeft(_bubble, 0);
             Canvas.SetTop(_bubble, 0);
 
+            _focusPillPos = new TranslateTransform(0, 0);
+            var pillBg = FreezeBrush(Color.FromArgb(228, 30, 30, 46));
+            var pillFg = FreezeBrush(Color.FromRgb(245, 224, 220));
+            _focusPillText = new TextBlock
+            {
+                FontSize = 9.5,
+                FontWeight = FontWeights.SemiBold,
+                FontFamily = new FontFamily("Segoe UI"),
+                Foreground = pillFg,
+                TextWrapping = TextWrapping.NoWrap,
+            };
+            System.Windows.Documents.Typography.SetNumeralAlignment(_focusPillText, FontNumeralAlignment.Tabular);
+            System.Windows.Documents.Typography.SetNumeralStyle(_focusPillText, FontNumeralStyle.Lining);
+            _focusPill = new Border
+            {
+                Background = pillBg,
+                BorderBrush = PillFocusBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(5, 1.5, 5, 1.5),
+                Child = _focusPillText,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+                RenderTransform = _focusPillPos,
+            };
+            Canvas.SetLeft(_focusPill, 0);
+            Canvas.SetTop(_focusPill, 0);
+
             _layer.AddAdornment(
                 AdornmentPositioningBehavior.ViewportRelative,
                 null,
@@ -301,6 +347,12 @@ namespace MyCodingPet.Adornments
                 "MyCodingPetBubble",
                 _bubble,
                 null);
+            _layer.AddAdornment(
+                AdornmentPositioningBehavior.ViewportRelative,
+                null,
+                "MyCodingPetFocusPill",
+                _focusPill,
+                null);
 
             _root.MouseEnter += OnMouseEnter;
             _root.MouseLeave += OnMouseLeave;
@@ -309,6 +361,7 @@ namespace MyCodingPet.Adornments
             _root.MouseLeftButtonUp += OnPetMouseUp;
             _root.LostMouseCapture += OnPetLostMouseCapture;
 
+            SyncFocusPill(PetStore.FocusSnapshot);
             ApplyPositions();
         }
 
@@ -328,6 +381,7 @@ namespace MyCodingPet.Adornments
 
             _layer.RemoveAdornment(_root);
             _layer.RemoveAdornment(_bubble);
+            _layer.RemoveAdornment(_focusPill);
         }
 
         public void SetVisible(bool visible)
@@ -336,6 +390,99 @@ namespace MyCodingPet.Adornments
             if (!visible)
             {
                 _bubble.Visibility = Visibility.Collapsed;
+                _focusPill.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                SyncFocusPill(PetStore.FocusSnapshot);
+            }
+        }
+
+        public void SyncFocusPill(FocusSessionSnapshot snap)
+        {
+            if (!IsLeader || !snap.IsActive || _root.Visibility != Visibility.Visible)
+            {
+                _focusPill.Visibility = Visibility.Collapsed;
+                _lastFocusPillText = string.Empty;
+                return;
+            }
+
+            var text = snap.OverlayBadgeText;
+            if (!string.Equals(text, _lastFocusPillText, StringComparison.Ordinal))
+            {
+                _lastFocusPillText = text;
+                _focusPillText.Text = text;
+                _focusPill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            }
+
+            _focusPill.BorderBrush = snap.Phase switch
+            {
+                FocusPhase.Focusing => PillFocusBorder,
+                FocusPhase.Paused => PillPausedBorder,
+                FocusPhase.Overtime => PillOvertimeBorder,
+                FocusPhase.Break => PillBreakBorder,
+                _ => PillFocusBorder,
+            };
+            _focusPill.Visibility = Visibility.Visible;
+        }
+
+        public void OnFocusStateUpdated(FocusEventArgs e)
+        {
+            SyncFocusPill(e.Snapshot);
+
+            if (e.SessionCompleted)
+            {
+                WakeUp();
+                _smallHopRemaining = 0.28;
+                _squashYSpring.Impulse(-5.2);
+                _reactRemaining = 2.6;
+                _sprite.SetExpression(PetExpression.Excited);
+                if (!PetStore.State.FocusShieldEnabled)
+                {
+                    _particles.EmitConfetti(CenterX, _ry, 12);
+                    if (IsLeader)
+                    {
+                        ShowBubble(e.EnteredOvertime
+                            ? "🍅 Sesi tuntas! Mode Flow aktif ✨"
+                            : "🍅 Sesi tuntas! Waktunya istirahat ☕");
+                    }
+                }
+                return;
+            }
+
+            if (e.EnteredBreak)
+            {
+                WakeUp();
+                _reactRemaining = 2.0;
+                _sprite.SetExpression(PetExpression.Relieved);
+                if (IsLeader && !PetStore.State.FocusShieldEnabled)
+                {
+                    ShowBubble("☕ Istirahat dulu yuk!");
+                }
+                return;
+            }
+
+            if (e.Snapshot.Phase == FocusPhase.Focusing)
+            {
+                if (_mode == Mode.Zoomies || _mode == Mode.Dancing)
+                {
+                    _mode = Mode.Wander;
+                }
+                if (_reactRemaining <= 0)
+                {
+                    _sprite.SetExpression(PetExpression.TypingFocus);
+                }
+            }
+            else if (e.Snapshot.Phase == FocusPhase.Break)
+            {
+                if (_mode == Mode.Zoomies || _mode == Mode.Dancing)
+                {
+                    _mode = Mode.Wander;
+                }
+                if (_reactRemaining <= 0)
+                {
+                    _sprite.SetExpression(PetExpression.Relieved);
+                }
             }
         }
 
@@ -1145,6 +1292,8 @@ namespace MyCodingPet.Adornments
             var lowEnergy = PetStore.State.Energy < 20;
             var isLowStat = lowHunger || lowEnergy;
             var shieldOn = PetStore.State.FocusShieldEnabled;
+            var focusPhase = PetStore.FocusPhase;
+            var isCalmFocus = focusPhase == FocusPhase.Focusing || focusPhase == FocusPhase.Break;
 
             if (shieldOn)
             {
@@ -1162,8 +1311,8 @@ namespace MyCodingPet.Adornments
                 return 0.0;
             }
 
-            // Occasional autonomous zoomies / dance (suppressed when hungry/tired)
-            if (!isLowStat && !_isHovered && _reactRemaining <= 0 && now >= _nextBehaviorAtSec)
+            // Occasional autonomous zoomies / dance (suppressed when hungry/tired or in Focus/Break calm mode)
+            if (!isLowStat && !isCalmFocus && !_isHovered && _reactRemaining <= 0 && now >= _nextBehaviorAtSec)
             {
                 _nextBehaviorAtSec = now + 18.0 + _rng.NextDouble() * 20.0;
                 var roll = _rng.Next(0, 3);
@@ -1181,11 +1330,11 @@ namespace MyCodingPet.Adornments
                 }
             }
 
-            // Periodic code-platform navigation decision
+            // Periodic code-platform navigation decision (calmer during Focus)
             if (PetStore.State.ClimbCode && !_isHovered && _reactRemaining <= 0 && now >= _nextDecisionAtSec)
             {
-                _nextDecisionAtSec = now + 2.5 + _rng.NextDouble() * 2.5;
-                if (TryMakePlatformDecision(now, map))
+                _nextDecisionAtSec = now + (isCalmFocus ? 7.0 : 2.5) + _rng.NextDouble() * (isCalmFocus ? 6.0 : 2.5);
+                if (!isCalmFocus && TryMakePlatformDecision(now, map))
                 {
                     return 0.0;
                 }
@@ -1244,7 +1393,11 @@ namespace MyCodingPet.Adornments
             else if (_wasPaused && !isPaused && _reactRemaining <= 0)
             {
                 _sprite.ClearBadge();
-                _sprite.SetExpression(PetExpression.Neutral);
+                _sprite.SetExpression(focusPhase == FocusPhase.Focusing
+                    ? PetExpression.TypingFocus
+                    : focusPhase == FocusPhase.Break
+                        ? PetExpression.Relieved
+                        : PetExpression.Neutral);
             }
             _wasPaused = isPaused;
 
@@ -1259,7 +1412,11 @@ namespace MyCodingPet.Adornments
             }
 
             GetPlatformXBounds(CurrentPlatform, out var minX, out var maxX);
-            var speedMult = isLowStat ? 0.55 : 1.0;
+            var speedMult = isLowStat || focusPhase == FocusPhase.Focusing
+                ? 0.55
+                : focusPhase == FocusPhase.Break
+                    ? 0.72
+                    : 1.0;
             var speed = (IsLeader ? WalkSpeedLeaderPxPerSec : WalkSpeedCompanionPxPerSec) * _tempoScale * speedMult;
             _rx += _dir * speed * dt;
 
@@ -2220,6 +2377,34 @@ namespace MyCodingPet.Adornments
                         ? Math.Max(0.0, rem / 0.18)
                         : Math.Min(1.0, age / 0.08);
                 }
+            }
+
+            if (_focusPill.Visibility == Visibility.Visible)
+            {
+                var pw = _focusPill.DesiredSize.Width > 0 ? _focusPill.DesiredSize.Width : 58.0;
+                var ph = _focusPill.DesiredSize.Height > 0 ? _focusPill.DesiredSize.Height : 18.0;
+
+                var px = _view.ViewportLeft + _rx + (_size - pw) / 2.0;
+                px = Math.Max(_view.ViewportLeft + 4.0, Math.Min(_view.ViewportRight - pw - 4.0, px));
+
+                var bubbleActive = _bubble.Visibility == Visibility.Visible;
+                var py = bubbleActive
+                    ? _view.ViewportTop + _ry + _size + 3.0
+                    : _view.ViewportTop + _ry - ph - 3.0;
+
+                if (py < _view.ViewportTop + 4.0)
+                {
+                    py = _view.ViewportTop + _ry + _size + 3.0;
+                }
+                else if (py + ph > _view.ViewportBottom - 2.0)
+                {
+                    py = _view.ViewportTop + _ry - ph - 3.0;
+                }
+
+                _focusPillPos.X = px;
+                _focusPillPos.Y = py;
+                var maxOpacity = PetStore.State.FocusShieldEnabled ? 0.65 : 0.95;
+                _focusPill.Opacity = Math.Min(maxOpacity, _root.Opacity);
             }
         }
     }

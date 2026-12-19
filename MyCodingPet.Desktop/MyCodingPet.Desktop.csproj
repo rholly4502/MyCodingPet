@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>MyCodingPet.Desktop</RootNamespace>
+    <AssemblyName>MyCodingPet.Desktop</AssemblyName>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>MyCodingPet Desktop</Product>
+    <Description>Standalone Windows Desktop Companion &amp; Focus Studio for MyCodingPet</Description>
+    <Version>3.1.0</Version>
+    <AssemblyVersion>3.1.0.0</AssemblyVersion>
+    <FileVersion>3.1.0.0</FileVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MyCodingPet.Core\MyCodingPet.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\MyCodingPet\Visuals\PetMotionMath.cs" Link="Visuals\%(Filename)%(Extension)" />
+    <Compile Include="..\MyCodingPet\Visuals\PetHatLayer.cs" Link="Visuals\%(Filename)%(Extension)" />
+    <Compile Include="..\MyCodingPet\Visuals\PetParticleSystem.cs" Link="Visuals\%(Filename)%(Extension)" />
+    <Compile Include="..\MyCodingPet\Visuals\PetSprite.cs" Link="Visuals\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <EmbeddedResource Include="..\MyCodingPet\icon.png" Condition="Exists('..\MyCodingPet\icon.png')">
+      <LogicalName>MyCodingPet.Desktop.icon.png</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

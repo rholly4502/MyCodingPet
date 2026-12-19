@@ -1,17 +1,22 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.Serialization.Json;
 using System.Text;
+using System.Threading;
 
 namespace MyCodingPet.Services
 {
     /// <summary>
-    /// Atomic JSON persistence with corrupt-file backup (.bak), schema migration,
-    /// gentle offline decay, and non-throwing error logging.
+    /// Atomic JSON persistence with cross-process mutex locking, unique temp files,
+    /// corrupt-file backup (.bak), schema migration, gentle offline decay, and non-throwing error logging.
     /// </summary>
     public sealed class PetStateStorage
     {
+        private const string StateFileMutexName = @"Local\MyCodingPet.StateFileLock";
+        private const int MutexTimeoutMs = 2000;
+
         private readonly string _stateFilePath;
         private readonly IClock _clock;
         private readonly Action<string>? _errorLogger;
@@ -23,95 +28,150 @@ namespace MyCodingPet.Services
             _errorLogger = errorLogger;
         }
 
-        public PetState Load()
+        internal static void ExecuteWithFileLock(Action action)
         {
+            Mutex? mutex = null;
+            var acquired = false;
             try
             {
-                if (!File.Exists(_stateFilePath))
+                try
                 {
-                    return new PetState();
+                    mutex = new Mutex(false, StateFileMutexName);
+                    try
+                    {
+                        acquired = mutex.WaitOne(MutexTimeoutMs);
+                    }
+                    catch (AbandonedMutexException)
+                    {
+                        // Previous holder exited without releasing; we now own the mutex.
+                        acquired = true;
+                    }
+                }
+                catch
+                {
+                    // Fall back to unlocked execution if OS mutex cannot be created/opened.
                 }
 
-                using var stream = File.OpenRead(_stateFilePath);
-                var serializer = new DataContractJsonSerializer(typeof(PetState));
-                if (serializer.ReadObject(stream) is PetState state)
-                {
-                    state.MigrateIfNeeded();
-                    state.ApplyOfflineDecay(_clock.UtcNow);
-                    state.ClampStats();
-                    return state;
-                }
+                action();
             }
-            catch (Exception ex)
+            finally
             {
-                BackupCorruptFile();
-                _errorLogger?.Invoke($"Load failed ({ex.GetType().Name}): {ex.Message}");
-            }
+                if (acquired && mutex != null)
+                {
+                    try
+                    {
+                        mutex.ReleaseMutex();
+                    }
+                    catch
+                    {
+                        // Ignore release errors.
+                    }
+                }
 
-            return new PetState();
+                mutex?.Dispose();
+            }
+        }
+
+        public PetState Load()
+        {
+            PetState? result = null;
+            ExecuteWithFileLock(() =>
+            {
+                try
+                {
+                    if (!File.Exists(_stateFilePath))
+                    {
+                        result = new PetState();
+                        return;
+                    }
+
+                    using var stream = new FileStream(_stateFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    var serializer = new DataContractJsonSerializer(typeof(PetState));
+                    if (serializer.ReadObject(stream) is PetState state)
+                    {
+                        state.MigrateIfNeeded();
+                        state.ApplyOfflineDecay(_clock.UtcNow);
+                        state.ClampStats();
+                        result = state;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    BackupCorruptFile();
+                    _errorLogger?.Invoke($"Load failed ({ex.GetType().Name}): {ex.Message}");
+                }
+            });
+
+            return result ?? new PetState();
         }
 
         public void Save(PetState state)
         {
             if (state == null) return;
 
-            var tempPath = _stateFilePath + ".tmp";
-            try
+            var tempPath = _stateFilePath + "." + Process.GetCurrentProcess().Id + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            ExecuteWithFileLock(() =>
             {
-                state.SchemaVersion = PetState.CurrentSchemaVersion;
-                state.LastSavedUtc = _clock.UtcNow.ToString("O", CultureInfo.InvariantCulture);
-                state.ClampStats();
-
-                var dir = Path.GetDirectoryName(_stateFilePath);
-                if (!string.IsNullOrEmpty(dir))
+                try
                 {
-                    Directory.CreateDirectory(dir);
-                }
+                    state.SchemaVersion = PetState.CurrentSchemaVersion;
+                    state.LastSavedUtc = _clock.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+                    state.ClampStats();
 
-                using (var stream = File.Create(tempPath))
+                    var dir = Path.GetDirectoryName(_stateFilePath);
+                    if (!string.IsNullOrEmpty(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+
+                    using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        var serializer = new DataContractJsonSerializer(typeof(PetState));
+                        serializer.WriteObject(stream, state);
+                        stream.Flush();
+                    }
+
+                    if (File.Exists(_stateFilePath))
+                    {
+                        try
+                        {
+                            File.Replace(tempPath, _stateFilePath, null);
+                        }
+                        catch (PlatformNotSupportedException)
+                        {
+                            File.Delete(_stateFilePath);
+                            File.Move(tempPath, _stateFilePath);
+                        }
+                        catch (IOException)
+                        {
+                            File.Delete(_stateFilePath);
+                            File.Move(tempPath, _stateFilePath);
+                        }
+                    }
+                    else
+                    {
+                        File.Move(tempPath, _stateFilePath);
+                    }
+                }
+                catch (Exception ex)
                 {
-                    var serializer = new DataContractJsonSerializer(typeof(PetState));
-                    serializer.WriteObject(stream, state);
-                    stream.Flush();
+                    _errorLogger?.Invoke($"Save failed ({ex.GetType().Name}): {ex.Message}");
                 }
-
-                if (File.Exists(_stateFilePath))
+                finally
                 {
                     try
                     {
-                        File.Replace(tempPath, _stateFilePath, null);
+                        if (File.Exists(tempPath))
+                        {
+                            File.Delete(tempPath);
+                        }
                     }
-                    catch (PlatformNotSupportedException)
+                    catch
                     {
-                        File.Delete(_stateFilePath);
-                        File.Move(tempPath, _stateFilePath);
-                    }
-                    catch (IOException)
-                    {
-                        File.Delete(_stateFilePath);
-                        File.Move(tempPath, _stateFilePath);
+                        // Ignore cleanup errors.
                     }
                 }
-                else
-                {
-                    File.Move(tempPath, _stateFilePath);
-                }
-            }
-            catch (Exception ex)
-            {
-                _errorLogger?.Invoke($"Save failed ({ex.GetType().Name}): {ex.Message}");
-                try
-                {
-                    if (File.Exists(tempPath))
-                    {
-                        File.Delete(tempPath);
-                    }
-                }
-                catch
-                {
-                    // Ignore cleanup errors.
-                }
-            }
+            });
         }
 
         private void BackupCorruptFile()
@@ -169,23 +229,28 @@ namespace MyCodingPet.Services
 
         public static PetState? ImportFromFile(string sourcePath, IClock? clock = null)
         {
-            if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath)) return null;
-            try
+            if (string.IsNullOrWhiteSpace(sourcePath)) return null;
+            PetState? result = null;
+            PetStateStorage.ExecuteWithFileLock(() =>
             {
-                using var stream = File.OpenRead(sourcePath);
-                var serializer = new DataContractJsonSerializer(typeof(PetState));
-                if (serializer.ReadObject(stream) is PetState imported)
+                if (!File.Exists(sourcePath)) return;
+                try
                 {
-                    imported.MigrateIfNeeded();
-                    imported.ClampStats();
-                    return imported;
+                    using var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                    var serializer = new DataContractJsonSerializer(typeof(PetState));
+                    if (serializer.ReadObject(stream) is PetState imported)
+                    {
+                        imported.MigrateIfNeeded();
+                        imported.ClampStats();
+                        result = imported;
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                LogError($"Import failed ({ex.GetType().Name}): {ex.Message}");
-            }
-            return null;
+                catch (Exception ex)
+                {
+                    LogError($"Import failed ({ex.GetType().Name}): {ex.Message}");
+                }
+            });
+            return result;
         }
 
         private static void LogError(string message)

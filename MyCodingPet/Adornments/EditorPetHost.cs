@@ -132,9 +132,19 @@ namespace MyCodingPet.Adornments
             PetEventHub.ActivityOccurred += OnIdeActivity;
             PetStore.Changed += OnStoreChanged;
             PetStore.MilestoneAnnounced += OnMilestoneAnnounced;
+            PetStore.FocusStateChanged += OnFocusStateChanged;
 
             _lastFrameSec = _clock.Elapsed.TotalSeconds;
             UpdateVisibilityAndTimer();
+        }
+
+        private void OnFocusStateChanged(object sender, FocusEventArgs e)
+        {
+            if (_view.IsClosed) return;
+            for (var i = 0; i < _agents.Count; i++)
+            {
+                _agents[i].OnFocusStateUpdated(e);
+            }
         }
 
         private void OnViewClosed(object sender, EventArgs e)
@@ -161,6 +171,7 @@ namespace MyCodingPet.Adornments
             PetEventHub.ActivityOccurred -= OnIdeActivity;
             PetStore.Changed -= OnStoreChanged;
             PetStore.MilestoneAnnounced -= OnMilestoneAnnounced;
+            PetStore.FocusStateChanged -= OnFocusStateChanged;
 
             for (var i = 0; i < _agents.Count; i++)
             {
