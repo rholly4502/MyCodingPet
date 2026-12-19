@@ -4,10 +4,12 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              mc:Ignorable="d"
-             d:DesignHeight="520" d:DesignWidth="310"
+             d:DesignHeight="620" d:DesignWidth="320"
              Background="#1E1E2E"
              Foreground="#CDD6F4"
-             FontFamily="Segoe UI">
+             FontFamily="Segoe UI"
+             SnapsToDevicePixels="True"
+             UseLayoutRounding="True">
 
     <UserControl.Resources>
         <Style x:Key="ActionButtonStyle" TargetType="Button">
@@ -15,8 +17,8 @@
             <Setter Property="Foreground" Value="#CDD6F4" />
             <Setter Property="BorderBrush" Value="#45475A" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="6,6" />
-            <Setter Property="Margin" Value="2.5" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="Margin" Value="2" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FontSize" Value="11.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -39,6 +41,73 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#585B70" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryFocusButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#2D4A6E" />
+            <Setter Property="Foreground" Value="#F5E0DC" />
+            <Setter Property="BorderBrush" Value="#89B4FA" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.80" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SegmentedPresetRadioStyle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#A6ADC8" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#313244" />
+                                <Setter Property="Foreground" Value="#CDD6F4" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#45475A" />
+                                <Setter Property="Foreground" Value="#F5E0DC" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -51,7 +120,7 @@
         </Style>
 
         <Style x:Key="StatBarStyle" TargetType="ProgressBar">
-            <Setter Property="Height" Value="8" />
+            <Setter Property="Height" Value="7" />
             <Setter Property="Minimum" Value="0" />
             <Setter Property="Maximum" Value="100" />
             <Setter Property="Background" Value="#313244" />
@@ -59,10 +128,10 @@
         </Style>
 
         <Style x:Key="CozyExpanderStyle" TargetType="Expander">
-            <Setter Property="Foreground" Value="#A6ADC8" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="#BAC2DE" />
+            <Setter Property="FontSize" Value="11.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="0,2,0,8" />
+            <Setter Property="Margin" Value="0,4,0,6" />
         </Style>
     </UserControl.Resources>
 
@@ -79,13 +148,13 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="PetTitleText"
                                    Text="Mochi (Cat)"
-                                   FontSize="15.5"
+                                   FontSize="15"
                                    FontWeight="Bold"
                                    Foreground="#F5E0DC"
                                    VerticalAlignment="Center" />
                         <TextBox x:Name="RenameBox"
                                  Width="105"
-                                 FontSize="12.5"
+                                 FontSize="12"
                                  Padding="4,1"
                                  Background="#313244"
                                  Foreground="#F5E0DC"
@@ -105,7 +174,7 @@
                     </StackPanel>
                     <TextBlock x:Name="MoodText"
                                Text="Mood: Happy · Ready to code"
-                               FontSize="11"
+                               FontSize="10.5"
                                Foreground="#A6ADC8" />
                     <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
                         <TextBlock x:Name="EvolutionText"
@@ -135,11 +204,11 @@
                         BorderBrush="#89B4FA"
                         BorderThickness="1"
                         CornerRadius="10"
-                        Padding="10,4"
+                        Padding="9,4"
                         VerticalAlignment="Center">
                     <TextBlock x:Name="LevelText"
                                Text="LVL 1"
-                               FontSize="12"
+                               FontSize="11.5"
                                FontWeight="Bold"
                                Foreground="#89B4FA" />
                 </Border>
@@ -158,13 +227,13 @@
                     <ScaleTransform x:Name="SpeechScale" ScaleX="1" ScaleY="1" />
                 </Border.RenderTransform>
                 <TextBlock x:Name="SpeechText"
-                           Text="Halo! Klik aku untuk elus, double-klik untuk trik, atau klik panggung untuk lempar bola 🎾!"
+                           Text="Halo! Klik aku untuk elus, klik panggung buat lempar bola 🎾, atau mulai sesi fokus 🍅!"
                            TextWrapping="Wrap"
-                           FontSize="12"
+                           FontSize="11.5"
                            Foreground="#E6E9EF" />
             </Border>
 
-            <!-- Interactive Animated Stage (click background to toss ball!) -->
+            <!-- Interactive 3-Plane 2.5D Parallax Stage (z-far / z-mid / z-near) -->
             <Border x:Name="StageBorder"
                     Background="#181825"
                     BorderBrush="#45475A"
@@ -172,22 +241,84 @@
                     CornerRadius="10"
                     Height="162"
                     ClipToBounds="True"
-                    Margin="0,0,0,8">
+                    Margin="0,0,0,10">
                 <Grid>
-                    <!-- Subtle ambient stars in backdrop -->
-                    <TextBlock Text="✦" FontSize="9" Foreground="#44FFFFFF" Margin="18,14,0,0" IsHitTestVisible="False" />
-                    <TextBlock Text="✧" FontSize="8" Foreground="#44FFFFFF" HorizontalAlignment="Right" Margin="0,22,28,0" IsHitTestVisible="False" />
-                    <TextBlock Text="⋆" FontSize="11" Foreground="#33FFFFFF" HorizontalAlignment="Center" Margin="34,10,0,0" IsHitTestVisible="False" />
+                    <!-- z-far: Ambient sky stars & focus atmospheric glow (0.2x parallax) -->
+                    <Grid x:Name="ParallaxFarLayer" IsHitTestVisible="False">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="ParallaxFarTransform" X="0" Y="0" />
+                        </Grid.RenderTransform>
+                        <Border x:Name="FocusAtmosphereOverlay" Opacity="0" />
+                        <TextBlock Text="✦" FontSize="9" Foreground="#55FFFFFF" Margin="20,14,0,0" />
+                        <TextBlock Text="✧" FontSize="8" Foreground="#44FFFFFF" HorizontalAlignment="Right" Margin="0,20,30,0" />
+                        <TextBlock Text="⋆" FontSize="11" Foreground="#38FFFFFF" HorizontalAlignment="Center" Margin="34,10,0,0" />
+                    </Grid>
 
-                    <!-- Cozy theme props along floor -->
-                    <TextBlock x:Name="StageDecorText"
-                               Text="🌾    ✿          🌱     ❀"
-                               FontSize="12"
-                               Opacity="0.72"
-                               VerticalAlignment="Bottom"
-                               HorizontalAlignment="Center"
-                               Margin="0,0,0,28"
-                               IsHitTestVisible="False" />
+                    <!-- z-mid: Horizon silhouette, theme decor & cozy focus desk props (0.6x parallax) -->
+                    <Grid x:Name="ParallaxMidLayer" IsHitTestVisible="False">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="ParallaxMidTransform" X="0" Y="0" />
+                        </Grid.RenderTransform>
+                        <Path x:Name="StageHillPath"
+                              Data="M -20,136 Q 55,104 135,126 T 340,118 L 340,165 L -20,165 Z"
+                              Fill="#2011111B"
+                              Stretch="None" />
+                        <TextBlock x:Name="StageDecorText"
+                                   Text="🌾    ✿          🌱     ❀"
+                                   FontSize="12"
+                                   Opacity="0.72"
+                                   VerticalAlignment="Bottom"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,0,0,28" />
+
+                        <!-- Cozy Focus Desk Lamp (visible during Focusing / Overtime) -->
+                        <Grid x:Name="FocusDeskLampProp"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Bottom"
+                              Margin="0,0,16,24"
+                              Visibility="Collapsed">
+                            <Ellipse x:Name="FocusDeskLampGlow" Width="54" Height="36" Margin="-14,-10,0,0" Opacity="0.30">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#FFF9E2AF" Offset="0" />
+                                        <GradientStop Color="#00FAB387" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <TextBlock Text="🛋️" FontSize="14" Opacity="0.88" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,0" />
+                            <TextBlock Text="💡" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,2,0" />
+                        </Grid>
+
+                        <!-- Cozy Break Tea/Coffee Cup (visible during Break) -->
+                        <Grid x:Name="BreakCupProp"
+                              HorizontalAlignment="Right"
+                              VerticalAlignment="Bottom"
+                              Margin="0,0,18,24"
+                              Visibility="Collapsed">
+                            <Ellipse Width="44" Height="28" Margin="-10,-6,0,0" Opacity="0.28">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#FFA6E3A1" Offset="0" />
+                                        <GradientStop Color="#00A6E3A1" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <TextBlock x:Name="BreakSteamText"
+                                       Text="〰"
+                                       FontSize="10"
+                                       Foreground="#CCA6E3A1"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Top"
+                                       Margin="0,-10,0,0"
+                                       Opacity="0"
+                                       IsHitTestVisible="False">
+                                <TextBlock.RenderTransform>
+                                    <TranslateTransform x:Name="BreakSteamTransform" X="0" Y="0" />
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
+                            <TextBlock Text="☕" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                        </Grid>
+                    </Grid>
 
                     <!-- Floor line -->
                     <Border x:Name="StageFloor"
@@ -198,6 +329,7 @@
                             BorderThickness="0,1,0,0"
                             IsHitTestVisible="False" />
 
+                    <!-- Active Interactive Pet & Particle Canvas -->
                     <Canvas x:Name="PetStage"
                             Background="Transparent"
                             Cursor="Cross"
@@ -206,10 +338,8 @@
                             MouseMove="PetStage_MouseMove"
                             MouseLeave="PetStage_MouseLeave"
                             MouseLeftButtonDown="PetStage_MouseLeftButtonDown">
-                        <!-- Particles layer -->
                         <Canvas x:Name="ParticleCanvas" IsHitTestVisible="False" />
 
-                        <!-- Bouncing Toy Ball (zero-layout TranslateTransform) -->
                         <TextBlock x:Name="ToyBall"
                                    Text="🎾"
                                    FontSize="16"
@@ -222,7 +352,6 @@
                             </TextBlock.RenderTransform>
                         </TextBlock>
 
-                        <!-- Pet Sprite Container (zero-layout X/Y via PetBounceTransform) -->
                         <Grid x:Name="PetSpriteContainer"
                               Width="76"
                               Height="76"
@@ -245,6 +374,15 @@
                         </Grid>
                     </Canvas>
 
+                    <!-- z-near: Subtle foreground edge framing (1.3x opposing parallax; hidden in LowPower) -->
+                    <Grid x:Name="ParallaxNearLayer" IsHitTestVisible="False" VerticalAlignment="Bottom">
+                        <Grid.RenderTransform>
+                            <TranslateTransform x:Name="ParallaxNearTransform" X="0" Y="0" />
+                        </Grid.RenderTransform>
+                        <TextBlock Text="🌿" FontSize="11" Opacity="0.38" HorizontalAlignment="Left" Margin="4,0,0,2" />
+                        <TextBlock Text="🌱" FontSize="11" Opacity="0.38" HorizontalAlignment="Right" Margin="0,0,4,2" />
+                    </Grid>
+
                     <!-- Paused overlay when master switch is OFF -->
                     <Border x:Name="PausedBanner"
                             Background="#CC11111B"
@@ -252,7 +390,7 @@
                             IsHitTestVisible="False">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="💤 MyCodingPet Dimatikan (OFF)"
-                                       FontSize="13"
+                                       FontSize="12.5"
                                        FontWeight="Bold"
                                        Foreground="#F5E0DC"
                                        HorizontalAlignment="Center" />
@@ -266,236 +404,322 @@
                 </Grid>
             </Border>
 
-            <!-- Quick 1-Click Species Selector (3x3 balanced grid, right-click toggles party!) -->
-            <UniformGrid Columns="3" Margin="0,0,0,6">
-                <Button x:Name="CatChip" Tag="0" Content="🐱 Mochi" Style="{StaticResource SpeciesChipStyle}" Click="SelectCat_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="FoxChip" Tag="1" Content="🦊 Fox" Style="{StaticResource SpeciesChipStyle}" Click="SelectFox_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="BotChip" Tag="2" Content="🤖 Bot" Style="{StaticResource SpeciesChipStyle}" Click="SelectBot_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="ClaudeChip" Tag="3" Content="✳ Claude" Style="{StaticResource SpeciesChipStyle}" Click="SelectClaude_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="ClawdChip" Tag="4" Content="👾 Clawd" Style="{StaticResource SpeciesChipStyle}" Click="SelectClawd_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="VoltyChip" Tag="5" Content="⚡ Volty" Style="{StaticResource SpeciesChipStyle}" Click="SelectVolty_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="KuroChip" Tag="6" Content="🐈 Kuro" Style="{StaticResource SpeciesChipStyle}" Click="SelectKuro_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="SproutChip" Tag="7" Content="🌱 Sprout" Style="{StaticResource SpeciesChipStyle}" Click="SelectSprout_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                <Button x:Name="FinnyChip" Tag="8" Content="🤿 Finny" Style="{StaticResource SpeciesChipStyle}" Click="SelectFinny_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-            </UniformGrid>
+            <!-- Focus Pet Hero Card (Circular Progress Ring + Tabular Countdown + Segmented Presets + 1 Primary CTA) -->
+            <Border x:Name="FocusCardBorder"
+                    Background="#181825"
+                    BorderBrush="#313244"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="10"
+                    Margin="0,0,0,8">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-            <!-- Interactive Action Buttons -->
-            <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <!-- Pure WPF Circular Progress Ring (54x54, StrokeThickness 4.5) -->
+                        <Grid Width="54" Height="54" Margin="0,0,10,0" VerticalAlignment="Center">
+                            <Ellipse Width="54" Height="54"
+                                     Stroke="#313244"
+                                     StrokeThickness="4.5" />
+                            <Ellipse x:Name="FocusRingArc"
+                                     Width="54" Height="54"
+                                     Stroke="#89B4FA"
+                                     StrokeThickness="4.5"
+                                     StrokeStartLineCap="Round"
+                                     StrokeEndLineCap="Round"
+                                     Visibility="Collapsed"
+                                     RenderTransformOrigin="0.5,0.5">
+                                <Ellipse.RenderTransform>
+                                    <RotateTransform Angle="-90" />
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+                            <TextBlock x:Name="FocusRingIcon"
+                                       Text="🍅"
+                                       FontSize="17"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <!-- Tabular Countdown + Phase + Daily Focus Stats -->
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <DockPanel LastChildFill="False">
+                                <TextBlock x:Name="FocusClockText"
+                                           Text="25:00"
+                                           FontSize="19"
+                                           FontWeight="Bold"
+                                           Foreground="#F5E0DC"
+                                           Typography.NumeralAlignment="Tabular"
+                                           Typography.NumeralStyle="Lining"
+                                           DockPanel.Dock="Left" />
+                                <TextBlock x:Name="FocusPhaseLabel"
+                                           Text="Siap fokus"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="#89B4FA"
+                                           VerticalAlignment="Bottom"
+                                           Margin="8,0,0,2"
+                                           DockPanel.Dock="Left" />
+                            </DockPanel>
+                            <TextBlock x:Name="FocusStatsText"
+                                       Text="Hari ini: 0 sesi · 0m · 🔥 0d"
+                                       FontSize="10.5"
+                                       Foreground="#A6ADC8"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Lightweight Session Intention Input ("Lagi ngerjain apa?") -->
+                    <Grid Margin="0,8,0,7">
+                        <TextBox x:Name="FocusIntentionBox"
+                                 MaxLength="40"
+                                 FontSize="11"
+                                 Padding="7,4"
+                                 Background="#1E1E2E"
+                                 Foreground="#CDD6F4"
+                                 CaretBrush="#89B4FA"
+                                 BorderBrush="#313244"
+                                 BorderThickness="1"
+                                 TextChanged="FocusIntentionBox_TextChanged"
+                                 KeyDown="FocusIntentionBox_KeyDown" />
+                        <TextBlock x:Name="FocusIntentionPlaceholder"
+                                   Text="Lagi ngerjain apa? (opsional, Enter untuk mulai)"
+                                   FontSize="10.5"
+                                   Foreground="#6C7086"
+                                   Margin="9,5,6,0"
+                                   IsHitTestVisible="False" />
+                    </Grid>
+
+                    <!-- Primary Action & Segmented Preset Row -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Segmented RadioButton Presets (shown when Idle) -->
+                        <Border x:Name="FocusPresetContainer"
+                                Grid.Column="0"
+                                Background="#1E1E2E"
+                                BorderBrush="#313244"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="2"
+                                Margin="0,0,6,0"
+                                VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="Preset15Radio" GroupName="FocusPreset" Content="15m" Style="{StaticResource SegmentedPresetRadioStyle}" Checked="Preset15Radio_Checked" ToolTip="15m fokus / 3m istirahat" />
+                                <RadioButton x:Name="Preset25Radio" GroupName="FocusPreset" Content="25m" Style="{StaticResource SegmentedPresetRadioStyle}" IsChecked="True" Checked="Preset25Radio_Checked" ToolTip="25m fokus / 5m istirahat" />
+                                <RadioButton x:Name="Preset50Radio" GroupName="FocusPreset" Content="50m" Style="{StaticResource SegmentedPresetRadioStyle}" Checked="Preset50Radio_Checked" ToolTip="50m fokus / 10m istirahat" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Single Primary CTA -->
+                        <Button x:Name="FocusPrimaryButton"
+                                Grid.Column="1"
+                                Content="🍅 Mulai Fokus"
+                                Style="{StaticResource PrimaryFocusButtonStyle}"
+                                Click="FocusPrimaryButton_Click" />
+
+                        <!-- Secondary Contextual Controls -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="4,0,0,0">
+                            <Button x:Name="FocusQuickBreakButton"
+                                    Content="☕"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    Padding="7,5"
+                                    Margin="0"
+                                    ToolTip="Mulai istirahat singkat sekarang"
+                                    Click="FocusQuickBreakButton_Click" />
+                            <Button x:Name="FocusExtendButton"
+                                    Content="+5m"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    Padding="7,5"
+                                    Margin="0,0,3,0"
+                                    Visibility="Collapsed"
+                                    ToolTip="Tambah +5 menit untuk menjaga flow"
+                                    Click="FocusExtendButton_Click" />
+                            <Button x:Name="FocusStopButton"
+                                    Content="⏹"
+                                    Style="{StaticResource ActionButtonStyle}"
+                                    Padding="7,5"
+                                    Margin="0"
+                                    Visibility="Collapsed"
+                                    ToolTip="Hentikan sesi dengan tenang (tanpa penalti)"
+                                    Click="FocusStopButton_Click" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Contextual Micro-Break Ritual Bar (only visible during Break) -->
+                    <UniformGrid x:Name="BreakRitualBar" Columns="3" Margin="0,7,0,0" Visibility="Collapsed">
+                        <Button x:Name="BreakEyeButton"
+                                Content="👀 Mata 20s"
+                                Style="{StaticResource ActionButtonStyle}"
+                                FontSize="10.5"
+                                ToolTip="Istirahatkan mata 20 detik (reset pengingat 20-20-20)"
+                                Click="BreakEyeButton_Click" />
+                        <Button x:Name="BreakWaterButton"
+                                Content="💧 Minum"
+                                Style="{StaticResource ActionButtonStyle}"
+                                FontSize="10.5"
+                                ToolTip="Minum air putih dulu biar segar"
+                                Click="BreakWaterButton_Click" />
+                        <Button x:Name="BreakStretchButton"
+                                Content="🤸 Regang"
+                                Style="{StaticResource ActionButtonStyle}"
+                                FontSize="10.5"
+                                ToolTip="Stretch bahu &amp; pergelangan tangan 10 detik"
+                                Click="BreakStretchButton_Click" />
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- Compact 3-Item Quick Actions (Pet Care) -->
+            <UniformGrid Columns="4" Margin="0,0,0,4">
                 <Button x:Name="FeedButton" Content="🍖 Feed" Style="{StaticResource ActionButtonStyle}" Click="FeedButton_Click" />
-                <Button x:Name="PlayButton" Content="🎾 Lempar Bola" Style="{StaticResource ActionButtonStyle}" Click="PlayButton_Click" />
+                <Button x:Name="PlayButton" Content="🎾 Bola" Style="{StaticResource ActionButtonStyle}" Click="PlayButton_Click" />
                 <Button x:Name="DanceButton" Content="💃 Dance" Style="{StaticResource ActionButtonStyle}" Click="DanceButton_Click" />
                 <Button x:Name="NapButton" Content="💤 Nap" Style="{StaticResource ActionButtonStyle}" Click="NapButton_Click" />
             </UniformGrid>
 
-            <!-- Quick Cozy Controls (Hats, Theme, Pomodoro, Shield, Ghost, Sound) -->
-            <UniformGrid Columns="3" Margin="0,0,0,4">
-                <Button x:Name="HatButton"
-                        Content="🎩 Topi (1/6)"
-                        Style="{StaticResource ActionButtonStyle}"
-                        ToolTip="Ganti topi / aksesoris yang sudah terbuka dari Level, Streak, atau Toko"
-                        Click="HatButton_Click" />
-                <Button x:Name="ThemeButton"
-                        Content="🎨 🌾 Meadow"
-                        Style="{StaticResource ActionButtonStyle}"
-                        Click="ThemeButton_Click" />
-                <Button x:Name="FocusButton"
-                        Content="🍅 Fokus 25m"
-                        Style="{StaticResource ActionButtonStyle}"
-                        ToolTip="Pomodoro Fokus 25 menit (+20 XP &amp; +20 🪙 saat selesai)"
-                        Click="FocusButton_Click" />
-                <Button x:Name="FocusShieldButton"
-                        Content="🛡 Tenang: OFF"
-                        Style="{StaticResource ActionButtonStyle}"
-                        ToolTip="Mode Fokus Tenang: redam bubble &amp; partikel saat share screen"
-                        Click="FocusShieldButton_Click" />
-                <Button x:Name="AutoGhostButton"
-                        Content="👻 Ghost: ON"
-                        Style="{StaticResource ActionButtonStyle}"
-                        ToolTip="Auto-Ghost: pet memudar otomatis saat kursor/ketikan mendekat (tahan Alt = click-through)"
-                        Click="AutoGhostButton_Click" />
-                <Button x:Name="SoundButton"
-                        Content="🔇 Suara: OFF"
-                        Style="{StaticResource ActionButtonStyle}"
-                        ToolTip="Efek suara cozy opsional saat elus, build sukses, &amp; level up"
-                        Click="SoundButton_Click" />
-            </UniformGrid>
-
-            <!-- Collapsible Daily Quests, Mini-Shop & Achievements -->
-            <Expander Header="🎯 Quest Harian, Toko &amp; Achievement"
-                      Style="{StaticResource CozyExpanderStyle}"
-                      IsExpanded="False">
-                <Border Background="#181825"
-                        BorderBrush="#313244"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="8"
-                        Margin="0,4,0,0">
-                    <StackPanel>
-                        <TextBlock x:Name="DailyQuestsText"
-                                   Text="Quest Hari Ini: Save 0/5 · Build 0/3 · Fokus 0/1"
-                                   FontSize="10.5"
-                                   Foreground="#CDD6F4"
-                                   TextWrapping="Wrap"
-                                   Margin="0,0,0,6" />
-                        <Button x:Name="BuyHatButton"
-                                Content="🛒 Beli 🎀 Ribbon (40 🪙)"
-                                Style="{StaticResource ActionButtonStyle}"
-                                Margin="0,0,0,6"
-                                Click="BuyHatButton_Click" />
-                        <TextBlock x:Name="AchievementsText"
-                                   Text="Achievement: 0/8 terbuka"
-                                   FontSize="10.5"
-                                   Foreground="#A6ADC8"
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-            </Expander>
-
-            <!-- Collapsible Dashboard, Health & Custom Skins -->
-            <Expander Header="📊 Dashboard, Kesehatan &amp; Custom Skin"
-                      Style="{StaticResource CozyExpanderStyle}"
-                      IsExpanded="False">
-                <Border Background="#181825"
-                        BorderBrush="#313244"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="8"
-                        Margin="0,4,0,0">
-                    <StackPanel>
-                        <TextBlock x:Name="HeatmapText"
-                                   Text="░░░░░░░░░░░░░░░░░░░░░░░░░░░░"
-                                   FontFamily="Consolas"
-                                   FontSize="10.5"
-                                   Foreground="#A6E3A1"
-                                   Margin="0,0,0,6" />
-                        <UniformGrid Columns="3" Margin="0,0,0,4">
-                            <Button x:Name="PomodoroPresetButton"
-                                    Content="⏱ 25m/5m"
-                                    Style="{StaticResource ActionButtonStyle}"
-                                    ToolTip="Ganti preset Pomodoro (15/3, 25/5, 50/10)"
-                                    Click="PomodoroPresetButton_Click" />
-                            <Button x:Name="StartBreakButton"
-                                    Content="☕ Break"
-                                    Style="{StaticResource ActionButtonStyle}"
-                                    ToolTip="Mulai istirahat singkat sekarang"
-                                    Click="StartBreakButton_Click" />
-                            <Button x:Name="EyeCareButton"
-                                    Content="👀 20m: ON"
-                                    Style="{StaticResource ActionButtonStyle}"
-                                    ToolTip="Pengingat mata 20-20-20 &amp; stretch tiap 20 menit"
-                                    Click="EyeCareButton_Click" />
-                        </UniformGrid>
-                        <UniformGrid Columns="2">
-                            <Button x:Name="CustomSkinButton"
-                                    Content="🧩 Skin: Bawaan"
-                                    Style="{StaticResource ActionButtonStyle}"
-                                    ToolTip="Pilih custom pixel-art skin (16x9 JSON)"
-                                    Click="CustomSkinButton_Click" />
-                            <Button x:Name="OpenSkinsFolderButton"
-                                    Content="📁 Folder Skins"
-                                    Style="{StaticResource ActionButtonStyle}"
-                                    ToolTip="Buka folder skins JSON (membuat sample-slime.json bila kosong)"
-                                    Click="OpenSkinsFolderButton_Click" />
-                        </UniformGrid>
-                    </StackPanel>
-                </Border>
-            </Expander>
-
-            <!-- Collapsible Editor & Party Settings -->
-            <Expander Header="⚙ Pengaturan Editor &amp; Party"
+            <!-- Section 1: Characters, Hats, Theme & Party -->
+            <Expander Header="🐾 Karakter, Topi, Tema &amp; Party"
                       Style="{StaticResource CozyExpanderStyle}"
                       IsExpanded="True">
                 <StackPanel Margin="0,4,0,0">
                     <UniformGrid Columns="3" Margin="0,0,0,4">
-                        <Button x:Name="ToggleRoamingButton"
-                                Content="🏃 Roaming: ON"
-                                Style="{StaticResource ActionButtonStyle}"
-                                Click="ToggleRoamingButton_Click" />
-                        <Button x:Name="TogglePerchButton"
-                                Content="🪜 Baris: ON"
-                                Style="{StaticResource ActionButtonStyle}"
-                                Click="TogglePerchButton_Click" />
-                        <Button x:Name="ToggleClimbButton"
-                                Content="🧗 Panjat: ON"
-                                Style="{StaticResource ActionButtonStyle}"
-                                Click="ToggleClimbButton_Click" />
-                        <Button x:Name="PartyButton"
-                                Content="👥 Party: 3"
-                                Style="{StaticResource ActionButtonStyle}"
-                                Click="PartyButton_Click" />
-                        <Button x:Name="PickPartyButton"
-                                Content="✨ Pilih Party"
-                                Style="{StaticResource ActionButtonStyle}"
-                                ToolTip="Pilih karakter mana saja yang muncul di Party"
-                                Click="PickPartyButton_Click" />
-                        <Button x:Name="ErrorReactButton"
-                                Content="🐛 Error: ON"
-                                Style="{StaticResource ActionButtonStyle}"
-                                ToolTip="Pet lari ke baris error merah di editor"
-                                Click="ErrorReactButton_Click" />
-                    </UniformGrid>
-                    <UniformGrid Columns="2" Margin="0,0,0,4">
-                        <Button x:Name="EditorSizeButton"
-                                Content="📐 Ukuran: M"
-                                Style="{StaticResource ActionButtonStyle}"
-                                ToolTip="Ubah ukuran pet di editor (S / M / L)"
-                                Click="EditorSizeButton_Click" />
-                        <Button x:Name="LowPowerButton"
-                                Content="⚡ Ringan: OFF"
-                                Style="{StaticResource ActionButtonStyle}"
-                                ToolTip="Mode hemat CPU/baterai (~25fps &amp; tanpa partikel latar)"
-                                Click="LowPowerButton_Click" />
+                        <Button x:Name="CatChip" Tag="0" Content="🐱 Mochi" Style="{StaticResource SpeciesChipStyle}" Click="SelectCat_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="FoxChip" Tag="1" Content="🦊 Fox" Style="{StaticResource SpeciesChipStyle}" Click="SelectFox_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="BotChip" Tag="2" Content="🤖 Bot" Style="{StaticResource SpeciesChipStyle}" Click="SelectBot_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="ClaudeChip" Tag="3" Content="✳ Claude" Style="{StaticResource SpeciesChipStyle}" Click="SelectClaude_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="ClawdChip" Tag="4" Content="👾 Clawd" Style="{StaticResource SpeciesChipStyle}" Click="SelectClawd_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="VoltyChip" Tag="5" Content="⚡ Volty" Style="{StaticResource SpeciesChipStyle}" Click="SelectVolty_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="KuroChip" Tag="6" Content="🐈 Kuro" Style="{StaticResource SpeciesChipStyle}" Click="SelectKuro_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="SproutChip" Tag="7" Content="🌱 Sprout" Style="{StaticResource SpeciesChipStyle}" Click="SelectSprout_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="FinnyChip" Tag="8" Content="🤿 Finny" Style="{StaticResource SpeciesChipStyle}" Click="SelectFinny_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                     </UniformGrid>
                     <UniformGrid Columns="2">
-                        <Button x:Name="ExportSaveButton"
-                                Content="💾 Export Save"
-                                Style="{StaticResource ActionButtonStyle}"
-                                ToolTip="Backup progres ke file JSON"
-                                Click="ExportSaveButton_Click" />
-                        <Button x:Name="ImportSaveButton"
-                                Content="📂 Import Save"
-                                Style="{StaticResource ActionButtonStyle}"
-                                ToolTip="Pulihkan progres dari file JSON"
-                                Click="ImportSaveButton_Click" />
+                        <Button x:Name="HatButton" Content="🎩 Topi (1/6)" Style="{StaticResource ActionButtonStyle}" Click="HatButton_Click" />
+                        <Button x:Name="ThemeButton" Content="🎨 🌾 Meadow" Style="{StaticResource ActionButtonStyle}" Click="ThemeButton_Click" />
+                        <Button x:Name="PartyButton" Content="👥 Party: 3" Style="{StaticResource ActionButtonStyle}" Click="PartyButton_Click" />
+                        <Button x:Name="PickPartyButton" Content="✨ Pilih Party" Style="{StaticResource ActionButtonStyle}" Click="PickPartyButton_Click" />
                     </UniformGrid>
                 </StackPanel>
             </Expander>
 
-            <!-- XP Progress -->
-            <Grid Margin="0,0,0,4">
-                <TextBlock Text="XP Progress" FontSize="11" Foreground="#A6ADC8" />
-                <TextBlock x:Name="XpText" Text="0 / 100 XP" FontSize="11" Foreground="#89B4FA" HorizontalAlignment="Right" />
-            </Grid>
-            <ProgressBar x:Name="XpBar" Style="{StaticResource StatBarStyle}" Foreground="#89B4FA" Margin="0,0,0,10" />
+            <!-- Section 2: Quests, Shop, Focus Stats, Heatmap & Custom Skin -->
+            <Expander Header="🎯 Quest, Toko, Statistik &amp; Skin"
+                      Style="{StaticResource CozyExpanderStyle}"
+                      IsExpanded="False">
+                <StackPanel Margin="2,4,2,0">
+                    <TextBlock x:Name="DailyQuestsText"
+                               Text="Quest Hari Ini · Save 0/5 · Build 0/3 · Fokus 0/1"
+                               FontSize="10.5"
+                               Foreground="#CDD6F4"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,6" />
+                    <Button x:Name="BuyHatButton"
+                            Content="🛒 Beli 🎀 Ribbon (40 🪙)"
+                            Style="{StaticResource ActionButtonStyle}"
+                            Margin="0,0,0,6"
+                            Click="BuyHatButton_Click" />
+                    <TextBlock x:Name="AchievementsText"
+                               Text="🏆 Achievement: 0/14"
+                               FontSize="10.5"
+                               Foreground="#A6ADC8"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,6" />
+                    <Border Height="1" Background="#313244" Margin="0,2,0,6" />
+                    <TextBlock x:Name="FocusDashboardSummaryText"
+                               Text="🍅 Fokus hari ini: 0 sesi · 0 menit · Streak fokus: 0d (rekor 0d)"
+                               FontSize="10.5"
+                               Foreground="#F9E2AF"
+                               TextWrapping="Wrap"
+                               Margin="0,0,0,5" />
+                    <TextBlock x:Name="HeatmapText"
+                               Text="░░░░░░░░░░░░░░░░░░░░░░░░░░░░"
+                               FontFamily="Consolas"
+                               FontSize="10.5"
+                               Foreground="#A6E3A1"
+                               Margin="0,0,0,6" />
+                    <UniformGrid Columns="2">
+                        <Button x:Name="CustomSkinButton"
+                                Content="🧩 Skin: Bawaan"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="CustomSkinButton_Click" />
+                        <Button x:Name="OpenSkinsFolderButton"
+                                Content="📁 Folder Skins"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Click="OpenSkinsFolderButton_Click" />
+                    </UniformGrid>
+                </StackPanel>
+            </Expander>
 
-            <!-- Pet Stats -->
-            <Grid Margin="0,0,0,3">
-                <TextBlock Text="Hunger" FontSize="11" Foreground="#A6ADC8" />
-                <TextBlock x:Name="HungerText" Text="85%" FontSize="11" Foreground="#A6E3A1" HorizontalAlignment="Right" />
-            </Grid>
-            <ProgressBar x:Name="HungerBar" Style="{StaticResource StatBarStyle}" Foreground="#A6E3A1" Margin="0,0,0,7" />
+            <!-- Section 3: Editor, Focus Comfort & Backup Settings -->
+            <Expander Header="⚙ Pengaturan Editor &amp; Mode Tenang"
+                      Style="{StaticResource CozyExpanderStyle}"
+                      IsExpanded="False">
+                <StackPanel Margin="0,4,0,0">
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="FocusShieldButton" Content="🛡 Tenang: OFF" Style="{StaticResource ActionButtonStyle}" Click="FocusShieldButton_Click" />
+                        <Button x:Name="AutoGhostButton" Content="👻 Ghost: ON" Style="{StaticResource ActionButtonStyle}" Click="AutoGhostButton_Click" />
+                        <Button x:Name="SoundButton" Content="🔇 Suara: OFF" Style="{StaticResource ActionButtonStyle}" Click="SoundButton_Click" />
+                        <Button x:Name="ToggleRoamingButton" Content="🏃 Roaming: ON" Style="{StaticResource ActionButtonStyle}" Click="ToggleRoamingButton_Click" />
+                        <Button x:Name="TogglePerchButton" Content="🪜 Baris: ON" Style="{StaticResource ActionButtonStyle}" Click="TogglePerchButton_Click" />
+                        <Button x:Name="ToggleClimbButton" Content="🧗 Panjat: ON" Style="{StaticResource ActionButtonStyle}" Click="ToggleClimbButton_Click" />
+                        <Button x:Name="ErrorReactButton" Content="🐛 Error: ON" Style="{StaticResource ActionButtonStyle}" Click="ErrorReactButton_Click" />
+                        <Button x:Name="EyeCareButton" Content="👀 20m: ON" Style="{StaticResource ActionButtonStyle}" Click="EyeCareButton_Click" />
+                        <Button x:Name="LowPowerButton" Content="⚡ Ringan: OFF" Style="{StaticResource ActionButtonStyle}" Click="LowPowerButton_Click" />
+                    </UniformGrid>
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="EditorSizeButton" Content="📐 Ukuran: M" Style="{StaticResource ActionButtonStyle}" Click="EditorSizeButton_Click" />
+                        <Button x:Name="SoftOvertimeButton" Content="✨ Flow: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Soft Overtime: lanjut +mm:ss saat timer habis agar tidak memutus flow" Click="SoftOvertimeButton_Click" />
+                        <Button x:Name="StatusBarFocusButton" Content="📌 Bar: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Tampilkan timer fokus di Status Bar bawah Visual Studio" Click="StatusBarFocusButton_Click" />
+                    </UniformGrid>
+                    <UniformGrid Columns="2">
+                        <Button x:Name="ExportSaveButton" Content="💾 Export Save" Style="{StaticResource ActionButtonStyle}" Click="ExportSaveButton_Click" />
+                        <Button x:Name="ImportSaveButton" Content="📂 Import Save" Style="{StaticResource ActionButtonStyle}" Click="ImportSaveButton_Click" />
+                    </UniformGrid>
+                </StackPanel>
+            </Expander>
 
+            <!-- XP & Pet Stats -->
+            <Border Height="1" Background="#313244" Margin="0,4,0,8" />
             <Grid Margin="0,0,0,3">
-                <TextBlock Text="Happiness" FontSize="11" Foreground="#A6ADC8" />
-                <TextBlock x:Name="HappinessText" Text="90%" FontSize="11" Foreground="#F38BA8" HorizontalAlignment="Right" />
+                <TextBlock Text="XP Progress" FontSize="10.5" Foreground="#A6ADC8" />
+                <TextBlock x:Name="XpText" Text="0 / 100 XP" FontSize="10.5" Foreground="#89B4FA" HorizontalAlignment="Right" />
             </Grid>
-            <ProgressBar x:Name="HappinessBar" Style="{StaticResource StatBarStyle}" Foreground="#F38BA8" Margin="0,0,0,7" />
+            <ProgressBar x:Name="XpBar" Style="{StaticResource StatBarStyle}" Foreground="#89B4FA" Margin="0,0,0,8" />
 
-            <Grid Margin="0,0,0,3">
-                <TextBlock Text="Energy" FontSize="11" Foreground="#A6ADC8" />
-                <TextBlock x:Name="EnergyText" Text="90%" FontSize="11" Foreground="#F9E2AF" HorizontalAlignment="Right" />
+            <Grid Margin="0,0,0,2">
+                <TextBlock Text="Hunger" FontSize="10.5" Foreground="#A6ADC8" />
+                <TextBlock x:Name="HungerText" Text="85%" FontSize="10.5" Foreground="#A6E3A1" HorizontalAlignment="Right" />
             </Grid>
-            <ProgressBar x:Name="EnergyBar" Style="{StaticResource StatBarStyle}" Foreground="#F9E2AF" Margin="0,0,0,12" />
+            <ProgressBar x:Name="HungerBar" Style="{StaticResource StatBarStyle}" Foreground="#A6E3A1" Margin="0,0,0,6" />
+
+            <Grid Margin="0,0,0,2">
+                <TextBlock Text="Happiness" FontSize="10.5" Foreground="#A6ADC8" />
+                <TextBlock x:Name="HappinessText" Text="90%" FontSize="10.5" Foreground="#F38BA8" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar x:Name="HappinessBar" Style="{StaticResource StatBarStyle}" Foreground="#F38BA8" Margin="0,0,0,6" />
+
+            <Grid Margin="0,0,0,2">
+                <TextBlock Text="Energy" FontSize="10.5" Foreground="#A6ADC8" />
+                <TextBlock x:Name="EnergyText" Text="90%" FontSize="10.5" Foreground="#F9E2AF" HorizontalAlignment="Right" />
+            </Grid>
+            <ProgressBar x:Name="EnergyBar" Style="{StaticResource StatBarStyle}" Foreground="#F9E2AF" Margin="0,0,0,10" />
 
             <!-- IDE Activity Counters -->
             <Border Background="#181825"
                     BorderBrush="#313244"
                     BorderThickness="1"
                     CornerRadius="6"
-                    Padding="8,6">
+                    Padding="8,5">
                 <TextBlock x:Name="ActivityCounterText"
                            Text="Saves: 0  ·  Build OK: 0  ·  🔥 0d"
-                           FontSize="11"
+                           FontSize="10.5"
                            Foreground="#9399B2"
                            HorizontalAlignment="Center" />
             </Border>

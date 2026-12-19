@@ -19,6 +19,10 @@ namespace MyCodingPet.Adornments
         {
             var menu = new ContextMenu();
 
+            var focusMenu = new MenuItem { Header = "🍅 Focus Pet" };
+            focusMenu.SubmenuOpened += (_, _) => PopulateFocusMenu(focusMenu, showBubble);
+            PopulateFocusMenu(focusMenu, showBubble);
+
             var feedItem = new MenuItem { Header = "🍖 Kasih Makan (+25 Hunger)" };
             feedItem.Click += (_, _) => onFeed();
 
@@ -135,6 +139,8 @@ namespace MyCodingPet.Adornments
             var powerOffItem = new MenuItem { Header = "⏻ Matikan MyCodingPet" };
             powerOffItem.Click += (_, _) => PetStore.ToggleEnabled();
 
+            menu.Items.Add(focusMenu);
+            menu.Items.Add(new Separator());
             menu.Items.Add(feedItem);
             menu.Items.Add(danceItem);
             menu.Items.Add(trickItem);
@@ -156,6 +162,106 @@ namespace MyCodingPet.Adornments
             menu.Items.Add(hideItem);
             menu.Items.Add(powerOffItem);
             return menu;
+        }
+
+        private static void PopulateFocusMenu(MenuItem focusMenu, Action<string> showBubble)
+        {
+            focusMenu.Items.Clear();
+            var snap = PetStore.FocusSnapshot;
+            var state = PetStore.State;
+
+            switch (snap.Phase)
+            {
+                case FocusPhase.Idle:
+                {
+                    var startItem = new MenuItem { Header = $"🍅 Mulai Fokus {state.PomodoroWorkMinutes}m" };
+                    startItem.Click += (_, _) =>
+                    {
+                        if (PetStore.StartFocus())
+                        {
+                            showBubble($"🍅 Fokus {state.PomodoroWorkMinutes}m dimulai!");
+                        }
+                    };
+                    focusMenu.Items.Add(startItem);
+
+                    var p15 = new MenuItem { Header = "⏱ Preset 15m / 3m", IsCheckable = true, IsChecked = state.PomodoroWorkMinutes <= 15 };
+                    p15.Click += (_, _) => PetStore.SetPomodoroPreset(15, 3);
+                    var p25 = new MenuItem { Header = "⏱ Preset 25m / 5m", IsCheckable = true, IsChecked = state.PomodoroWorkMinutes > 15 && state.PomodoroWorkMinutes < 45 };
+                    p25.Click += (_, _) => PetStore.SetPomodoroPreset(25, 5);
+                    var p50 = new MenuItem { Header = "⏱ Preset 50m / 10m", IsCheckable = true, IsChecked = state.PomodoroWorkMinutes >= 45 };
+                    p50.Click += (_, _) => PetStore.SetPomodoroPreset(50, 10);
+
+                    focusMenu.Items.Add(new Separator());
+                    focusMenu.Items.Add(p15);
+                    focusMenu.Items.Add(p25);
+                    focusMenu.Items.Add(p50);
+                    focusMenu.Items.Add(new Separator());
+
+                    var breakItem = new MenuItem { Header = $"☕ Istirahat {state.PomodoroBreakMinutes}m" };
+                    breakItem.Click += (_, _) => PetStore.StartBreak();
+                    focusMenu.Items.Add(breakItem);
+                    break;
+                }
+
+                case FocusPhase.Focusing:
+                {
+                    var pauseItem = new MenuItem { Header = $"⏸ Jeda Fokus ({snap.FormattedClock})" };
+                    pauseItem.Click += (_, _) => PetStore.PauseFocus();
+                    var extendItem = new MenuItem { Header = "⏱ Tambah +5 Menit" };
+                    extendItem.Click += (_, _) => PetStore.ExtendFocusMinutes(5);
+                    var breakItem = new MenuItem { Header = $"☕ Masuk Break ({state.PomodoroBreakMinutes}m)" };
+                    breakItem.Click += (_, _) => PetStore.StartBreak();
+                    var stopItem = new MenuItem { Header = "⏹ Hentikan Sesi" };
+                    stopItem.Click += (_, _) => PetStore.StopFocus();
+
+                    focusMenu.Items.Add(pauseItem);
+                    focusMenu.Items.Add(extendItem);
+                    focusMenu.Items.Add(breakItem);
+                    focusMenu.Items.Add(new Separator());
+                    focusMenu.Items.Add(stopItem);
+                    break;
+                }
+
+                case FocusPhase.Paused:
+                {
+                    var resumeItem = new MenuItem { Header = $"▶ Lanjut Fokus ({snap.FormattedClock})" };
+                    resumeItem.Click += (_, _) => PetStore.ResumeFocus();
+                    var extendItem = new MenuItem { Header = "⏱ Tambah +5 Menit" };
+                    extendItem.Click += (_, _) => PetStore.ExtendFocusMinutes(5);
+                    var stopItem = new MenuItem { Header = "⏹ Hentikan Sesi" };
+                    stopItem.Click += (_, _) => PetStore.StopFocus();
+
+                    focusMenu.Items.Add(resumeItem);
+                    focusMenu.Items.Add(extendItem);
+                    focusMenu.Items.Add(new Separator());
+                    focusMenu.Items.Add(stopItem);
+                    break;
+                }
+
+                case FocusPhase.Overtime:
+                {
+                    var breakItem = new MenuItem { Header = $"☕ Mulai Break ({snap.FormattedClock} flow)" };
+                    breakItem.Click += (_, _) => PetStore.StartBreak();
+                    var stopItem = new MenuItem { Header = "⏹ Selesaikan Flow" };
+                    stopItem.Click += (_, _) => PetStore.StopFocus();
+
+                    focusMenu.Items.Add(breakItem);
+                    focusMenu.Items.Add(stopItem);
+                    break;
+                }
+
+                case FocusPhase.Break:
+                {
+                    var skipItem = new MenuItem { Header = $"⏭ Lewati Break ({snap.FormattedClock})" };
+                    skipItem.Click += (_, _) => PetStore.SkipBreak();
+                    var startNewItem = new MenuItem { Header = $"🍅 Mulai Fokus {state.PomodoroWorkMinutes}m" };
+                    startNewItem.Click += (_, _) => PetStore.StartFocus();
+
+                    focusMenu.Items.Add(skipItem);
+                    focusMenu.Items.Add(startNewItem);
+                    break;
+                }
+            }
         }
 
         private static void PopulateHatMenu(MenuItem hatMenu, Action<string> showBubble)

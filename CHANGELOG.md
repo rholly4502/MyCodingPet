@@ -2,6 +2,18 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
+## [3.1.0] — 2026-12-18 ("Focus Pet" Complete Edition)
+### Ditambahkan
+- **Package-Level 5-State Focus Engine (`FocusSessionStateMachine` di `MyCodingPet.Core` + `PetStore`):** State eksplisit `Idle`, `Focusing`, `Paused`, `Overtime` (*Flow Protection*), dan `Break`. Timer tetap berjalan saat pindah tab ke `Solution Explorer` atau menutup ToolWindow, mendukung `Pause/Resume`, `+5m` extend, label niat sesi (*"Lagi ngerjain apa?"*), dan *zero-guilt partial credit* (`>= 5m`).
+- **Auto-Pause OS Lock & Polite VS Status Bar (`MyCodingPetPackage`):** Otomatis jeda sesi saat Windows lock screen / sleep (`SystemEvents.SessionSwitch` & `PowerModeChanged`, dibersihkan di `Dispose`) serta indikator ringkas `🍅 mm:ss` di Status Bar Visual Studio yang selalu mengalah ke pesan build/TFS/Git.
+- **Redesign ToolWindow — Focus Hero Card & 3-Plane 2.5D Parallax Stage:** Panggung pet dengan 3 layer kedalaman vector (`z-far` sky/atmosfer, `z-mid` horizon + lampu meja fokus / cangkir kopi, `z-near` foreground framing), circular progress ring murni WPF, angka *tabular* anti-jitter, segmented preset `15m | 25m | 50m`, 1 Primary CTA kontekstual, serta bar ritual istirahat (`👀 Mata 20s`, `💧 Minum`, `🤸 Regang`).
+- **Editor Overlay Focus Pill & Context Menu:** Pill timer non-flipped khusus leader pet (`🍅 mm:ss` / `✨ +mm:ss` / `☕ mm:ss`) yang menghormati Auto-Ghost & Focus Shield, perilaku tenang *body-doubling* saat fokus, serta submenu klik kanan **`🍅 Focus Pet`**.
+- **Schema v5, Focus Streak & 4 Achievement Baru:** `TotalFocusMinutes`, `DailyFocusMinutes`, `FocusStreakDays`, `LongestFocusStreakDays`, plus `first_focus`, `focus_60min_day`, `focus_streak_3`, `focus_streak_7` (total 14 achievement), dan 3 opsi baru di `Tools > Options > My Coding Pet`.
+
+### Diperbaiki
+- Memperbaiki bug di `EnsureDailyQuestsFresh` yang sebelumnya ikut me-reset statistik lifetime (`TotalCommits`, `DailyActivityMap`, dll.) saat tanggal berganti.
+- Memperbaiki bug `IsPomodoroActive` yang tetap `true` saat masuk break otomatis sehingga mode hening kini terlepas bersih saat `Break`.
+
 ## [3.0.0] — 2026-12-09 (Milestone M2 + M3: IDE Awareness, TFS/Git VCS, Custom Skins & Health)
 ### Ditambahkan
 - **Deteksi TFS/TFVC & Git Commit/Push (`VcsAndOutputMonitor` & `IdeOutputParser`):** Mendeteksi TFS check-in (*Changeset #... successfully checked in*), TFS-Git / Azure DevOps push, Git commit/push via Output Pane dan `.git/logs` `FileSystemWatcher` dengan XP, koin, dan selebrasi confetti.
