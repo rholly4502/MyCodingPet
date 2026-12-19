@@ -139,12 +139,19 @@ namespace MyCodingPet.ToolWindows
         private int _lastAppliedTheme = -1;
         private bool _debugDetectiveActive;
 
+        // Zero-GC 60fps smooth focus ring & atmospheric cross-fade state
+        private readonly DoubleCollection _ringDashArray = new DoubleCollection { 0.0, RingCircumferenceInThicknessUnits + 1.0 };
+        private double _visualRingProgress;
+        private double _targetAtmosphereOpacity;
+        private double _visualAtmosphereOpacity;
+
         public PetToolWindowControl()
         {
             InitializeComponent();
             PetStore.Initialize();
 
             _particles = new PetParticleSystem(ParticleCanvas);
+            FocusRingArc.StrokeDashArray = _ringDashArray;
             SpriteHost.Content = _sprite;
             _sprite.SetSpecies((PetSpecies)PetStore.State.Species);
             _sprite.SetHat((PetHat)PetStore.State.SelectedHat, _debugDetectiveActive);
@@ -406,6 +413,81 @@ namespace MyCodingPet.ToolWindows
             _throttleAccumulator = 0.0;
 
             _particles.Update(dt);
+
+            // Zero-GC 60fps smooth focus progress ring damping
+            var focusSnap = PetStore.FocusSnapshot;
+            var targetRingProgress = PetMotionMath.Clamp(focusSnap.Progress, 0.0, 1.0);
+            if (Math.Abs(_visualRingProgress - targetRingProgress) > 0.0005)
+            {
+                var prevRing = _visualRingProgress;
+                _visualRingProgress = PetMotionMath.Damp(_visualRingProgress, targetRingProgress, 10.0, dt);
+                if (Math.Abs(_visualRingProgress - targetRingProgress) <= 0.0005)
+                {
+                    _visualRingProgress = targetRingProgress;
+                }
+
+                if (_visualRingProgress <= 0.001)
+                {
+                    if (FocusRingArc.Visibility != Visibility.Collapsed)
+                    {
+                        FocusRingArc.Visibility = Visibility.Collapsed;
+                    }
+                    _ringDashArray[0] = 0.0;
+                }
+                else
+                {
+                    if (FocusRingArc.Visibility != Visibility.Visible)
+                    {
+                        FocusRingArc.Visibility = Visibility.Visible;
+                    }
+                    if (Math.Abs(_visualRingProgress - prevRing) > 0.0002 || _ringDashArray[0] <= 0.0)
+                    {
+                        _ringDashArray[0] = RingCircumferenceInThicknessUnits * Math.Min(1.0, _visualRingProgress);
+                    }
+                }
+            }
+
+            // Smooth atmospheric glow cross-fade
+            if (Math.Abs(_visualAtmosphereOpacity - _targetAtmosphereOpacity) > 0.002)
+            {
+                _visualAtmosphereOpacity = PetMotionMath.Damp(_visualAtmosphereOpacity, _targetAtmosphereOpacity, 6.0, dt);
+                if (Math.Abs(_visualAtmosphereOpacity - _targetAtmosphereOpacity) <= 0.002)
+                {
+                    _visualAtmosphereOpacity = _targetAtmosphereOpacity;
+                }
+                FocusAtmosphereOverlay.Opacity = _visualAtmosphereOpacity;
+            }
+
+            // Animated cozy stage props (breathing desk lamp glow & drifting break tea steam)
+            var allowAmbientFx = !PetStore.State.LowPowerMode && SystemParameters.ClientAreaAnimation;
+            if (FocusDeskLampProp.Visibility == Visibility.Visible)
+            {
+                if (allowAmbientFx && (focusSnap.Phase == FocusPhase.Focusing || focusSnap.Phase == FocusPhase.Overtime))
+                {
+                    FocusDeskLampGlow.Opacity = 0.30 + 0.08 * Math.Sin(now * 2.1);
+                }
+                else
+                {
+                    FocusDeskLampGlow.Opacity = focusSnap.Phase == FocusPhase.Paused ? 0.18 : 0.30;
+                }
+            }
+
+            if (BreakCupProp.Visibility == Visibility.Visible)
+            {
+                if (allowAmbientFx && focusSnap.Phase == FocusPhase.Break)
+                {
+                    var steamCycle = (now * 0.45) % 1.0;
+                    BreakSteamTransform.Y = -steamCycle * 12.0;
+                    BreakSteamTransform.X = Math.Sin(steamCycle * Math.PI * 2.0) * 2.2;
+                    BreakSteamText.Opacity = Math.Sin(steamCycle * Math.PI) * 0.72;
+                }
+                else if (BreakSteamText.Opacity > 0.0)
+                {
+                    BreakSteamText.Opacity = 0.0;
+                    BreakSteamTransform.X = 0.0;
+                    BreakSteamTransform.Y = 0.0;
+                }
+            }
 
             // Speech bubble subtle pop-in settle
             if (_speechPopRemaining > 0.0)
@@ -1413,16 +1495,24 @@ namespace MyCodingPet.ToolWindows
             FocusRingIcon.Text = snap.PhaseIcon;
             FocusStatsText.Text = $"Hari ini: {state.DailyFocusSessions} sesi · {state.DailyFocusMinutes}m · 🔥 {state.FocusStreakDays}d";
 
-            var progress = snap.Progress;
-            if (progress <= 0.001)
+            var progress = PetMotionMath.Clamp(snap.Progress, 0.0, 1.0);
+            if (!state.Enabled)
             {
-                FocusRingArc.Visibility = Visibility.Collapsed;
+                _visualRingProgress = progress;
+                if (progress <= 0.001)
+                {
+                    FocusRingArc.Visibility = Visibility.Collapsed;
+                    _ringDashArray[0] = 0.0;
+                }
+                else
+                {
+                    FocusRingArc.Visibility = Visibility.Visible;
+                    _ringDashArray[0] = RingCircumferenceInThicknessUnits * progress;
+                }
             }
-            else
+            else if (progress > 0.001 && FocusRingArc.Visibility != Visibility.Visible)
             {
                 FocusRingArc.Visibility = Visibility.Visible;
-                var filled = RingCircumferenceInThicknessUnits * Math.Min(1.0, progress);
-                FocusRingArc.StrokeDashArray = new DoubleCollection { filled, RingCircumferenceInThicknessUnits + 1.0 };
             }
 
             SolidColorBrush accent;
@@ -1443,7 +1533,7 @@ namespace MyCodingPet.ToolWindows
                     FocusDeskLampProp.Visibility = Visibility.Visible;
                     BreakCupProp.Visibility = Visibility.Collapsed;
                     FocusAtmosphereOverlay.Background = FocusWarmGlowBrush;
-                    FocusAtmosphereOverlay.Opacity = 1.0;
+                    _targetAtmosphereOpacity = 1.0;
                     break;
 
                 case FocusPhase.Paused:
@@ -1458,7 +1548,11 @@ namespace MyCodingPet.ToolWindows
                     BreakRitualBar.Visibility = Visibility.Collapsed;
                     FocusDeskLampProp.Visibility = Visibility.Visible;
                     BreakCupProp.Visibility = Visibility.Collapsed;
-                    FocusAtmosphereOverlay.Opacity = 0.35;
+                    if (FocusAtmosphereOverlay.Background == null)
+                    {
+                        FocusAtmosphereOverlay.Background = FocusWarmGlowBrush;
+                    }
+                    _targetAtmosphereOpacity = 0.35;
                     break;
 
                 case FocusPhase.Overtime:
@@ -1474,7 +1568,7 @@ namespace MyCodingPet.ToolWindows
                     FocusDeskLampProp.Visibility = Visibility.Visible;
                     BreakCupProp.Visibility = Visibility.Collapsed;
                     FocusAtmosphereOverlay.Background = FocusOvertimeGlowBrush;
-                    FocusAtmosphereOverlay.Opacity = 1.0;
+                    _targetAtmosphereOpacity = 1.0;
                     break;
 
                 case FocusPhase.Break:
@@ -1490,7 +1584,7 @@ namespace MyCodingPet.ToolWindows
                     FocusDeskLampProp.Visibility = Visibility.Collapsed;
                     BreakCupProp.Visibility = Visibility.Visible;
                     FocusAtmosphereOverlay.Background = FocusBreakGlowBrush;
-                    FocusAtmosphereOverlay.Opacity = 1.0;
+                    _targetAtmosphereOpacity = 1.0;
                     break;
 
                 default:
@@ -1505,8 +1599,14 @@ namespace MyCodingPet.ToolWindows
                     BreakRitualBar.Visibility = Visibility.Collapsed;
                     FocusDeskLampProp.Visibility = Visibility.Collapsed;
                     BreakCupProp.Visibility = Visibility.Collapsed;
-                    FocusAtmosphereOverlay.Opacity = 0.0;
+                    _targetAtmosphereOpacity = 0.0;
                     break;
+            }
+
+            if (!state.Enabled)
+            {
+                _visualAtmosphereOpacity = _targetAtmosphereOpacity;
+                FocusAtmosphereOverlay.Opacity = _visualAtmosphereOpacity;
             }
 
             FocusRingArc.Stroke = accent;

@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading;
 using System.Windows.Threading;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
 
 namespace MyCodingPet.Services
 {
@@ -35,17 +39,31 @@ namespace MyCodingPet.Services
 
     /// <summary>
     /// Single package-level in-memory store for PetState with debounced atomic disk persistence,
-    /// XP anti-farm guard, coin/quest/achievement progression, package-level Focus timer, VCS/Test tracking, and centralized stat decay.
+    /// live two-way FileSystemWatcher sync with MyCodingPet.Desktop, XP anti-farm guard,
+    /// coin/quest/achievement progression, package-level Focus timer, VCS/Test tracking, and centralized stat decay.
     /// Accessed and mutated on the UI thread.
     /// </summary>
     internal static class PetStore
     {
+        private static readonly string StateDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MyCodingPet");
+
+        private const string StateFileName = "pet-state.json";
+
         private static readonly IClock Clock = new SystemClock();
         private static readonly FocusSessionStateMachine FocusMachine = new FocusSessionStateMachine();
+        private static Dispatcher? _dispatcher;
+        private static JoinableTaskFactory? _joinableTaskFactory;
+        private static CancellationToken _disposalToken;
         private static DispatcherTimer? _saveTimer;
         private static DispatcherTimer? _decayTimer;
         private static DispatcherTimer? _focusTimer;
+        private static DispatcherTimer? _reloadTimer;
+        private static FileSystemWatcher? _watcher;
         private static bool _initialized;
+        private static DateTime _suppressReloadUntilUtc = DateTime.MinValue;
+        private static string _lastKnownSavedUtc = string.Empty;
         private static DateTime _lastVcsRewardUtc = DateTime.MinValue;
         private static VcsEventKind _lastVcsRewardKind = VcsEventKind.None;
 
@@ -61,40 +79,97 @@ namespace MyCodingPet.Services
         public static event EventHandler<string>? MilestoneAnnounced;
         public static event EventHandler<FocusEventArgs>? FocusStateChanged;
 
+        public static void AttachJoinableTaskFactory(JoinableTaskFactory joinableTaskFactory, CancellationToken disposalToken)
+        {
+            _joinableTaskFactory = joinableTaskFactory;
+            _disposalToken = disposalToken;
+        }
+
         public static void Initialize()
         {
             if (_initialized) return;
             _initialized = true;
+            _dispatcher = Dispatcher.CurrentDispatcher;
 
             State = PetStateService.Load(Clock);
             State.EnsureDailyQuestsFresh(Clock.Now);
+            _lastKnownSavedUtc = State.LastSavedUtc ?? string.Empty;
 
             _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            _saveTimer.Tick += (_, _) =>
-            {
-                _saveTimer.Stop();
-                PetStateService.Save(State, Clock);
-            };
+            _saveTimer.Tick += OnSaveTimerTick;
 
             _decayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(Math.Max(1, State.DecayIntervalMinutes)) };
-            _decayTimer.Tick += (_, _) =>
-            {
-                if (!State.Enabled) return;
-                Mutate(st =>
-                {
-                    st.Hunger -= 2;
-                    st.Energy -= 1;
-                    if (st.Hunger < 30)
-                    {
-                        st.Happiness -= 2;
-                    }
-                });
-            };
+            _decayTimer.Tick += OnDecayTimerTick;
 
             _focusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _focusTimer.Tick += OnFocusTimerTick;
 
+            _reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            _reloadTimer.Tick += OnReloadTimerTick;
+
+            StartFileWatcher();
             SyncDecayTimer();
+        }
+
+        public static void Shutdown()
+        {
+            if (!_initialized) return;
+
+            StopFileWatcher();
+
+            if (_reloadTimer != null)
+            {
+                _reloadTimer.Stop();
+                _reloadTimer.Tick -= OnReloadTimerTick;
+                _reloadTimer = null;
+            }
+
+            if (_saveTimer != null)
+            {
+                _saveTimer.Stop();
+                _saveTimer.Tick -= OnSaveTimerTick;
+                _saveTimer = null;
+            }
+
+            if (_decayTimer != null)
+            {
+                _decayTimer.Stop();
+                _decayTimer.Tick -= OnDecayTimerTick;
+                _decayTimer = null;
+            }
+
+            if (_focusTimer != null)
+            {
+                _focusTimer.Stop();
+                _focusTimer.Tick -= OnFocusTimerTick;
+                _focusTimer = null;
+            }
+
+            SaveStateInternal();
+            _initialized = false;
+            _dispatcher = null;
+            _joinableTaskFactory = null;
+            _disposalToken = default;
+        }
+
+        private static void OnSaveTimerTick(object sender, EventArgs e)
+        {
+            _saveTimer?.Stop();
+            SaveStateInternal();
+        }
+
+        private static void OnDecayTimerTick(object sender, EventArgs e)
+        {
+            if (!State.Enabled) return;
+            Mutate(st =>
+            {
+                st.Hunger -= 2;
+                st.Energy -= 1;
+                if (st.Hunger < 30)
+                {
+                    st.Happiness -= 2;
+                }
+            });
         }
 
         public static void Mutate(Action<PetState> change)
@@ -658,7 +733,7 @@ namespace MyCodingPet.Services
         {
             if (_saveTimer == null)
             {
-                PetStateService.Save(State, Clock);
+                SaveStateInternal();
                 return;
             }
             _saveTimer.Stop();
@@ -670,8 +745,165 @@ namespace MyCodingPet.Services
             _saveTimer?.Stop();
             if (_initialized)
             {
-                PetStateService.Save(State, Clock);
+                SaveStateInternal();
             }
+        }
+
+        private static void SaveStateInternal()
+        {
+            // Suppress external FileSystemWatcher reloads caused by our own atomic save.
+            _suppressReloadUntilUtc = DateTime.UtcNow.AddMilliseconds(1500);
+            PetStateService.Save(State, Clock);
+            _lastKnownSavedUtc = State.LastSavedUtc ?? string.Empty;
+            _suppressReloadUntilUtc = DateTime.UtcNow.AddMilliseconds(1500);
+        }
+
+        private static void StartFileWatcher()
+        {
+            try
+            {
+                Directory.CreateDirectory(StateDirectory);
+                var watcher = new FileSystemWatcher(StateDirectory)
+                {
+                    Filter = "*pet-state.json*",
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
+                    IncludeSubdirectories = false,
+                };
+                watcher.Changed += OnWatchedFileChanged;
+                watcher.Created += OnWatchedFileChanged;
+                watcher.Renamed += OnWatchedFileRenamed;
+                watcher.EnableRaisingEvents = true;
+                _watcher = watcher;
+            }
+            catch
+            {
+                // Non-fatal if filesystem watcher cannot be created.
+            }
+        }
+
+        private static void StopFileWatcher()
+        {
+            var watcher = _watcher;
+            _watcher = null;
+            if (watcher == null) return;
+
+            try
+            {
+                watcher.EnableRaisingEvents = false;
+                watcher.Changed -= OnWatchedFileChanged;
+                watcher.Created -= OnWatchedFileChanged;
+                watcher.Renamed -= OnWatchedFileRenamed;
+                watcher.Dispose();
+            }
+            catch
+            {
+                // Ignore watcher disposal errors.
+            }
+        }
+
+        private static void OnWatchedFileChanged(object sender, FileSystemEventArgs e)
+        {
+            if (!string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            ScheduleExternalReload();
+        }
+
+        private static void OnWatchedFileRenamed(object sender, RenamedEventArgs e)
+        {
+            if (!string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            ScheduleExternalReload();
+        }
+
+        private static void ScheduleExternalReload()
+        {
+            if (!_initialized || DateTime.UtcNow < _suppressReloadUntilUtc)
+            {
+                return;
+            }
+
+            var dispatcher = _dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
+            var jtf = _joinableTaskFactory;
+            if (jtf == null || _disposalToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var token = _disposalToken;
+            try
+            {
+                jtf.RunAsync(async () =>
+                {
+                    await jtf.SwitchToMainThreadAsync(token);
+                    if (!_initialized || token.IsCancellationRequested || _reloadTimer == null || DateTime.UtcNow < _suppressReloadUntilUtc)
+                    {
+                        return;
+                    }
+
+                    // If we have a pending local unsaved write, do not overwrite local edits mid-debounce.
+                    if (_saveTimer != null && _saveTimer.IsEnabled)
+                    {
+                        return;
+                    }
+
+                    _reloadTimer.Stop();
+                    _reloadTimer.Start();
+                }).Task.FileAndForget("MyCodingPet/ExternalStateReload");
+            }
+            catch
+            {
+                // Ignore if dispatcher or VS shell is closing.
+            }
+        }
+
+        private static void OnReloadTimerTick(object sender, EventArgs e)
+        {
+            _reloadTimer?.Stop();
+            if (!_initialized || DateTime.UtcNow < _suppressReloadUntilUtc)
+            {
+                return;
+            }
+
+            if (_saveTimer != null && _saveTimer.IsEnabled)
+            {
+                return;
+            }
+
+            var stateFilePath = Path.Combine(StateDirectory, StateFileName);
+            if (!File.Exists(stateFilePath))
+            {
+                return;
+            }
+
+            var reloaded = PetStateService.ImportFromFile(stateFilePath, Clock);
+            if (reloaded == null)
+            {
+                return;
+            }
+
+            // Guard against reloading our own save.
+            var incomingStamp = reloaded.LastSavedUtc ?? string.Empty;
+            if (!string.IsNullOrEmpty(incomingStamp) &&
+                string.Equals(incomingStamp, _lastKnownSavedUtc, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _lastKnownSavedUtc = incomingStamp;
+            State = reloaded;
+            State.EnsureDailyQuestsFresh(Clock.Now);
+            SyncDecayTimer();
+            Changed?.Invoke(null, EventArgs.Empty);
+            FocusStateChanged?.Invoke(null, new FocusEventArgs(FocusSnapshot));
         }
     }
 }

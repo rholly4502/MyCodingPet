@@ -68,6 +68,7 @@ namespace MyCodingPet.Visuals
 
         private static readonly Dictionary<Color, SolidColorBrush> BrushCache = new Dictionary<Color, SolidColorBrush>();
         private static readonly RadialGradientBrush SproutBodyBrush = CreateSproutBodyBrush();
+        private static readonly RadialGradientBrush FeatheredShadowBrush = CreateFeatheredShadowBrush();
 
         private static SolidColorBrush Frozen(Color color)
         {
@@ -78,6 +79,23 @@ namespace MyCodingPet.Visuals
                 BrushCache[color] = brush;
             }
             return brush;
+        }
+
+        private static RadialGradientBrush CreateFeatheredShadowBrush()
+        {
+            var grad = new RadialGradientBrush
+            {
+                GradientOrigin = new Point(0.5, 0.5),
+                Center = new Point(0.5, 0.5),
+                RadiusX = 0.5,
+                RadiusY = 0.5,
+            };
+            grad.GradientStops.Add(new GradientStop(Color.FromArgb(110, 0, 0, 0), 0.0));
+            grad.GradientStops.Add(new GradientStop(Color.FromArgb(72, 0, 0, 0), 0.45));
+            grad.GradientStops.Add(new GradientStop(Color.FromArgb(24, 0, 0, 0), 0.78));
+            grad.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0));
+            grad.Freeze();
+            return grad;
         }
 
         private static RadialGradientBrush CreateSproutBodyBrush()
@@ -188,6 +206,8 @@ namespace MyCodingPet.Visuals
         private string _customSkinId = string.Empty;
         private Rectangle? _customLeftEye;
         private Rectangle? _customRightEye;
+        private Color _customEyeBaseColor = ClawdEyeDark;
+        private readonly TranslateTransform[] _customLegTransforms = new TranslateTransform[4];
         private double _customPixelSize;
         private double _customOffsetY;
 
@@ -230,13 +250,13 @@ namespace MyCodingPet.Visuals
             Height = size;
             Background = Brushes.Transparent;
 
-            // Dynamic ground shadow
+            // Dynamic feathered ground shadow (zero shader cost, natural on light & dark backgrounds)
             _shadowScale = new ScaleTransform(1.0, 1.0, 23 * _k, 5 * _k);
             _shadow = new Ellipse
             {
                 Width = 46 * _k,
                 Height = 10 * _k,
-                Fill = Frozen(Color.FromArgb(95, 0, 0, 0)),
+                Fill = FeatheredShadowBrush,
                 VerticalAlignment = VerticalAlignment.Bottom,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 0, 1.5 * _k),
@@ -970,6 +990,10 @@ namespace MyCodingPet.Visuals
             _characterRig.Children.Add(_faceGrid);
 
             // Custom JSON pixel-art skin canvas
+            for (var i = 0; i < _customLegTransforms.Length; i++)
+            {
+                _customLegTransforms[i] = new TranslateTransform(0, 0);
+            }
             _customSkinCanvas = new Canvas
             {
                 Width = size,
@@ -1071,6 +1095,7 @@ namespace MyCodingPet.Visuals
                     _customSkinCanvas.Children.Clear();
                     _customLeftEye = null;
                     _customRightEye = null;
+                    _appliedExpression = null;
                     SetSpecies(_species);
                 }
                 return;
@@ -1080,6 +1105,10 @@ namespace MyCodingPet.Visuals
             {
                 _customSkinId = skin.Id;
                 _customSkinCanvas.Children.Clear();
+                for (var i = 0; i < _customLegTransforms.Length; i++)
+                {
+                    _customLegTransforms[i].Y = 0;
+                }
 
                 var cols = skin.Rows[0].Length;
                 _customPixelSize = _size / Math.Max(12.0, cols);
@@ -1088,7 +1117,41 @@ namespace MyCodingPet.Visuals
                 var hlBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.HighlightHex));
                 var bodyBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.BodyHex));
                 var shBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.ShadowHex));
-                var eyeBrush = Frozen((Color)ColorConverter.ConvertFromString(skin.EyeHex));
+                _customEyeBaseColor = (Color)ColorConverter.ConvertFromString(skin.EyeHex);
+                var eyeBrush = Frozen(_customEyeBaseColor);
+
+                // Detect bottom-row leg clusters (row >= 7 for standard 16x9 skins) for alternating walk transforms.
+                var legStartRow = skin.Rows.Length >= 9 ? 7 : Math.Max(1, skin.Rows.Length - 2);
+                var hasLegPixel = new bool[cols];
+                for (var r = legStartRow; r < skin.Rows.Length; r++)
+                {
+                    var legRow = skin.Rows[r];
+                    for (var c = 0; c < legRow.Length && c < cols; c++)
+                    {
+                        if (legRow[c] != '.')
+                        {
+                            hasLegPixel[c] = true;
+                        }
+                    }
+                }
+
+                var colCluster = new int[cols];
+                var clusterCount = 0;
+                for (var c = 0; c < cols; c++)
+                {
+                    if (hasLegPixel[c])
+                    {
+                        if (c == 0 || !hasLegPixel[c - 1])
+                        {
+                            clusterCount++;
+                        }
+                        colCluster[c] = clusterCount - 1;
+                    }
+                    else
+                    {
+                        colCluster[c] = -1;
+                    }
+                }
 
                 for (var r = 0; r < skin.Rows.Length; r++)
                 {
@@ -1112,6 +1175,18 @@ namespace MyCodingPet.Visuals
                             Fill = fill,
                             IsHitTestVisible = false,
                         };
+
+                        if (r >= legStartRow && c < cols)
+                        {
+                            var legSlot = clusterCount >= 2
+                                ? colCluster[c] % _customLegTransforms.Length
+                                : (c < cols / 2 ? 0 : 1);
+                            if (legSlot >= 0)
+                            {
+                                px.RenderTransform = _customLegTransforms[legSlot];
+                            }
+                        }
+
                         Canvas.SetLeft(px, c * _customPixelSize);
                         Canvas.SetTop(px, _customOffsetY + r * _customPixelSize);
                         _customSkinCanvas.Children.Add(px);
@@ -1142,6 +1217,7 @@ namespace MyCodingPet.Visuals
                 Canvas.SetTop(_customRightEye, _customOffsetY + 2.2 * _customPixelSize);
                 _customSkinCanvas.Children.Add(_customLeftEye);
                 _customSkinCanvas.Children.Add(_customRightEye);
+                _appliedExpression = null;
             }
 
             // Hide built-in species visuals so custom skin renders cleanly
@@ -1169,6 +1245,7 @@ namespace MyCodingPet.Visuals
 
             _customSkinCanvas.Visibility = Visibility.Visible;
             _hatLayer.SetHat(_selectedHat, PetSpecies.ClaudeCode, _detectiveOverride);
+            SetExpression(_expression);
         }
 
         public void SetSpecies(PetSpecies species)
@@ -1469,13 +1546,59 @@ namespace MyCodingPet.Visuals
             if (_customSkinId.Length > 0 && _customLeftEye != null && _customRightEye != null)
             {
                 var p = _customPixelSize;
-                var h = (expression == PetExpression.Blink || expression == PetExpression.Sleepy)
-                    ? Math.Max(1.0, p * 0.55)
-                    : (expression == PetExpression.Happy || expression == PetExpression.Excited)
-                        ? p * 1.15
-                        : p * 2.0;
-                _customLeftEye.Height = h;
-                _customRightEye.Height = expression == PetExpression.Wink ? Math.Max(1.0, p * 0.55) : h;
+                var eyeColor = expression switch
+                {
+                    PetExpression.Love or PetExpression.Shy => Color.FromRgb(243, 139, 168),
+                    PetExpression.Sad or PetExpression.Sweat or PetExpression.Dizzy => Color.FromRgb(137, 180, 250),
+                    PetExpression.Furious => Color.FromRgb(255, 85, 85),
+                    PetExpression.Idea or PetExpression.Excited => Color.FromRgb(249, 226, 175),
+                    PetExpression.Cool => Color.FromRgb(137, 220, 235),
+                    _ => _customEyeBaseColor,
+                };
+                var eyeBrush = Frozen(eyeColor);
+                _customLeftEye.Fill = eyeBrush;
+                _customRightEye.Fill = eyeBrush;
+
+                var hLeft = p * 2.0;
+                var hRight = p * 2.0;
+                var topLeft = 2.2;
+                var topRight = 2.2;
+
+                switch (expression)
+                {
+                    case PetExpression.Blink:
+                    case PetExpression.Sleepy:
+                        hLeft = hRight = Math.Max(1.0, p * 0.55);
+                        topLeft = topRight = 3.1;
+                        break;
+                    case PetExpression.Wink:
+                        hLeft = p * 2.0;
+                        topLeft = 2.2;
+                        hRight = Math.Max(1.0, p * 0.55);
+                        topRight = 3.1;
+                        break;
+                    case PetExpression.Happy:
+                    case PetExpression.Excited:
+                    case PetExpression.Proud:
+                    case PetExpression.Relieved:
+                    case PetExpression.Cool:
+                        hLeft = hRight = p * 1.1;
+                        topLeft = topRight = 2.5;
+                        break;
+                    case PetExpression.Surprised:
+                        hLeft = hRight = p * 2.35;
+                        topLeft = topRight = 1.85;
+                        break;
+                    case PetExpression.Furious:
+                        hLeft = hRight = p * 1.6;
+                        topLeft = topRight = 2.4;
+                        break;
+                }
+
+                _customLeftEye.Height = hLeft;
+                _customRightEye.Height = hRight;
+                Canvas.SetTop(_customLeftEye, _customOffsetY + topLeft * p);
+                Canvas.SetTop(_customRightEye, _customOffsetY + topRight * p);
                 return;
             }
 
@@ -1860,7 +1983,36 @@ namespace MyCodingPet.Visuals
                 _sproutSway.Angle = Math.Sin(phaseSec * (4.5 + walkIntensity * 3.5)) * (7.0 + walkIntensity * 7.0) + secTilt * 0.4;
             }
 
-            if (_species == PetSpecies.ClaudeCode)
+            if (_customSkinId.Length > 0)
+            {
+                if (airborne)
+                {
+                    var airLift = -_customPixelSize * 0.6;
+                    for (var i = 0; i < _customLegTransforms.Length; i++)
+                    {
+                        _customLegTransforms[i].Y = airLift;
+                    }
+                }
+                else if (walkIntensity > 0.05)
+                {
+                    var phase = phaseSec * (12.0 + 4.0 * walkIntensity);
+                    var lift = _customPixelSize * 0.8 * walkIntensity;
+                    var a = -Math.Max(0.0, Math.Sin(phase)) * lift;
+                    var b = -Math.Max(0.0, Math.Sin(phase + Math.PI)) * lift;
+                    _customLegTransforms[0].Y = a;
+                    _customLegTransforms[2].Y = a;
+                    _customLegTransforms[1].Y = b;
+                    _customLegTransforms[3].Y = b;
+                }
+                else
+                {
+                    for (var i = 0; i < _customLegTransforms.Length; i++)
+                    {
+                        _customLegTransforms[i].Y = 0;
+                    }
+                }
+            }
+            else if (_species == PetSpecies.ClaudeCode)
             {
                 if (airborne)
                 {

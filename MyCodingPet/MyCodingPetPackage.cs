@@ -57,6 +57,7 @@ namespace MyCodingPet
                 }
             };
 
+            PetStore.AttachJoinableTaskFactory(JoinableTaskFactory, DisposalToken);
             PetStore.Initialize();
             await ShowPetWindowCommand.InitializeAsync(this);
             _statusBar = await GetServiceAsync(typeof(SVsStatusbar)) as IVsStatusbar;
@@ -326,7 +327,7 @@ namespace MyCodingPet
         {
             if (disposing)
             {
-                PetStore.SaveNow();
+                PetStore.Shutdown();
                 _vcsMonitor?.Dispose();
                 if (_storeFocusHooked)
                 {

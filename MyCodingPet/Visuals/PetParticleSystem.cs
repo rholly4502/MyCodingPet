@@ -7,22 +7,22 @@ using System.Windows.Media;
 namespace MyCodingPet.Visuals
 {
     /// <summary>
-    /// Lightweight WPF particle emitter for hearts, sparkles, dust puffs, confetti, music notes, steam, ideas, and Zzz.
-    /// Uses pooled TextBlocks positioned purely via RenderTransform (Translate + Scale + Rotate) to avoid layout thrashing.
+    /// Lightweight zero-GC WPF particle emitter for hearts, sparkles, dust puffs, confetti, music notes, steam, ideas, and Zzz.
+    /// Uses a fixed pool of TextBlocks permanently mounted in the Canvas (toggled via Visibility without removing children)
+    /// and positioned purely via RenderTransform (Translate + Scale + Rotate) to avoid layout thrashing and GC churn.
     /// </summary>
     internal sealed class PetParticleSystem
     {
-        private sealed class PooledVisual
+        private struct ParticleSlot
         {
-            public TextBlock Block = null!;
-            public TranslateTransform Offset = null!;
-            public ScaleTransform Scale = null!;
-            public RotateTransform Rotate = null!;
-        }
-
-        private sealed class Particle
-        {
-            public PooledVisual Visual = null!;
+            public bool Active;
+            public TextBlock? Block;
+            public TranslateTransform? Offset;
+            public ScaleTransform? Scale;
+            public RotateTransform? Rotate;
+            public string? LastGlyph;
+            public Color LastColor;
+            public double LastFontSize;
             public double X;
             public double Y;
             public double Vx;
@@ -36,7 +36,7 @@ namespace MyCodingPet.Visuals
             public double SwirlAmp;
         }
 
-        private const int MaxParticles = 52;
+        private const int MaxParticles = 48;
 
         private static readonly Dictionary<Color, SolidColorBrush> BrushCache = new Dictionary<Color, SolidColorBrush>();
 
@@ -111,8 +111,9 @@ namespace MyCodingPet.Visuals
         private static readonly Color IdeaColor = Color.FromRgb(249, 226, 175);
 
         private readonly Canvas _canvas;
-        private readonly List<Particle> _particles = new List<Particle>(MaxParticles);
-        private readonly Stack<PooledVisual> _pool = new Stack<PooledVisual>(MaxParticles);
+        private readonly ParticleSlot[] _slots = new ParticleSlot[MaxParticles];
+        private int _activeCount;
+        private int _nextSearchIndex;
         private readonly Random _rng = new Random();
 
         public PetParticleSystem(Canvas canvas)
@@ -120,7 +121,7 @@ namespace MyCodingPet.Visuals
             _canvas = canvas ?? throw new ArgumentNullException(nameof(canvas));
         }
 
-        public bool HasActiveParticles => _particles.Count > 0;
+        public bool HasActiveParticles => _activeCount > 0;
 
         public void EmitHearts(double x, double y, int count = 4)
         {
@@ -382,14 +383,25 @@ namespace MyCodingPet.Visuals
 
         public void Update(double dt, double originX = 0, double originY = 0)
         {
-            for (var i = _particles.Count - 1; i >= 0; i--)
+            if (_activeCount == 0)
             {
-                var p = _particles[i];
+                return;
+            }
+
+            for (var i = 0; i < _slots.Length; i++)
+            {
+                ref var p = ref _slots[i];
+                if (!p.Active)
+                {
+                    continue;
+                }
+
                 p.Age += dt;
                 if (p.Age >= p.Lifetime)
                 {
-                    RecycleParticle(p);
-                    _particles.RemoveAt(i);
+                    p.Active = false;
+                    _activeCount--;
+                    p.Block!.Visibility = Visibility.Collapsed;
                     continue;
                 }
 
@@ -399,7 +411,7 @@ namespace MyCodingPet.Visuals
                 p.Rotation += p.RotationSpeed * dt;
 
                 var progress = p.Age / p.Lifetime;
-                p.Visual.Block.Opacity = Math.Max(0.0, 1.0 - progress * progress);
+                p.Block!.Opacity = Math.Max(0.0, 1.0 - progress * progress);
 
                 double scale;
                 if (progress < 0.15)
@@ -419,37 +431,38 @@ namespace MyCodingPet.Visuals
                     ? Math.Sin(p.Age * 5.0 + p.SwirlPhase) * p.SwirlAmp
                     : 0.0;
 
-                p.Visual.Scale.ScaleX = scale;
-                p.Visual.Scale.ScaleY = scale;
-                p.Visual.Rotate.Angle = p.Rotation;
-                p.Visual.Offset.X = originX + p.X + swirlX;
-                p.Visual.Offset.Y = originY + p.Y;
+                p.Scale!.ScaleX = scale;
+                p.Scale.ScaleY = scale;
+                p.Rotate!.Angle = p.Rotation;
+                p.Offset!.X = originX + p.X + swirlX;
+                p.Offset.Y = originY + p.Y;
             }
         }
 
         public void Clear()
         {
-            for (var i = 0; i < _particles.Count; i++)
+            if (_activeCount == 0)
             {
-                RecycleParticle(_particles[i]);
+                return;
             }
-            _particles.Clear();
+
+            for (var i = 0; i < _slots.Length; i++)
+            {
+                ref var p = ref _slots[i];
+                if (p.Active)
+                {
+                    p.Active = false;
+                    p.Block!.Visibility = Visibility.Collapsed;
+                }
+            }
+            _activeCount = 0;
         }
 
-        private void RecycleParticle(Particle p)
+        private void EnsureSlotVisual(ref ParticleSlot slot)
         {
-            _canvas.Children.Remove(p.Visual.Block);
-            if (_pool.Count < MaxParticles)
+            if (slot.Block != null)
             {
-                _pool.Push(p.Visual);
-            }
-        }
-
-        private PooledVisual AcquireVisual()
-        {
-            if (_pool.Count > 0)
-            {
-                return _pool.Pop();
+                return;
             }
 
             var scale = new ScaleTransform(1, 1);
@@ -466,17 +479,48 @@ namespace MyCodingPet.Visuals
                 IsHitTestVisible = false,
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = tg,
+                Visibility = Visibility.Collapsed,
             };
             Canvas.SetLeft(tb, 0);
             Canvas.SetTop(tb, 0);
+            _canvas.Children.Add(tb);
 
-            return new PooledVisual
+            slot.Block = tb;
+            slot.Offset = offset;
+            slot.Scale = scale;
+            slot.Rotate = rotate;
+        }
+
+        private int AllocateSlotIndex()
+        {
+            if (_activeCount < MaxParticles)
             {
-                Block = tb,
-                Offset = offset,
-                Scale = scale,
-                Rotate = rotate,
-            };
+                for (var n = 0; n < MaxParticles; n++)
+                {
+                    var idx = (_nextSearchIndex + n) % MaxParticles;
+                    if (!_slots[idx].Active)
+                    {
+                        _nextSearchIndex = (idx + 1) % MaxParticles;
+                        return idx;
+                    }
+                }
+            }
+
+            // Pool is full: reuse the particle closest to expiration in place (zero removals, zero allocations).
+            var bestIdx = 0;
+            var bestRatio = -1.0;
+            for (var i = 0; i < MaxParticles; i++)
+            {
+                var ratio = _slots[i].Lifetime > 0.0
+                    ? _slots[i].Age / _slots[i].Lifetime
+                    : 1.0;
+                if (ratio > bestRatio)
+                {
+                    bestRatio = ratio;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx;
         }
 
         private static SolidColorBrush GetFrozenBrush(Color color)
@@ -503,39 +547,54 @@ namespace MyCodingPet.Visuals
             double rotSpeed = 0.0,
             double swirlAmp = 0.0)
         {
-            if (_particles.Count >= MaxParticles)
+            var idx = AllocateSlotIndex();
+            ref var slot = ref _slots[idx];
+            var wasActive = slot.Active;
+
+            EnsureSlotVisual(ref slot);
+
+            var tb = slot.Block!;
+            if (!string.Equals(slot.LastGlyph, glyph, StringComparison.Ordinal))
             {
-                RecycleParticle(_particles[0]);
-                _particles.RemoveAt(0);
+                tb.Text = glyph;
+                slot.LastGlyph = glyph;
+            }
+            if (Math.Abs(slot.LastFontSize - fontSize) > 0.05)
+            {
+                tb.FontSize = fontSize;
+                slot.LastFontSize = fontSize;
+            }
+            if (slot.LastColor != color)
+            {
+                tb.Foreground = GetFrozenBrush(color);
+                slot.LastColor = color;
             }
 
-            var visual = AcquireVisual();
-            visual.Block.Text = glyph;
-            visual.Block.FontSize = fontSize;
-            visual.Block.Foreground = GetFrozenBrush(color);
-            visual.Block.Opacity = 1.0;
-            visual.Scale.ScaleX = 0.55;
-            visual.Scale.ScaleY = 0.55;
-            visual.Rotate.Angle = 0;
-            visual.Offset.X = x;
-            visual.Offset.Y = y;
+            tb.Opacity = 1.0;
+            slot.Scale!.ScaleX = 0.55;
+            slot.Scale.ScaleY = 0.55;
+            slot.Rotate!.Angle = 0;
+            slot.Offset!.X = x;
+            slot.Offset.Y = y;
 
-            _canvas.Children.Add(visual.Block);
-            _particles.Add(new Particle
+            slot.X = x;
+            slot.Y = y;
+            slot.Vx = vx;
+            slot.Vy = vy;
+            slot.Gravity = gravity;
+            slot.Age = 0;
+            slot.Lifetime = lifetime;
+            slot.Rotation = 0.0;
+            slot.RotationSpeed = rotSpeed;
+            slot.SwirlPhase = _rng.NextDouble() * Math.PI * 2.0;
+            slot.SwirlAmp = swirlAmp;
+
+            if (!wasActive)
             {
-                Visual = visual,
-                X = x,
-                Y = y,
-                Vx = vx,
-                Vy = vy,
-                Gravity = gravity,
-                Age = 0,
-                Lifetime = lifetime,
-                Rotation = 0.0,
-                RotationSpeed = rotSpeed,
-                SwirlPhase = _rng.NextDouble() * Math.PI * 2.0,
-                SwirlAmp = swirlAmp,
-            });
+                slot.Active = true;
+                _activeCount++;
+                tb.Visibility = Visibility.Visible;
+            }
         }
     }
 }

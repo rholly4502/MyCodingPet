@@ -1,0 +1,810 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using MyCodingPet.Services;
+
+namespace MyCodingPet.Desktop.Services
+{
+    internal sealed class DesktopFocusEventArgs : EventArgs
+    {
+        public DesktopFocusEventArgs(
+            FocusSessionSnapshot snapshot,
+            bool sessionCompleted = false,
+            bool leveledUp = false,
+            bool enteredOvertime = false,
+            bool enteredBreak = false,
+            bool breakFinished = false,
+            string announcement = "")
+        {
+            Snapshot = snapshot;
+            SessionCompleted = sessionCompleted;
+            LeveledUp = leveledUp;
+            EnteredOvertime = enteredOvertime;
+            EnteredBreak = enteredBreak;
+            BreakFinished = breakFinished;
+            Announcement = announcement ?? string.Empty;
+        }
+
+        public FocusSessionSnapshot Snapshot { get; }
+        public bool SessionCompleted { get; }
+        public bool LeveledUp { get; }
+        public bool EnteredOvertime { get; }
+        public bool EnteredBreak { get; }
+        public bool BreakFinished { get; }
+        public string Announcement { get; }
+    }
+
+    /// <summary>
+    /// Standalone desktop store for PetState synchronized with %LocalAppData%\MyCodingPet\pet-state.json.
+    /// Provides debounced atomic persistence, live FileSystemWatcher sync with Visual Studio VSIX without save loops,
+    /// stat decay, progression/quests/achievements, Focus session state machine, and OS lock auto-pause.
+    /// Accessed and mutated on the WPF UI thread.
+    /// </summary>
+    internal static class DesktopPetStore
+    {
+        private static readonly string StateDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MyCodingPet");
+
+        private const string StateFileName = "pet-state.json";
+
+        private static readonly IClock Clock = new SystemClock();
+        private static readonly FocusSessionStateMachine FocusMachine = new FocusSessionStateMachine();
+
+        private static Dispatcher? _dispatcher;
+        private static DispatcherTimer? _saveTimer;
+        private static DispatcherTimer? _decayTimer;
+        private static DispatcherTimer? _focusTimer;
+        private static DispatcherTimer? _reloadTimer;
+        private static FileSystemWatcher? _watcher;
+
+        private static bool _initialized;
+        private static bool _systemEventsHooked;
+        private static DateTime _suppressReloadUntilUtc = DateTime.MinValue;
+        private static string _lastKnownSavedUtc = string.Empty;
+
+        public static PetState State { get; private set; } = new PetState();
+        public static FocusPhase FocusPhase => FocusMachine.Phase;
+        public static FocusSessionSnapshot FocusSnapshot => FocusMachine.GetSnapshot(State.PomodoroWorkMinutes, State.PomodoroBreakMinutes);
+        public static bool IsQuietFocus => State.FocusShieldEnabled || (FocusMachine.Phase == FocusPhase.Focusing && State.MuteDuringPomodoro);
+
+        public static event EventHandler? Changed;
+        public static event EventHandler<string>? MilestoneAnnounced;
+        public static event EventHandler<DesktopFocusEventArgs>? FocusStateChanged;
+
+        public static void Initialize()
+        {
+            if (_initialized) return;
+            _initialized = true;
+            _dispatcher = Dispatcher.CurrentDispatcher;
+
+            State = PetStateService.Load(Clock);
+            State.EnsureDailyQuestsFresh(Clock.Now);
+            _lastKnownSavedUtc = State.LastSavedUtc ?? string.Empty;
+
+            _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _saveTimer.Tick += OnSaveTimerTick;
+
+            _decayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(Math.Max(1, State.DecayIntervalMinutes)) };
+            _decayTimer.Tick += OnDecayTimerTick;
+
+            _focusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _focusTimer.Tick += OnFocusTimerTick;
+
+            _reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
+            _reloadTimer.Tick += OnReloadTimerTick;
+
+            HookSystemEvents();
+            StartFileWatcher();
+            SyncDecayTimer();
+        }
+
+        public static void Shutdown()
+        {
+            if (!_initialized) return;
+
+            UnhookSystemEvents();
+            StopFileWatcher();
+
+            if (_reloadTimer != null)
+            {
+                _reloadTimer.Stop();
+                _reloadTimer.Tick -= OnReloadTimerTick;
+                _reloadTimer = null;
+            }
+
+            if (_saveTimer != null)
+            {
+                _saveTimer.Stop();
+                _saveTimer.Tick -= OnSaveTimerTick;
+                _saveTimer = null;
+            }
+
+            if (_decayTimer != null)
+            {
+                _decayTimer.Stop();
+                _decayTimer.Tick -= OnDecayTimerTick;
+                _decayTimer = null;
+            }
+
+            if (_focusTimer != null)
+            {
+                _focusTimer.Stop();
+                _focusTimer.Tick -= OnFocusTimerTick;
+                _focusTimer = null;
+            }
+
+            SaveStateInternal();
+            _initialized = false;
+            _dispatcher = null;
+        }
+
+        public static void Mutate(Action<PetState> change)
+        {
+            if (!_initialized) Initialize();
+
+            change(State);
+            State.ClampStats();
+            SyncDecayTimer();
+            ScheduleSave();
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static bool ToggleEnabled()
+        {
+            var enabled = false;
+            Mutate(s =>
+            {
+                s.Enabled = !s.Enabled;
+                enabled = s.Enabled;
+            });
+            return enabled;
+        }
+
+        public static bool RecordPat()
+        {
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.Happiness += 6;
+                s.Coins += 2;
+                s.RecordDailyActivity(Clock.Now, 1);
+                leveled = s.AddXp(5);
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool RecordFeed()
+        {
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.Hunger += 25;
+                s.Happiness += 5;
+                s.Coins += 2;
+                s.RecordDailyActivity(Clock.Now, 1);
+                leveled = s.AddXp(8);
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool RecordBallCatch()
+        {
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.Happiness += 18;
+                s.Energy -= 10;
+                s.Hunger -= 4;
+                s.Coins += 5;
+                s.RecordDailyActivity(Clock.Now, 2);
+                leveled = s.AddXp(15);
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool RecordPomodoroCompleted(int? completedMinutes = null)
+        {
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.TouchDailyStreak(Clock.Now);
+                s.EnsureDailyQuestsFresh(Clock.Now);
+                var mins = Math.Max(1, completedMinutes ?? s.PomodoroWorkMinutes);
+                s.TotalPomodorosCompleted++;
+                s.DailyPomodorosProgress++;
+                s.DailyFocusMinutes += mins;
+                s.TotalFocusMinutes += mins;
+                s.TouchFocusStreak(Clock.Now);
+                s.Happiness += 10;
+                s.Coins += 20;
+                s.RecordDailyActivity(Clock.Now, 5);
+                leveled = s.AddXp(20);
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool StartFocus(string? intention = null)
+        {
+            if (!_initialized) Initialize();
+            if (!State.Enabled) return false;
+
+            var cleanIntention = intention != null
+                ? FocusSessionStateMachine.SanitizeIntention(intention)
+                : State.LastFocusIntention;
+
+            if (!string.Equals(cleanIntention, State.LastFocusIntention, StringComparison.Ordinal))
+            {
+                Mutate(s => s.LastFocusIntention = cleanIntention);
+            }
+
+            var snap = FocusMachine.StartFocus(State.PomodoroWorkMinutes, State.PomodoroBreakMinutes, cleanIntention);
+            _focusTimer?.Start();
+            DesktopSoundService.PlayFocusStart();
+
+            var label = string.IsNullOrEmpty(snap.Intention) ? string.Empty : $" · \"{snap.Intention}\"";
+            FocusStateChanged?.Invoke(
+                null,
+                new DesktopFocusEventArgs(
+                    snap,
+                    announcement: $"🍅 Fokus {snap.ActiveWorkMinutes}m dimulai{label}! Aku temani dengan tenang di sampingmu."));
+            return true;
+        }
+
+        public static bool PauseFocus(bool dueToSystemLock = false)
+        {
+            if (!_initialized) Initialize();
+            if (!FocusMachine.Pause()) return false;
+
+            _focusTimer?.Stop();
+            var msg = dueToSystemLock
+                ? "⏸ Fokus otomatis dijeda saat layar terkunci. Klik ▶ Lanjut saat siap!"
+                : "⏸ Sesi fokus dijeda. Tidak ada penalti — lanjutkan kapan saja!";
+            FocusStateChanged?.Invoke(null, new DesktopFocusEventArgs(FocusSnapshot, announcement: msg));
+            return true;
+        }
+
+        public static bool ResumeFocus()
+        {
+            if (!_initialized) Initialize();
+            if (!State.Enabled || !FocusMachine.Resume()) return false;
+
+            _focusTimer?.Start();
+            DesktopSoundService.PlayFocusStart();
+            FocusStateChanged?.Invoke(
+                null,
+                new DesktopFocusEventArgs(FocusSnapshot, announcement: "▶ Sesi fokus dilanjutkan! Tetap santai & fokus 🍅"));
+            return true;
+        }
+
+        public static bool ExtendFocusMinutes(int extraMinutes = 5)
+        {
+            if (!_initialized) Initialize();
+            if (!FocusMachine.ExtendFocusMinutes(extraMinutes)) return false;
+
+            FocusStateChanged?.Invoke(
+                null,
+                new DesktopFocusEventArgs(FocusSnapshot, announcement: $"⏱ Ditambah +{extraMinutes} menit untuk menjaga flow!"));
+            return true;
+        }
+
+        public static bool StartBreak()
+        {
+            if (!_initialized) Initialize();
+            if (!State.Enabled) return false;
+
+            var stopRes = FocusMachine.StartBreak(State.PomodoroBreakMinutes);
+            var credited = stopRes.OvertimeMinutes + stopRes.PartialFocusMinutes;
+            if (credited > 0)
+            {
+                RecordAdditionalFocusMinutes(credited);
+            }
+
+            _focusTimer?.Start();
+            DesktopSoundService.PlayBreakReady();
+            var extra = credited > 0 ? $" (+{credited}m dicatat)" : string.Empty;
+            FocusStateChanged?.Invoke(
+                null,
+                new DesktopFocusEventArgs(
+                    FocusSnapshot,
+                    enteredBreak: true,
+                    announcement: $"☕ Istirahat {FocusMachine.ActiveBreakMinutes} menit dimulai{extra}! Istirahatkan mata, minum air, atau stretch sebentar."));
+            return true;
+        }
+
+        public static bool SkipBreak()
+        {
+            if (!_initialized) Initialize();
+            if (!FocusMachine.SkipBreak()) return false;
+
+            _focusTimer?.Stop();
+            FocusStateChanged?.Invoke(
+                null,
+                new DesktopFocusEventArgs(FocusSnapshot, breakFinished: true, announcement: "⏭ Break dilewati — siap untuk sesi fokus berikutnya!"));
+            return true;
+        }
+
+        public static bool StopFocus()
+        {
+            if (!_initialized) Initialize();
+            if (!FocusSnapshot.IsActive) return false;
+
+            var stopRes = FocusMachine.Stop();
+            _focusTimer?.Stop();
+
+            var credited = stopRes.OvertimeMinutes + stopRes.PartialFocusMinutes;
+            if (credited > 0)
+            {
+                RecordAdditionalFocusMinutes(credited);
+            }
+
+            var msg = stopRes.OvertimeMinutes > 0
+                ? $"✨ Sesi flow selesai (+{stopRes.OvertimeMinutes}m overtime tercatat). Kerja bagus!"
+                : stopRes.PartialFocusMinutes > 0
+                    ? $"🍅 Sesi dihentikan dengan tenang (+{stopRes.PartialFocusMinutes}m fokus tetap dicatat, tanpa penalti)."
+                    : "🍅 Focus timer dihentikan.";
+            FocusStateChanged?.Invoke(null, new DesktopFocusEventArgs(FocusSnapshot, announcement: msg));
+            return true;
+        }
+
+        public static void SetPomodoroPreset(int workMinutes, int breakMinutes)
+        {
+            Mutate(s =>
+            {
+                s.PomodoroWorkMinutes = workMinutes;
+                s.PomodoroBreakMinutes = breakMinutes;
+            });
+            FocusStateChanged?.Invoke(null, new DesktopFocusEventArgs(FocusSnapshot));
+        }
+
+        public static bool ExportState(string destinationPath)
+        {
+            if (!_initialized) Initialize();
+            return PetStateService.ExportToFile(State, destinationPath, Clock);
+        }
+
+        public static bool ImportState(string sourcePath)
+        {
+            if (!_initialized) Initialize();
+            var imported = PetStateService.ImportFromFile(sourcePath, Clock);
+            if (imported == null)
+            {
+                return false;
+            }
+
+            State = imported;
+            State.EnsureDailyQuestsFresh(Clock.Now);
+            SyncDecayTimer();
+            ScheduleSave();
+            Changed?.Invoke(null, EventArgs.Empty);
+            FocusStateChanged?.Invoke(null, new DesktopFocusEventArgs(FocusSnapshot));
+            return true;
+        }
+
+        public static void SaveNow()
+        {
+            _saveTimer?.Stop();
+            if (_initialized)
+            {
+                SaveStateInternal();
+            }
+        }
+
+        private static void RecordAdditionalFocusMinutes(int minutes)
+        {
+            if (minutes <= 0) return;
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.EnsureDailyQuestsFresh(Clock.Now);
+                s.DailyFocusMinutes += minutes;
+                s.TotalFocusMinutes += minutes;
+                s.RecordDailyActivity(Clock.Now, Math.Min(3, Math.Max(1, minutes / 5)));
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+        }
+
+        private static void OnSaveTimerTick(object? sender, EventArgs e)
+        {
+            _saveTimer?.Stop();
+            SaveStateInternal();
+        }
+
+        private static void OnDecayTimerTick(object? sender, EventArgs e)
+        {
+            if (!State.Enabled) return;
+            Mutate(st =>
+            {
+                st.Hunger -= 2;
+                st.Energy -= 1;
+                if (st.Hunger < 30)
+                {
+                    st.Happiness -= 2;
+                }
+            });
+        }
+
+        private static void OnFocusTimerTick(object? sender, EventArgs e)
+        {
+            if (!State.Enabled || !FocusSnapshot.IsActive || FocusMachine.Phase == FocusPhase.Paused)
+            {
+                _focusTimer?.Stop();
+                return;
+            }
+
+            var tick = FocusMachine.Tick(State.SoftOvertimeEnabled);
+            if (!tick.StateChanged)
+            {
+                return;
+            }
+
+            var leveledUp = false;
+            var announcement = string.Empty;
+
+            if (tick.SessionCompleted)
+            {
+                leveledUp = RecordPomodoroCompleted(tick.CompletedWorkMinutes);
+                if (leveledUp)
+                {
+                    DesktopSoundService.PlayLevelUp();
+                }
+                else
+                {
+                    DesktopSoundService.PlayPomodoroDone();
+                }
+
+                var sessions = State.DailyFocusSessions;
+                var totalToday = State.DailyFocusMinutes;
+                if (tick.EnteredOvertime)
+                {
+                    announcement = leveledUp
+                        ? $"🍅 Sesi ke-{sessions} tuntas (+20 XP, +20 🪙, LEVEL UP Lv {State.Level})! Total {totalToday}m hari ini · Mode Flow aktif ✨"
+                        : $"🍅 Sesi ke-{sessions} tuntas (+20 XP, +20 🪙)! Total {totalToday}m hari ini · Lanjut flow atau klik Break ☕";
+                }
+                else
+                {
+                    announcement = leveledUp
+                        ? $"🍅 Sesi ke-{sessions} tuntas (+20 XP, +20 🪙, LEVEL UP Lv {State.Level})! Istirahat {FocusMachine.ActiveBreakMinutes} menit ☕"
+                        : $"🍅 Sesi ke-{sessions} tuntas ({totalToday}m hari ini)! Waktunya istirahat {FocusMachine.ActiveBreakMinutes} menit ☕";
+                }
+            }
+            else if (tick.BreakFinished)
+            {
+                _focusTimer?.Stop();
+                DesktopSoundService.PlayBreakReady();
+                announcement = $"☕ Istirahat {FocusMachine.ActiveBreakMinutes} menit selesai! Klik 🍅 Mulai Fokus kalau siap sesi baru.";
+            }
+
+            FocusStateChanged?.Invoke(
+                null,
+                new DesktopFocusEventArgs(
+                    FocusSnapshot,
+                    sessionCompleted: tick.SessionCompleted,
+                    leveledUp: leveledUp,
+                    enteredOvertime: tick.EnteredOvertime,
+                    enteredBreak: tick.EnteredBreak,
+                    breakFinished: tick.BreakFinished,
+                    announcement: announcement));
+        }
+
+        private static void SyncDecayTimer()
+        {
+            if (_decayTimer != null)
+            {
+                var desiredInterval = TimeSpan.FromMinutes(Math.Max(1, State.DecayIntervalMinutes));
+                if (_decayTimer.Interval != desiredInterval)
+                {
+                    _decayTimer.Interval = desiredInterval;
+                }
+
+                if (State.Enabled && !_decayTimer.IsEnabled)
+                {
+                    _decayTimer.Start();
+                }
+                else if (!State.Enabled && _decayTimer.IsEnabled)
+                {
+                    _decayTimer.Stop();
+                }
+            }
+
+            if (_focusTimer != null)
+            {
+                var shouldRunFocus = State.Enabled &&
+                                     (FocusMachine.Phase == FocusPhase.Focusing ||
+                                      FocusMachine.Phase == FocusPhase.Overtime ||
+                                      FocusMachine.Phase == FocusPhase.Break);
+                if (shouldRunFocus && !_focusTimer.IsEnabled)
+                {
+                    _focusTimer.Start();
+                }
+                else if (!shouldRunFocus && _focusTimer.IsEnabled)
+                {
+                    _focusTimer.Stop();
+                }
+            }
+        }
+
+        private static List<string> EvaluateProgression(PetState s, ref bool leveledUp)
+        {
+            var messages = new List<string>();
+            var quests = s.TryClaimCompletedQuests(Clock.Now);
+            if (quests.Count > 0)
+            {
+                if (quests.LeveledUp) leveledUp = true;
+                messages.Add($"{string.Join(" & ", quests.Titles)} (+{quests.BonusCoins} 🪙, +{quests.BonusXp} XP)");
+            }
+
+            var unlocked = PetAchievementCatalog.EvaluateAndUnlock(s, Clock.Now);
+            for (var i = 0; i < unlocked.Count; i++)
+            {
+                var a = unlocked[i];
+                messages.Add($"🏆 {a.Emoji} {a.Title} (+{a.CoinReward} 🪙)");
+            }
+
+            return messages;
+        }
+
+        private static void NotifyAnnouncements(List<string> announcements)
+        {
+            if (announcements.Count == 0) return;
+
+            DesktopSoundService.PlayCoin();
+            for (var i = 0; i < announcements.Count; i++)
+            {
+                MilestoneAnnounced?.Invoke(null, announcements[i]);
+            }
+        }
+
+        private static void ScheduleSave()
+        {
+            if (_saveTimer == null)
+            {
+                SaveStateInternal();
+                return;
+            }
+
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+
+        private static void SaveStateInternal()
+        {
+            // Suppress external FileSystemWatcher reloads caused by our own atomic save.
+            _suppressReloadUntilUtc = DateTime.UtcNow.AddMilliseconds(1500);
+            PetStateService.Save(State, Clock);
+            _lastKnownSavedUtc = State.LastSavedUtc ?? string.Empty;
+            _suppressReloadUntilUtc = DateTime.UtcNow.AddMilliseconds(1500);
+        }
+
+        private static void HookSystemEvents()
+        {
+            if (_systemEventsHooked) return;
+            try
+            {
+                SystemEvents.SessionSwitch += OnSystemSessionSwitch;
+                SystemEvents.PowerModeChanged += OnSystemPowerModeChanged;
+                _systemEventsHooked = true;
+            }
+            catch
+            {
+                // Non-fatal if OS session events cannot be registered.
+            }
+        }
+
+        private static void UnhookSystemEvents()
+        {
+            if (!_systemEventsHooked) return;
+            _systemEventsHooked = false;
+            try
+            {
+                SystemEvents.SessionSwitch -= OnSystemSessionSwitch;
+                SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged;
+            }
+            catch
+            {
+                // Ignore cleanup errors on shutdown.
+            }
+        }
+
+        private static void OnSystemSessionSwitch(object? sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionLock ||
+                e.Reason == SessionSwitchReason.ConsoleDisconnect ||
+                e.Reason == SessionSwitchReason.RemoteDisconnect)
+            {
+                RequestAutoPauseForLock();
+            }
+        }
+
+        private static void OnSystemPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Suspend)
+            {
+                RequestAutoPauseForLock();
+            }
+        }
+
+        private static void RequestAutoPauseForLock()
+        {
+            var dispatcher = _dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
+            try
+            {
+                dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (_initialized &&
+                        State.Enabled &&
+                        State.AutoPauseOnLock &&
+                        FocusPhase == FocusPhase.Focusing)
+                    {
+                        PauseFocus(dueToSystemLock: true);
+                    }
+                }));
+            }
+            catch
+            {
+                // Ignore if dispatcher is already shutting down.
+            }
+        }
+
+        private static void StartFileWatcher()
+        {
+            try
+            {
+                Directory.CreateDirectory(StateDirectory);
+                var watcher = new FileSystemWatcher(StateDirectory)
+                {
+                    Filter = "*pet-state.json*",
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
+                    IncludeSubdirectories = false,
+                };
+                watcher.Changed += OnWatchedFileChanged;
+                watcher.Created += OnWatchedFileChanged;
+                watcher.Renamed += OnWatchedFileRenamed;
+                watcher.EnableRaisingEvents = true;
+                _watcher = watcher;
+            }
+            catch
+            {
+                // Non-fatal if filesystem watcher cannot be created.
+            }
+        }
+
+        private static void StopFileWatcher()
+        {
+            var watcher = _watcher;
+            _watcher = null;
+            if (watcher == null) return;
+
+            try
+            {
+                watcher.EnableRaisingEvents = false;
+                watcher.Changed -= OnWatchedFileChanged;
+                watcher.Created -= OnWatchedFileChanged;
+                watcher.Renamed -= OnWatchedFileRenamed;
+                watcher.Dispose();
+            }
+            catch
+            {
+                // Ignore watcher disposal errors.
+            }
+        }
+
+        private static void OnWatchedFileChanged(object? sender, FileSystemEventArgs e)
+        {
+            if (!string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            ScheduleExternalReload();
+        }
+
+        private static void OnWatchedFileRenamed(object? sender, RenamedEventArgs e)
+        {
+            if (!string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            ScheduleExternalReload();
+        }
+
+        private static void ScheduleExternalReload()
+        {
+            if (!_initialized || DateTime.UtcNow < _suppressReloadUntilUtc)
+            {
+                return;
+            }
+
+            var dispatcher = _dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished)
+            {
+                return;
+            }
+
+            try
+            {
+                dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_initialized || _reloadTimer == null || DateTime.UtcNow < _suppressReloadUntilUtc)
+                    {
+                        return;
+                    }
+
+                    // If we have a pending local unsaved write, do not overwrite local edits mid-debounce.
+                    if (_saveTimer != null && _saveTimer.IsEnabled)
+                    {
+                        return;
+                    }
+
+                    _reloadTimer.Stop();
+                    _reloadTimer.Start();
+                }));
+            }
+            catch
+            {
+                // Ignore if dispatcher is closing.
+            }
+        }
+
+        private static void OnReloadTimerTick(object? sender, EventArgs e)
+        {
+            _reloadTimer?.Stop();
+            if (!_initialized || DateTime.UtcNow < _suppressReloadUntilUtc)
+            {
+                return;
+            }
+
+            if (_saveTimer != null && _saveTimer.IsEnabled)
+            {
+                return;
+            }
+
+            var stateFilePath = Path.Combine(StateDirectory, StateFileName);
+            if (!File.Exists(stateFilePath))
+            {
+                return;
+            }
+
+            var reloaded = PetStateService.ImportFromFile(stateFilePath, Clock);
+            if (reloaded == null)
+            {
+                return;
+            }
+
+            // Guard against reloading our own save.
+            var incomingStamp = reloaded.LastSavedUtc ?? string.Empty;
+            if (!string.IsNullOrEmpty(incomingStamp) &&
+                string.Equals(incomingStamp, _lastKnownSavedUtc, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            _lastKnownSavedUtc = incomingStamp;
+            State = reloaded;
+            State.EnsureDailyQuestsFresh(Clock.Now);
+            SyncDecayTimer();
+            Changed?.Invoke(null, EventArgs.Empty);
+            FocusStateChanged?.Invoke(null, new DesktopFocusEventArgs(FocusSnapshot));
+        }
+    }
+}

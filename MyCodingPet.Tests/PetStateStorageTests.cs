@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using MyCodingPet.Services;
 using Xunit;
 
@@ -109,6 +111,73 @@ namespace MyCodingPet.Tests
             Assert.Equal(55, loaded.Xp);
             Assert.Equal(10, loaded.CodingStreakDays);
             Assert.Equal(3, loaded.SelectedHat);
+        }
+
+        [Fact]
+        public async Task ConcurrentSaveAndLoad_SucceedsCleanlyWithNoLeftoverTempFilesAndIntactState()
+        {
+            var path = Path.Combine(_tempDir, "pet-state.json");
+            var errors = new ConcurrentBag<string>();
+            var clock = new FakeClock
+            {
+                Now = new DateTime(2026, 12, 18, 12, 0, 0),
+                UtcNow = new DateTime(2026, 12, 18, 5, 0, 0, DateTimeKind.Utc),
+            };
+
+            // Seed initial state so early concurrent loads also validate full JSON reads.
+            var seedStorage = new PetStateStorage(path, clock, errors.Add);
+            seedStorage.Save(new PetState
+            {
+                Name = "Clawd",
+                Species = (int)PetSpecies.ClaudeCode,
+                Level = 3,
+                Xp = 40,
+                Coins = 120,
+            });
+
+            var tasks = new List<Task>();
+            for (var worker = 0; worker < 8; worker++)
+            {
+                var workerId = worker;
+                tasks.Add(Task.Run(() =>
+                {
+                    var workerStorage = new PetStateStorage(path, clock, errors.Add);
+                    for (var i = 0; i < 20; i++)
+                    {
+                        if ((workerId + i) % 2 == 0)
+                        {
+                            workerStorage.Save(new PetState
+                            {
+                                Name = "Pet_" + workerId,
+                                Species = workerId % 9,
+                                Level = 2 + (i % 5),
+                                Xp = 10 + i,
+                                Coins = 50 + workerId * 10 + i,
+                            });
+                        }
+                        else
+                        {
+                            var loadedState = workerStorage.Load();
+                            Assert.NotNull(loadedState);
+                            Assert.Equal(PetState.CurrentSchemaVersion, loadedState.SchemaVersion);
+                            Assert.True(loadedState.Level >= 2);
+                        }
+                    }
+                }));
+            }
+
+            await Task.WhenAll(tasks);
+
+            Assert.Empty(errors);
+            Assert.True(File.Exists(path));
+            Assert.Empty(Directory.GetFiles(_tempDir, "*.tmp"));
+            Assert.False(File.Exists(path + ".bak"));
+
+            var finalState = seedStorage.Load();
+            Assert.Equal(PetState.CurrentSchemaVersion, finalState.SchemaVersion);
+            Assert.StartsWith("Pet_", finalState.Name, StringComparison.Ordinal);
+            Assert.True(finalState.Level >= 2);
+            Assert.True(finalState.Coins >= 50);
         }
     }
 }
