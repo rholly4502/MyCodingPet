@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema/2011/design">
   <Metadata>
-    <Identity Id="MyCodingPet.rholly4502.8c4f1d2e-9a7b-4e31-b502-6f9c12a8e411" Version="3.1.0" Language="en-US" Publisher="Rholly" />
+    <Identity Id="MyCodingPet.rholly4502.8c4f1d2e-9a7b-4e31-b502-6f9c12a8e411" Version="3.2.0" Language="en-US" Publisher="Rholly" />
     <DisplayName>My Coding Pet</DisplayName>
     <Description xml:space="preserve">Silky 60fps VSync &amp; IDE-aware Focus Pet companion for Visual Studio. Features 5-state Focus Pet timer (Soft Overtime flow protection, +5m, auto-pause on lock, VS Status Bar &amp; non-flipped editor pill), 3-plane 2.5D parallax stage, TFS/TFVC &amp; Git commit/push detection, exception detective, Test Explorer reactions, 28-day heatmap, 20-20-20 eye care, custom 16x9 JSON pixel skins, coins &amp; hat shop, Auto-Ghost fade, and Focus Shield — per-user install (no Admin required).</Description>
     <Tags>pet, companion, cozy, fun, productivity, toolwindow</Tags>

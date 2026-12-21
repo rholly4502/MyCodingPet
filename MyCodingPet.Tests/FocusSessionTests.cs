@@ -137,7 +137,7 @@ namespace MyCodingPet.Tests
                 File.WriteAllText(tmp, "{\"SchemaVersion\":4,\"Level\":6,\"TotalPomodorosCompleted\":4,\"TotalCommits\":9,\"PomodoroWorkMinutes\":50}");
                 var state = new PetStateStorage(tmp).Load();
 
-                Assert.Equal(5, state.SchemaVersion);
+                Assert.Equal(PetState.CurrentSchemaVersion, state.SchemaVersion);
                 Assert.Equal(6, state.Level);
                 Assert.Equal(4, state.TotalPomodorosCompleted);
                 Assert.Equal(9, state.TotalCommits);

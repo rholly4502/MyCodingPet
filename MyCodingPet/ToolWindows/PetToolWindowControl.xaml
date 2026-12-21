@@ -271,6 +271,13 @@
                                    HorizontalAlignment="Center"
                                    Margin="0,0,0,28" />
 
+                        <!-- Unlockable Room Decor Props (max 3 equipped) -->
+                        <TextBlock x:Name="DecorMonsteraProp" Text="🪴" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,24" Visibility="Collapsed" />
+                        <TextBlock x:Name="DecorBooksProp" Text="📚" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="38,0,0,23" Visibility="Collapsed" />
+                        <TextBlock x:Name="DecorCandleProp" Text="🕯️" FontSize="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="66,0,0,24" Visibility="Collapsed" />
+                        <TextBlock x:Name="DecorAquariumProp" Text="🐠" FontSize="15" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,54,25" Visibility="Collapsed" />
+                        <TextBlock x:Name="DecorGuitarProp" Text="🎸" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,78,24" Visibility="Collapsed" />
+
                         <!-- Cozy Focus Desk Lamp (visible during Focusing / Overtime) -->
                         <Grid x:Name="FocusDeskLampProp"
                               HorizontalAlignment="Right"
@@ -637,7 +644,17 @@
                                FontSize="10.5"
                                Foreground="#F9E2AF"
                                TextWrapping="Wrap"
-                               Margin="0,0,0,5" />
+                               Margin="0,0,0,4" />
+                    <Grid Margin="0,0,0,3">
+                        <TextBlock x:Name="DailyGoalText" Text="Target Harian: 0 / 60m (0%)" FontSize="10.5" Foreground="#A6E3A1" />
+                        <Button x:Name="CycleGoalButton" Content="🎯 60m" Style="{StaticResource ActionButtonStyle}" Padding="5,1" Margin="0" FontSize="9.5" HorizontalAlignment="Right" Click="CycleGoalButton_Click" />
+                    </Grid>
+                    <ProgressBar x:Name="DailyGoalBar" Style="{StaticResource StatBarStyle}" Foreground="#A6E3A1" Margin="0,0,0,5" />
+                    <TextBlock x:Name="RecentSessionsText" Text="Belum ada sesi fokus hari ini." FontSize="10" Foreground="#9399B2" TextWrapping="Wrap" Margin="0,0,0,5" />
+                    <UniformGrid Columns="2" Margin="0,0,0,5">
+                        <Button x:Name="CopyStandupButton" Content="📋 Copy Ringkasan" Style="{StaticResource ActionButtonStyle}" Click="CopyStandupButton_Click" />
+                        <Button x:Name="DecorShopButton" Content="🪴 Dekorasi (0/5)" Style="{StaticResource ActionButtonStyle}" Click="DecorShopButton_Click" />
+                    </UniformGrid>
                     <TextBlock x:Name="HeatmapText"
                                Text="░░░░░░░░░░░░░░░░░░░░░░░░░░░░"
                                FontFamily="Consolas"

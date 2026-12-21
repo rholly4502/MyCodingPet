@@ -138,6 +138,28 @@ namespace MyCodingPet.Desktop.Services
                 showBubble(DesktopPetStore.State.LowPowerMode ? "Mode Ringan: ON ⚡" : "Mode 60fps: ON ✨");
             };
 
+            var perchToggle = new MenuItem
+            {
+                Header = "🪟 Duduk di Jendela Aktif",
+                IsCheckable = true,
+            };
+            perchToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopWindowPerchEnabled = !s.DesktopWindowPerchEnabled);
+                showBubble(DesktopPetStore.State.DesktopWindowPerchEnabled ? "Window Perch: ON 🪟" : "Window Perch: OFF");
+            };
+
+            var fullscreenHideToggle = new MenuItem
+            {
+                Header = "🎬 Auto-Hide saat Fullscreen",
+                IsCheckable = true,
+            };
+            fullscreenHideToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopHideInFullscreen = !s.DesktopHideInFullscreen);
+                showBubble(DesktopPetStore.State.DesktopHideInFullscreen ? "Auto-Hide Fullscreen: ON 🎬" : "Auto-Hide Fullscreen: OFF");
+            };
+
             var hideItem = new MenuItem { Header = "🙈 Sembunyikan Pet" };
             hideItem.Click += (_, _) => onHideOverlay();
 
@@ -152,6 +174,8 @@ namespace MyCodingPet.Desktop.Services
                 ghostToggle.IsChecked = state.AutoGhostMode;
                 soundToggle.IsChecked = state.SoundEffectsEnabled;
                 lowPowerToggle.IsChecked = state.LowPowerMode;
+                perchToggle.IsChecked = state.DesktopWindowPerchEnabled;
+                fullscreenHideToggle.IsChecked = state.DesktopHideInFullscreen;
             };
 
             menu.Items.Add(openStudioItem);
@@ -172,6 +196,8 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(monitorMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(clickThroughToggle);
+            menu.Items.Add(perchToggle);
+            menu.Items.Add(fullscreenHideToggle);
             menu.Items.Add(shieldToggle);
             menu.Items.Add(ghostToggle);
             menu.Items.Add(soundToggle);
@@ -193,6 +219,8 @@ namespace MyCodingPet.Desktop.Services
                 (FocusAmbienceMode.Off, "🔇 OFF"),
                 (FocusAmbienceMode.BrownNoise, "🌊 Brown Noise"),
                 (FocusAmbienceMode.SoftRain, "🌧 Soft Rain"),
+                (FocusAmbienceMode.CozyFireplace, "🔥 Cozy Fireplace"),
+                (FocusAmbienceMode.SoftLoFiHum, "🌙 Soft Lo-Fi Hum"),
             };
 
             for (var i = 0; i < modes.Length; i++)

@@ -275,6 +275,23 @@
                                    HorizontalAlignment="Center"
                                    Margin="0,0,0,28" />
 
+                        <!-- Unlockable Room Decor Props (max 3 equipped) -->
+                        <TextBlock x:Name="DecorMonsteraProp" Text="🪴" FontSize="17" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,25" Visibility="Collapsed" />
+                        <TextBlock x:Name="DecorBooksProp" Text="📚" FontSize="15" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="44,0,0,24" Visibility="Collapsed" />
+                        <Grid x:Name="DecorCandleProp" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="74,0,0,25" Visibility="Collapsed">
+                            <Ellipse Width="28" Height="22" Margin="-6,-8,0,0" Opacity="0.32">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#FFF9E2AF" Offset="0" />
+                                        <GradientStop Color="#00FAB387" Offset="1" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <TextBlock Text="🕯️" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+                        </Grid>
+                        <TextBlock x:Name="DecorAquariumProp" Text="🐠" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,58,26" Visibility="Collapsed" />
+                        <TextBlock x:Name="DecorGuitarProp" Text="🎸" FontSize="17" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,84,25" Visibility="Collapsed" />
+
                         <!-- Cozy Focus Desk Lamp (visible during Focusing / Overtime / Paused) -->
                         <Grid x:Name="FocusDeskLampProp"
                               HorizontalAlignment="Right"
@@ -639,20 +656,40 @@
                                FontSize="10.5"
                                Foreground="#F9E2AF"
                                TextWrapping="Wrap"
+                               Margin="0,0,0,4" />
+                    <Grid Margin="0,0,0,3">
+                        <TextBlock x:Name="DailyGoalText" Text="Target Harian: 0 / 60m (0%)" FontSize="10.5" Foreground="#A6E3A1" />
+                        <Button x:Name="CycleGoalButton" Content="🎯 60m" Style="{StaticResource ActionButtonStyle}" Padding="6,1" Margin="0" FontSize="9.5" HorizontalAlignment="Right" Click="CycleGoalButton_Click" />
+                    </Grid>
+                    <ProgressBar x:Name="DailyGoalBar" Style="{StaticResource StatBarStyle}" Foreground="#A6E3A1" Margin="0,0,0,5" />
+                    <TextBlock x:Name="RecentSessionsText"
+                               Text="Belum ada sesi fokus hari ini."
+                               FontSize="10"
+                               Foreground="#9399B2"
+                               TextWrapping="Wrap"
                                Margin="0,0,0,5" />
+                    <UniformGrid Columns="2" Margin="0,0,0,6">
+                        <Button x:Name="CopyStandupButton" Content="📋 Copy Ringkasan" Style="{StaticResource ActionButtonStyle}" ToolTip="Salin ringkasan fokus &amp; coding hari ini untuk daily standup" Click="CopyStandupButton_Click" />
+                        <Button x:Name="DecorShopButton" Content="🪴 Dekorasi (0/5)" Style="{StaticResource ActionButtonStyle}" ToolTip="Beli/pajang dekorasi panggung 2.5D dengan koin" Click="DecorShopButton_Click" />
+                    </UniformGrid>
                     <TextBlock x:Name="HeatmapText"
                                Text="░░░░░░░░░░░░░░░░░░░░░░░░░░░░"
                                FontFamily="Consolas"
                                FontSize="10.5"
                                Foreground="#A6E3A1"
                                Margin="0,0,0,6" />
-                    <UniformGrid Columns="2">
+                    <UniformGrid Columns="3">
                         <Button x:Name="CustomSkinButton"
                                 Content="🧩 Skin: Bawaan"
                                 Style="{StaticResource ActionButtonStyle}"
                                 Click="CustomSkinButton_Click" />
+                        <Button x:Name="OpenSkinStudioButton"
+                                Content="🎨 Buat Skin"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Buka editor pixel-art 16×9 built-in"
+                                Click="OpenSkinStudioButton_Click" />
                         <Button x:Name="OpenSkinsFolderButton"
-                                Content="📁 Folder Skins"
+                                Content="📁 Folder"
                                 Style="{StaticResource ActionButtonStyle}"
                                 Click="OpenSkinsFolderButton_Click" />
                     </UniformGrid>
@@ -693,8 +730,23 @@
                         <Button x:Name="AmbienceButton"
                                 Content="🌧 Ambience: OFF"
                                 Style="{StaticResource ActionButtonStyle}"
-                                ToolTip="Suara latar fokus (OFF · Brown Noise · Soft Rain) dengan fade otomatis saat Break"
+                                ToolTip="Suara latar fokus (OFF · Brown Noise · Soft Rain · Fireplace · Lo-Fi Hum) dengan fade otomatis saat Break"
                                 Click="AmbienceButton_Click" />
+                    </UniformGrid>
+                    <Grid Margin="4,0,4,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="34" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Vol Ambience" FontSize="10" Foreground="#A6ADC8" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Slider x:Name="AmbienceVolumeSlider" Grid.Column="1" Minimum="5" Maximum="100" Value="22" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="AmbienceVolumeSlider_ValueChanged" />
+                        <TextBlock x:Name="AmbienceVolumeText" Grid.Column="2" Text="22%" FontSize="10" Foreground="#CDD6F4" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="WindowPerchButton" Content="🪟 Window: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Pet leader duduk di atas titlebar jendela aktif (Chrome, VS Code, dll.)" Click="WindowPerchButton_Click" />
+                        <Button x:Name="FullscreenHideButton" Content="🎬 Fullscr: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Otomatis sembunyikan pet saat fullscreen video / presentasi / game" Click="FullscreenHideButton_Click" />
+                        <Button x:Name="IdlePauseButton" Content="💤 Idle: 5m" Style="{StaticResource ActionButtonStyle}" ToolTip="Privacy-safe GetLastInputInfo: otomatis pause fokus jika idle (OFF / 5m / 10m)" Click="IdlePauseButton_Click" />
                     </UniformGrid>
                     <UniformGrid Columns="3" Margin="0,0,0,4">
                         <Button x:Name="FocusShieldButton" Content="🛡 Tenang: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Mode Fokus Tenang: redam partikel &amp; suara" Click="FocusShieldButton_Click" />

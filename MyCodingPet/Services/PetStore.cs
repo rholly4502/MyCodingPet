@@ -50,6 +50,7 @@ namespace MyCodingPet.Services
             "MyCodingPet");
 
         private const string StateFileName = "pet-state.json";
+        private static readonly int CurrentPid = System.Diagnostics.Process.GetCurrentProcess().Id;
 
         private static readonly IClock Clock = new SystemClock();
         private static readonly FocusSessionStateMachine FocusMachine = new FocusSessionStateMachine();
@@ -60,10 +61,13 @@ namespace MyCodingPet.Services
         private static DispatcherTimer? _decayTimer;
         private static DispatcherTimer? _focusTimer;
         private static DispatcherTimer? _reloadTimer;
+        private static DispatcherTimer? _liveReloadTimer;
         private static FileSystemWatcher? _watcher;
         private static bool _initialized;
         private static DateTime _suppressReloadUntilUtc = DateTime.MinValue;
+        private static DateTime _suppressLiveReloadUntilUtc = DateTime.MinValue;
         private static string _lastKnownSavedUtc = string.Empty;
+        private static string _lastKnownLiveUpdatedUtc = string.Empty;
         private static DateTime _lastVcsRewardUtc = DateTime.MinValue;
         private static VcsEventKind _lastVcsRewardKind = VcsEventKind.None;
 
@@ -107,8 +111,12 @@ namespace MyCodingPet.Services
             _reloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(450) };
             _reloadTimer.Tick += OnReloadTimerTick;
 
+            _liveReloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+            _liveReloadTimer.Tick += OnLiveReloadTimerTick;
+
             StartFileWatcher();
             SyncDecayTimer();
+            TryImportLiveFocusFromDisk(initialLoad: true);
         }
 
         public static void Shutdown()
@@ -122,6 +130,13 @@ namespace MyCodingPet.Services
                 _reloadTimer.Stop();
                 _reloadTimer.Tick -= OnReloadTimerTick;
                 _reloadTimer = null;
+            }
+
+            if (_liveReloadTimer != null)
+            {
+                _liveReloadTimer.Stop();
+                _liveReloadTimer.Tick -= OnLiveReloadTimerTick;
+                _liveReloadTimer = null;
             }
 
             if (_saveTimer != null)
@@ -246,6 +261,11 @@ namespace MyCodingPet.Services
             var leveledUp = false;
             var announcement = string.Empty;
 
+            if (tick.SessionCompleted || tick.EnteredBreak || tick.EnteredOvertime || tick.BreakFinished)
+            {
+                PublishLiveFocusState();
+            }
+
             if (tick.SessionCompleted)
             {
                 leveledUp = RecordPomodoroCompleted(tick.CompletedWorkMinutes);
@@ -300,6 +320,7 @@ namespace MyCodingPet.Services
 
             var snap = FocusMachine.StartFocus(State.PomodoroWorkMinutes, State.PomodoroBreakMinutes, cleanIntention);
             _focusTimer?.Start();
+            PublishLiveFocusState();
             PetSoundService.PlayFocusStart();
 
             var label = string.IsNullOrEmpty(snap.Intention) ? string.Empty : $" · \"{snap.Intention}\"";
@@ -317,6 +338,7 @@ namespace MyCodingPet.Services
             if (!FocusMachine.Pause()) return false;
 
             _focusTimer?.Stop();
+            PublishLiveFocusState();
             var msg = dueToSystemLock
                 ? "⏸ Fokus otomatis dijeda saat layar terkunci. Klik ▶ Lanjut saat siap!"
                 : "⏸ Sesi fokus dijeda. Tidak ada penalti — lanjutkan kapan saja!";
@@ -330,6 +352,7 @@ namespace MyCodingPet.Services
             if (!State.Enabled || !FocusMachine.Resume()) return false;
 
             _focusTimer?.Start();
+            PublishLiveFocusState();
             PetSoundService.PlayFocusStart();
             FocusStateChanged?.Invoke(
                 null,
@@ -342,6 +365,7 @@ namespace MyCodingPet.Services
             if (!_initialized) Initialize();
             if (!FocusMachine.ExtendFocusMinutes(extraMinutes)) return false;
 
+            PublishLiveFocusState();
             FocusStateChanged?.Invoke(
                 null,
                 new FocusEventArgs(FocusSnapshot, announcement: $"⏱ Ditambah +{extraMinutes} menit untuk menjaga flow!"));
@@ -357,10 +381,11 @@ namespace MyCodingPet.Services
             var credited = stopRes.OvertimeMinutes + stopRes.PartialFocusMinutes;
             if (credited > 0)
             {
-                RecordAdditionalFocusMinutes(credited);
+                RecordAdditionalFocusMinutes(credited, logPartial: stopRes.PartialFocusMinutes > 0);
             }
 
             _focusTimer?.Start();
+            PublishLiveFocusState();
             PetSoundService.PlayBreakReady();
             var extra = credited > 0 ? $" (+{credited}m dicatat)" : string.Empty;
             FocusStateChanged?.Invoke(
@@ -378,6 +403,7 @@ namespace MyCodingPet.Services
             if (!FocusMachine.SkipBreak()) return false;
 
             _focusTimer?.Stop();
+            PublishLiveFocusState();
             FocusStateChanged?.Invoke(
                 null,
                 new FocusEventArgs(FocusSnapshot, breakFinished: true, announcement: "⏭ Break dilewati — siap untuk sesi fokus berikutnya!"));
@@ -395,9 +421,10 @@ namespace MyCodingPet.Services
             var credited = stopRes.OvertimeMinutes + stopRes.PartialFocusMinutes;
             if (credited > 0)
             {
-                RecordAdditionalFocusMinutes(credited);
+                RecordAdditionalFocusMinutes(credited, logPartial: stopRes.PartialFocusMinutes > 0);
             }
 
+            PublishLiveFocusState();
             var msg = stopRes.OvertimeMinutes > 0
                 ? $"✨ Sesi flow selesai (+{stopRes.OvertimeMinutes}m overtime tercatat). Kerja bagus!"
                 : stopRes.PartialFocusMinutes > 0
@@ -489,6 +516,7 @@ namespace MyCodingPet.Services
                 s.DailyFocusMinutes += mins;
                 s.TotalFocusMinutes += mins;
                 s.TouchFocusStreak(Clock.Now);
+                s.RecordFocusSessionLog(Clock.Now, mins, FocusMachine.Intention, completedFull: true);
                 s.Happiness += 10;
                 s.Coins += 20;
                 s.RecordDailyActivity(Clock.Now, 5);
@@ -499,7 +527,39 @@ namespace MyCodingPet.Services
             return leveled;
         }
 
-        public static void RecordAdditionalFocusMinutes(int minutes)
+        public static bool TryBuyOrToggleDecor(RoomDecor decor, out string feedback)
+        {
+            var msg = string.Empty;
+            var changed = false;
+            Mutate(s =>
+            {
+                if (RoomDecorCatalog.IsUnlocked(decor, s))
+                {
+                    var nowEquipped = RoomDecorCatalog.ToggleEquippedDecor(decor, s);
+                    msg = nowEquipped
+                        ? $"🛋 Dipajang di panggung: {RoomDecorCatalog.Label(decor)}!"
+                        : $"📦 Disimpan: {RoomDecorCatalog.Label(decor)}.";
+                    changed = true;
+                }
+                else
+                {
+                    var price = RoomDecorCatalog.PriceCoins(decor);
+                    if (RoomDecorCatalog.TryBuyDecor(decor, s))
+                    {
+                        msg = $"🎉 Berhasil beli & pajang {RoomDecorCatalog.Label(decor)} ({price} 🪙)!";
+                        changed = true;
+                    }
+                    else
+                    {
+                        msg = $"Koin belum cukup untuk {RoomDecorCatalog.Label(decor)} (butuh {price} 🪙, punya {s.Coins} 🪙).";
+                    }
+                }
+            });
+            feedback = msg;
+            return changed;
+        }
+
+        public static void RecordAdditionalFocusMinutes(int minutes, bool logPartial = false)
         {
             if (minutes <= 0) return;
             var leveled = false;
@@ -509,6 +569,10 @@ namespace MyCodingPet.Services
                 s.EnsureDailyQuestsFresh(Clock.Now);
                 s.DailyFocusMinutes += minutes;
                 s.TotalFocusMinutes += minutes;
+                if (logPartial)
+                {
+                    s.RecordFocusSessionLog(Clock.Now, minutes, FocusMachine.Intention, completedFull: false);
+                }
                 s.RecordDailyActivity(Clock.Now, Math.Min(3, Math.Max(1, minutes / 5)));
                 announcements.AddRange(EvaluateProgression(s, ref leveled));
             });
@@ -765,7 +829,7 @@ namespace MyCodingPet.Services
                 Directory.CreateDirectory(StateDirectory);
                 var watcher = new FileSystemWatcher(StateDirectory)
                 {
-                    Filter = "*pet-state.json*",
+                    Filter = "*.json",
                     NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.Size,
                     IncludeSubdirectories = false,
                 };
@@ -803,20 +867,101 @@ namespace MyCodingPet.Services
 
         private static void OnWatchedFileChanged(object sender, FileSystemEventArgs e)
         {
-            if (!string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
             {
-                return;
+                ScheduleExternalReload();
             }
-            ScheduleExternalReload();
+            else if (string.Equals(e.Name, LiveFocusSyncStorage.FileName, StringComparison.OrdinalIgnoreCase))
+            {
+                ScheduleExternalLiveReload();
+            }
         }
 
         private static void OnWatchedFileRenamed(object sender, RenamedEventArgs e)
         {
-            if (!string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(e.Name, StateFileName, StringComparison.OrdinalIgnoreCase))
+            {
+                ScheduleExternalReload();
+            }
+            else if (string.Equals(e.Name, LiveFocusSyncStorage.FileName, StringComparison.OrdinalIgnoreCase))
+            {
+                ScheduleExternalLiveReload();
+            }
+        }
+
+        private static void PublishLiveFocusState()
+        {
+            var record = FocusMachine.ExportLiveRecord(Clock.UtcNow, CurrentPid);
+            _lastKnownLiveUpdatedUtc = record.UpdatedUtc;
+            _suppressLiveReloadUntilUtc = DateTime.UtcNow.AddMilliseconds(900);
+            LiveFocusSyncStorage.Write(record);
+        }
+
+        private static void ScheduleExternalLiveReload()
+        {
+            if (!_initialized || DateTime.UtcNow < _suppressLiveReloadUntilUtc)
             {
                 return;
             }
-            ScheduleExternalReload();
+
+            var jtf = _joinableTaskFactory;
+            if (jtf == null || _disposalToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var token = _disposalToken;
+            try
+            {
+                jtf.RunAsync(async () =>
+                {
+                    await jtf.SwitchToMainThreadAsync(token);
+                    if (!_initialized || token.IsCancellationRequested || _liveReloadTimer == null || DateTime.UtcNow < _suppressLiveReloadUntilUtc)
+                    {
+                        return;
+                    }
+                    _liveReloadTimer.Stop();
+                    _liveReloadTimer.Start();
+                }).Task.FileAndForget("MyCodingPet/ExternalLiveFocusReload");
+            }
+            catch
+            {
+                // Ignore if package is shutting down.
+            }
+        }
+
+        private static void OnLiveReloadTimerTick(object sender, EventArgs e)
+        {
+            _liveReloadTimer?.Stop();
+            TryImportLiveFocusFromDisk(initialLoad: false);
+        }
+
+        private static void TryImportLiveFocusFromDisk(bool initialLoad)
+        {
+            if (!_initialized) return;
+            if (!initialLoad && DateTime.UtcNow < _suppressLiveReloadUntilUtc) return;
+
+            var record = LiveFocusSyncStorage.Read();
+            if (record == null) return;
+
+            if (!initialLoad && record.OwnerProcessId == CurrentPid) return;
+            if (!string.IsNullOrEmpty(record.UpdatedUtc) &&
+                string.Equals(record.UpdatedUtc, _lastKnownLiveUpdatedUtc, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (FocusMachine.ImportLiveRecord(record, Clock.UtcNow, State.SoftOvertimeEnabled))
+            {
+                _lastKnownLiveUpdatedUtc = record.UpdatedUtc ?? string.Empty;
+                var shouldRun = State.Enabled &&
+                                (FocusMachine.Phase == FocusPhase.Focusing ||
+                                 FocusMachine.Phase == FocusPhase.Overtime ||
+                                 FocusMachine.Phase == FocusPhase.Break);
+                if (shouldRun) _focusTimer?.Start();
+                else _focusTimer?.Stop();
+                FocusStateChanged?.Invoke(null, new FocusEventArgs(FocusSnapshot));
+            }
         }
 
         private static void ScheduleExternalReload()

@@ -178,9 +178,40 @@ namespace MyCodingPet.Desktop.Services
             clickThroughItem.Click += (_, _) => _onToggleClickThrough();
             _menu.Items.Add(clickThroughItem);
 
-            var ambienceItem = new ToolStripMenuItem($"🌧 Ambience: {FocusAmbienceService.ModeLabel}");
-            ambienceItem.Click += (_, _) => FocusAmbienceService.CycleMode();
-            _menu.Items.Add(ambienceItem);
+            var ambienceMenu = new ToolStripMenuItem($"🌧 Ambience: {FocusAmbienceService.ModeLabel}");
+            var ambModes = new[]
+            {
+                (FocusAmbienceMode.Off, "OFF"),
+                (FocusAmbienceMode.BrownNoise, "Brown Noise"),
+                (FocusAmbienceMode.SoftRain, "Soft Rain"),
+                (FocusAmbienceMode.CozyFireplace, "Cozy Fireplace"),
+                (FocusAmbienceMode.SoftLoFiHum, "Soft Lo-Fi Hum"),
+            };
+            for (var i = 0; i < ambModes.Length; i++)
+            {
+                var (mode, label) = ambModes[i];
+                var item = new ToolStripMenuItem(label)
+                {
+                    Checked = FocusAmbienceService.Mode == mode,
+                };
+                item.Click += (_, _) => FocusAmbienceService.SetMode(mode);
+                ambienceMenu.DropDownItems.Add(item);
+            }
+            _menu.Items.Add(ambienceMenu);
+
+            var perchToggle = new ToolStripMenuItem("🪟 Duduk di Jendela Aktif")
+            {
+                Checked = state.DesktopWindowPerchEnabled,
+            };
+            perchToggle.Click += (_, _) => DesktopPetStore.Mutate(s => s.DesktopWindowPerchEnabled = !s.DesktopWindowPerchEnabled);
+            _menu.Items.Add(perchToggle);
+
+            var fsToggle = new ToolStripMenuItem("🎬 Auto-Hide Fullscreen")
+            {
+                Checked = state.DesktopHideInFullscreen,
+            };
+            fsToggle.Click += (_, _) => DesktopPetStore.Mutate(s => s.DesktopHideInFullscreen = !s.DesktopHideInFullscreen);
+            _menu.Items.Add(fsToggle);
 
             var startupItem = new ToolStripMenuItem("🚀 Jalankan saat Startup")
             {
