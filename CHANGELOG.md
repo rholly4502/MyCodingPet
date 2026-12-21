@@ -2,6 +2,18 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
+## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
+### Ditambahkan
+- **Persistensi Penuh Desktop & Smart Single-Instance:** `TargetMonitorIndex`, `AmbienceMode`, `AmbienceVolume`, `AlwaysOnTop`, `ClickThrough`, `WindowPerch`, `HideInFullscreen`, dan `IdleAutoPause` kini tersimpan di `pet-state.json` (`SchemaVersion = 6`). Menjalankan `.exe` kedua langsung mengaktifkan jendela Focus Studio pertama lewat `EventWaitHandle` tanpa popup `MessageBox`.
+- **Auto-Hide Fullscreen & Privacy-Safe Idle Auto-Pause (`SystemActivityService`):** Otomatis menyembunyikan floating pet saat fullscreen/presentasi/game (`SHQueryUserNotificationState`) dan otomatis menjeda sesi fokus saat idle OS melewati batas (`GetLastInputInfo`, default 5m, dapat dimatikan).
+- **Live Focus Sync VSIX ↔ Desktop (`focus-live.json` / `LiveFocusSyncStorage`):** Sesi Fokus yang dimulai di Desktop otomatis tampil live di Status Bar & Editor Visual Studio (dan sebaliknya) dengan cross-process `Mutex` & guard PID/UTC.
+- **Desktop Window-Perching (`🪟`):** Pet leader dapat duduk & berjalan santai di atas titlebar jendela aktif (Chrome, VS Code, Spotify, dll.) menggunakan `DwmGetWindowAttribute`.
+- **Built-in 16×9 Pixel Skin Studio (`PixelSkinStudioWindow`):** Gambar skin pixel 16×9 langsung dengan live preview animasi `PetSprite`, palet hex/preset, template cepat, dan simpan otomatis ke `%LocalAppData%\MyCodingPet\skins\`.
+- **Toko Dekorasi Panggung 2.5D (`RoomDecorCatalog`):** Beli & pajang hingga 3 dekorasi (`🪴 Monstera`, `📚 Tumpukan Buku`, `🕯️ Lilin Hangat`, `🐠 Akuarium Mini`, `🎸 Gitar Sudut`) dengan koin di Desktop maupun Visual Studio ToolWindow.
+- **Target Menit Harian, Log 5 Sesi & Copy Ringkasan Standup:** Progress bar target fokus (`30/60/90/120m`), riwayat 5 sesi terakhir, dan tombol `📋 Copy Ringkasan` ke clipboard.
+- **Ambience Mixer Diperluas (`FocusAmbienceService`):** Volume slider (`5%..100%`) + 2 soundscape procedural baru (`🔥 Cozy Fireplace` & `🌙 Soft Lo-Fi Hum`).
+- **CI Workflow & Build Desktop:** GitHub Actions kini mem-build, mengemas ZIP + SHA256, dan meng-upload artifact `MyCodingPet-desktop` bersama `MyCodingPet-vsix`.
+
 ## [3.1.0] — 2026-12-18 ("Focus Pet" Complete Edition)
 ### Ditambahkan
 - **Package-Level 5-State Focus Engine (`FocusSessionStateMachine` di `MyCodingPet.Core` + `PetStore`):** State eksplisit `Idle`, `Focusing`, `Paused`, `Overtime` (*Flow Protection*), dan `Break`. Timer tetap berjalan saat pindah tab ke `Solution Explorer` atau menutup ToolWindow, mendukung `Pause/Resume`, `+5m` extend, label niat sesi (*"Lagi ngerjain apa?"*), dan *zero-guilt partial credit* (`>= 5m`).

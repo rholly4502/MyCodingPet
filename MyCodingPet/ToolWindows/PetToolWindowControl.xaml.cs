@@ -1629,6 +1629,73 @@ namespace MyCodingPet.ToolWindows
             }
         }
 
+        private void CycleGoalButton_Click(object sender, RoutedEventArgs e)
+        {
+            PetStore.Mutate(s =>
+            {
+                s.DailyFocusGoalMinutes = s.DailyFocusGoalMinutes switch
+                {
+                    30 => 60,
+                    60 => 90,
+                    90 => 120,
+                    _ => 30,
+                };
+            });
+            SetSpeech($"🎯 Target fokus harian diubah ke {PetStore.State.DailyFocusGoalMinutes} menit!");
+        }
+
+        private void CopyStandupButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Clipboard.SetText(PetStore.State.BuildTodayStandupSummary(DateTime.Now));
+                SetSpeech("📋 Ringkasan hari ini disalin ke clipboard!");
+            }
+            catch
+            {
+                SetSpeech("Gagal menyalin ringkasan.");
+            }
+        }
+
+        private void DecorShopButton_Click(object sender, RoutedEventArgs e)
+        {
+            var state = PetStore.State;
+            var nextLocked = RoomDecorCatalog.NextLockedDecor(state);
+            RoomDecor target;
+            if (nextLocked.HasValue && state.Coins >= RoomDecorCatalog.PriceCoins(nextLocked.Value))
+            {
+                target = nextLocked.Value;
+            }
+            else if (RoomDecorCatalog.CountUnlocked(state) > 0)
+            {
+                target = RoomDecor.Monstera;
+                for (var i = 0; i < RoomDecorCatalog.All.Length; i++)
+                {
+                    var d = RoomDecorCatalog.All[i];
+                    if (RoomDecorCatalog.IsUnlocked(d, state))
+                    {
+                        target = d;
+                        if (!RoomDecorCatalog.IsEquipped(d, state)) break;
+                    }
+                }
+            }
+            else if (nextLocked.HasValue)
+            {
+                target = nextLocked.Value;
+            }
+            else
+            {
+                return;
+            }
+
+            if (PetStore.TryBuyOrToggleDecor(target, out var msg))
+            {
+                PetSoundService.PlayCoin();
+                _particles.EmitSparkles(_petX + 38, 70, 6);
+            }
+            SetSpeech(msg);
+        }
+
         private void CustomSkinButton_Click(object sender, RoutedEventArgs e)
         {
             var skins = CustomSkinLoader.LoadAll();
@@ -2040,6 +2107,45 @@ namespace MyCodingPet.ToolWindows
 
             FocusDashboardSummaryText.Text =
                 $"🍅 Fokus hari ini: {state.DailyFocusSessions} sesi · {state.DailyFocusMinutes}m · Total: {state.TotalFocusMinutes}m · Streak: {state.FocusStreakDays}d (rekor {state.LongestFocusStreakDays}d)";
+
+            var goal = Math.Max(15, state.DailyFocusGoalMinutes);
+            var goalPct = Math.Min(100, (int)Math.Round(state.DailyFocusMinutes * 100.0 / goal));
+            DailyGoalText.Text = $"Target Harian: {state.DailyFocusMinutes} / {goal}m ({goalPct}%)";
+            CycleGoalButton.Content = $"🎯 {goal}m";
+            DailyGoalBar.Maximum = goal;
+            DailyGoalBar.Value = Math.Min(goal, state.DailyFocusMinutes);
+
+            if (state.RecentFocusSessions != null && state.RecentFocusSessions.Count > 0)
+            {
+                var sb = new System.Text.StringBuilder();
+                var take = Math.Min(5, state.RecentFocusSessions.Count);
+                for (var i = 0; i < take; i++)
+                {
+                    var item = state.RecentFocusSessions[i];
+                    var timePart = item.CompletedAtLocal.Length >= 16 ? item.CompletedAtLocal.Substring(11, 5) : item.CompletedAtLocal;
+                    var note = string.IsNullOrWhiteSpace(item.Intention) ? "Deep focus" : item.Intention;
+                    if (i > 0) sb.Append('\n');
+                    sb.Append($"• {timePart} · {item.Minutes}m · {note}");
+                }
+                RecentSessionsText.Text = sb.ToString();
+            }
+            else
+            {
+                RecentSessionsText.Text = "Belum ada sesi fokus hari ini.";
+            }
+
+            var decorUnlocked = RoomDecorCatalog.CountUnlocked(state);
+            var nextDecor = RoomDecorCatalog.NextLockedDecor(state);
+            DecorShopButton.Content = nextDecor.HasValue
+                ? $"🪴 Beli {RoomDecorCatalog.Emoji(nextDecor.Value)} ({RoomDecorCatalog.PriceCoins(nextDecor.Value)}🪙)"
+                : $"🪴 Pajang Dekor ({decorUnlocked}/5)";
+
+            DecorMonsteraProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.Monstera, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorBooksProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.BookStack, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorCandleProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.AromaCandle, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorAquariumProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.MiniAquarium, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorGuitarProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.CornerGuitar, state) ? Visibility.Visible : Visibility.Collapsed;
+
             HeatmapText.Text = state.BuildHeatmapSummary(DateTime.Now, 28);
             EyeCareButton.Content = state.EyeBreakReminderEnabled ? "👀 20m: ON" : "👀 20m: OFF";
             CustomSkinButton.Content = string.IsNullOrWhiteSpace(state.ActiveCustomSkinId)

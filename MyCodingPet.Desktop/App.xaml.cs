@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using MyCodingPet.Desktop.Services;
 using MyCodingPet.Desktop.Windows;
 using MyCodingPet.Services;
@@ -16,6 +17,7 @@ namespace MyCodingPet.Desktop.Services
         private static Func<string>? _getMonitorLabel;
         private static Action? _cycleMonitor;
         private static Action? _launchDesktopBall;
+        private static Action? _openSkinStudio;
 
         public static event EventHandler? MonitorChanged;
 
@@ -26,11 +28,13 @@ namespace MyCodingPet.Desktop.Services
         internal static void Configure(
             Func<string> getMonitorLabel,
             Action cycleMonitor,
-            Action launchDesktopBall)
+            Action launchDesktopBall,
+            Action openSkinStudio)
         {
             _getMonitorLabel = getMonitorLabel;
             _cycleMonitor = cycleMonitor;
             _launchDesktopBall = launchDesktopBall;
+            _openSkinStudio = openSkinStudio;
         }
 
         internal static void Reset()
@@ -38,6 +42,7 @@ namespace MyCodingPet.Desktop.Services
             _getMonitorLabel = null;
             _cycleMonitor = null;
             _launchDesktopBall = null;
+            _openSkinStudio = null;
         }
 
         public static void NotifyMonitorChanged()
@@ -55,6 +60,11 @@ namespace MyCodingPet.Desktop.Services
         {
             _launchDesktopBall?.Invoke();
         }
+
+        public static void OpenPixelSkinStudio()
+        {
+            _openSkinStudio?.Invoke();
+        }
     }
 }
 
@@ -63,14 +73,20 @@ namespace MyCodingPet.Desktop
     public partial class App : Application
     {
         private const string SingleInstanceMutexName = @"Local\MyCodingPet.Desktop.SingleInstance";
+        private const string ActivateEventName = @"Local\MyCodingPet.Desktop.ActivateEvent";
 
         private Mutex? _singleInstanceMutex;
         private bool _ownsMutex;
+        private EventWaitHandle? _activateEvent;
+        private CancellationTokenSource? _activateCts;
         private FloatingPetWindow? _floatingPet;
         private FocusDashboardWindow? _dashboard;
+        private PixelSkinStudioWindow? _skinStudio;
         private TrayIconService? _trayIcon;
         private GlobalHotkeyService? _hotkeys;
+        private DispatcherTimer? _fullscreenCheckTimer;
         private bool _userHidFloatingPet;
+        private bool _hiddenForFullscreen;
         private bool _isExiting;
 
         protected override void OnStartup(StartupEventArgs e)
@@ -83,14 +99,44 @@ namespace MyCodingPet.Desktop
                 _ownsMutex = createdNew;
                 if (!createdNew)
                 {
-                    MessageBox.Show(
-                        "MyCodingPet Desktop sudah berjalan di system tray (pojok kanan bawah taskbar).\nKlik dua kali ikon tray untuk membuka Focus Studio.",
-                        "MyCodingPet Desktop",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
+                    try
+                    {
+                        using var existing = EventWaitHandle.OpenExisting(ActivateEventName);
+                        existing.Set();
+                    }
+                    catch
+                    {
+                        // Ignore if first instance is still booting or shutting down.
+                    }
                     Shutdown(0);
                     return;
                 }
+
+                _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+                _activateCts = new CancellationTokenSource();
+                var waitHandles = new WaitHandle[] { _activateEvent, _activateCts.Token.WaitHandle };
+                var uiDispatcher = Dispatcher;
+                var listener = new Thread(() =>
+                {
+                    while (true)
+                    {
+                        try
+                        {
+                            var idx = WaitHandle.WaitAny(waitHandles);
+                            if (idx != 0 || _isExiting) break;
+                            uiDispatcher.BeginInvoke(new Action(ShowDashboard));
+                        }
+                        catch
+                        {
+                            break;
+                        }
+                    }
+                })
+                {
+                    IsBackground = true,
+                    Name = "MyCodingPet.ActivateListener",
+                };
+                listener.Start();
             }
             catch
             {
@@ -102,6 +148,10 @@ namespace MyCodingPet.Desktop
 
             _floatingPet = new FloatingPetWindow(ShowDashboard, ExitApp);
             _floatingPet.TargetMonitorChanged += OnFloatingMonitorChanged;
+            if (DesktopPetStore.State.DesktopClickThrough)
+            {
+                _floatingPet.SetClickThrough(true);
+            }
 
             DesktopAppHost.Configure(
                 getMonitorLabel: () => _floatingPet?.CurrentMonitorLabel ?? "Monitor 1",
@@ -114,14 +164,17 @@ namespace MyCodingPet.Desktop
                         DesktopPetStore.Mutate(s => s.Enabled = true);
                     }
                     _userHidFloatingPet = false;
+                    _hiddenForFullscreen = false;
                     if (!_floatingPet.IsVisible)
                     {
                         _floatingPet.Show();
                     }
                     _floatingPet.LaunchDesktopBall();
-                });
+                },
+                openSkinStudio: OpenPixelSkinStudio);
 
             _dashboard = new FocusDashboardWindow(ToggleFloatingPet, IsFloatingPetVisible);
+            _dashboard.Topmost = DesktopPetStore.State.DesktopAlwaysOnTop;
             MainWindow = _dashboard;
 
             _trayIcon = new TrayIconService(
@@ -136,6 +189,10 @@ namespace MyCodingPet.Desktop
                 onToggleFocus: ToggleFocusFromHotkey,
                 onToggleFloatingPet: ToggleFloatingPet,
                 onToggleClickThrough: ToggleClickThrough);
+
+            _fullscreenCheckTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _fullscreenCheckTimer.Tick += OnFullscreenCheckTick;
+            _fullscreenCheckTimer.Start();
 
             DesktopPetStore.Changed += OnStoreChanged;
 
@@ -163,6 +220,58 @@ namespace MyCodingPet.Desktop
             {
                 ShowDashboard();
             }
+        }
+
+        private void OnFullscreenCheckTick(object? sender, EventArgs e)
+        {
+            if (_floatingPet == null || _isExiting) return;
+
+            if (!DesktopPetStore.State.Enabled || _userHidFloatingPet)
+            {
+                _hiddenForFullscreen = false;
+                return;
+            }
+
+            if (!DesktopPetStore.State.DesktopHideInFullscreen)
+            {
+                if (_hiddenForFullscreen)
+                {
+                    _hiddenForFullscreen = false;
+                    if (!_floatingPet.IsVisible) _floatingPet.Show();
+                }
+                return;
+            }
+
+            var isFullscreen = SystemActivityService.IsFullscreenOrPresentationActive();
+            if (isFullscreen && !_hiddenForFullscreen)
+            {
+                _hiddenForFullscreen = true;
+                if (_floatingPet.IsVisible) _floatingPet.Hide();
+            }
+            else if (!isFullscreen && _hiddenForFullscreen)
+            {
+                _hiddenForFullscreen = false;
+                if (!_floatingPet.IsVisible) _floatingPet.Show();
+            }
+        }
+
+        private void OpenPixelSkinStudio()
+        {
+            if (_isExiting) return;
+            if (_skinStudio != null && _skinStudio.IsLoaded)
+            {
+                if (!_skinStudio.IsVisible) _skinStudio.Show();
+                _skinStudio.Activate();
+                return;
+            }
+
+            _skinStudio = new PixelSkinStudioWindow();
+            _skinStudio.Closed += (_, _) => _skinStudio = null;
+            if (_dashboard != null && _dashboard.IsVisible)
+            {
+                _skinStudio.Owner = _dashboard;
+            }
+            _skinStudio.Show();
         }
 
         private void ToggleFocusFromHotkey()
@@ -267,7 +376,9 @@ namespace MyCodingPet.Desktop
         private void ToggleClickThrough()
         {
             if (_floatingPet == null || _isExiting) return;
-            _floatingPet.SetClickThrough(!_floatingPet.IsClickThrough);
+            var next = !_floatingPet.IsClickThrough;
+            _floatingPet.SetClickThrough(next);
+            DesktopPetStore.Mutate(s => s.DesktopClickThrough = next);
         }
 
         private void ExitApp()
@@ -287,6 +398,38 @@ namespace MyCodingPet.Desktop
         {
             _isExiting = true;
             DesktopPetStore.Changed -= OnStoreChanged;
+
+            if (_fullscreenCheckTimer != null)
+            {
+                _fullscreenCheckTimer.Stop();
+                _fullscreenCheckTimer.Tick -= OnFullscreenCheckTick;
+                _fullscreenCheckTimer = null;
+            }
+
+            try
+            {
+                _activateCts?.Cancel();
+                _activateCts?.Dispose();
+                _activateCts = null;
+                _activateEvent?.Dispose();
+                _activateEvent = null;
+            }
+            catch
+            {
+                // Ignore activation listener teardown errors.
+            }
+
+            try
+            {
+                if (_skinStudio != null && _skinStudio.IsLoaded)
+                {
+                    _skinStudio.Close();
+                }
+            }
+            catch
+            {
+                // Ignore skin studio close errors.
+            }
 
             _hotkeys?.Dispose();
             _hotkeys = null;

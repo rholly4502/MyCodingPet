@@ -11,39 +11,45 @@ namespace MyCodingPet.Desktop.Services
         Off = 0,
         BrownNoise = 1,
         SoftRain = 2,
+        CozyFireplace = 3,
+        SoftLoFiHum = 4,
     }
 
     /// <summary>
-    /// Procedural zero-NuGet Focus ambience engine (Brown Noise &amp; Soft Rain) with seamless
-    /// 4-second looping PCM WAV synthesis and adaptive volume fading across Focus/Break/Shield states.
-    /// Uses WPF MediaPlayer so DesktopSoundService's SoundPlayer chimes mix cleanly on top.
+    /// Procedural zero-NuGet Focus ambience engine (Brown Noise, Soft Rain, Cozy Fireplace, Soft Lo-Fi Hum)
+    /// with seamless 4-second looping PCM WAV synthesis, persisted volume slider, and adaptive volume fading
+    /// across Focus/Break/Shield states. Uses WPF MediaPlayer so DesktopSoundService's SoundPlayer chimes mix cleanly on top.
     /// </summary>
     internal static class FocusAmbienceService
     {
         private const int SampleRate = 22050;
         private const int LoopSeconds = 4;
-        private const double FocusVolume = 0.22;
-        private const double RestVolume = 0.06;
 
         private static readonly string TempAudioDir = Path.Combine(Path.GetTempPath(), "MyCodingPet");
         private static readonly string BrownWavPath = Path.Combine(TempAudioDir, "ambience_brown.wav");
         private static readonly string RainWavPath = Path.Combine(TempAudioDir, "ambience_rain.wav");
+        private static readonly string FireplaceWavPath = Path.Combine(TempAudioDir, "ambience_fireplace.wav");
+        private static readonly string LoFiWavPath = Path.Combine(TempAudioDir, "ambience_lofi.wav");
 
         private static MediaPlayer? _player;
         private static DispatcherTimer? _fadeTimer;
         private static FocusAmbienceMode _mode = FocusAmbienceMode.Off;
         private static FocusAmbienceMode _loadedTrack = FocusAmbienceMode.Off;
+        private static int _volumePercent = 22;
         private static double _currentVolume;
         private static double _targetVolume;
         private static bool _isPlaying;
         private static bool _initialized;
 
         public static FocusAmbienceMode Mode => _mode;
+        public static int VolumePercent => _volumePercent;
 
         public static string ModeLabel => _mode switch
         {
             FocusAmbienceMode.BrownNoise => "Brown Noise",
             FocusAmbienceMode.SoftRain => "Soft Rain",
+            FocusAmbienceMode.CozyFireplace => "Fireplace",
+            FocusAmbienceMode.SoftLoFiHum => "Lo-Fi Hum",
             _ => "OFF",
         };
 
@@ -54,11 +60,22 @@ namespace MyCodingPet.Desktop.Services
             if (_initialized) return;
             _initialized = true;
 
+            _volumePercent = Math.Max(5, Math.Min(100, DesktopPetStore.State.DesktopAmbienceVolume));
+            var savedMode = DesktopPetStore.State.DesktopAmbienceMode;
+            _mode = Enum.IsDefined(typeof(FocusAmbienceMode), savedMode)
+                ? (FocusAmbienceMode)savedMode
+                : FocusAmbienceMode.Off;
+
             _fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _fadeTimer.Tick += OnFadeTimerTick;
 
             DesktopPetStore.Changed += OnStoreChanged;
             DesktopPetStore.FocusStateChanged += OnFocusStateChanged;
+
+            if (_mode != FocusAmbienceMode.Off)
+            {
+                UpdatePlaybackAndTargetVolume(forceTrackReload: true);
+            }
         }
 
         public static FocusAmbienceMode CycleMode()
@@ -67,6 +84,8 @@ namespace MyCodingPet.Desktop.Services
             {
                 FocusAmbienceMode.Off => FocusAmbienceMode.BrownNoise,
                 FocusAmbienceMode.BrownNoise => FocusAmbienceMode.SoftRain,
+                FocusAmbienceMode.SoftRain => FocusAmbienceMode.CozyFireplace,
+                FocusAmbienceMode.CozyFireplace => FocusAmbienceMode.SoftLoFiHum,
                 _ => FocusAmbienceMode.Off,
             };
             SetMode(next);
@@ -79,7 +98,26 @@ namespace MyCodingPet.Desktop.Services
             if (_mode == mode) return;
 
             _mode = mode;
+            if (DesktopPetStore.State.DesktopAmbienceMode != (int)mode)
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAmbienceMode = (int)mode);
+            }
             UpdatePlaybackAndTargetVolume(forceTrackReload: true);
+            ModeChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetVolumePercent(int percent)
+        {
+            if (!_initialized) Initialize();
+            var clamped = Math.Max(5, Math.Min(100, percent));
+            if (_volumePercent == clamped) return;
+
+            _volumePercent = clamped;
+            if (DesktopPetStore.State.DesktopAmbienceVolume != clamped)
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAmbienceVolume = clamped);
+            }
+            UpdatePlaybackAndTargetVolume(forceTrackReload: false);
             ModeChanged?.Invoke(null, EventArgs.Empty);
         }
 
@@ -141,11 +179,14 @@ namespace MyCodingPet.Desktop.Services
                         !state.Enabled ||
                         state.FocusShieldEnabled;
 
+            var focusVol = _volumePercent / 100.0;
+            var restVol = focusVol * 0.28;
+
             _targetVolume = muted
                 ? 0.0
                 : (phase == FocusPhase.Focusing || phase == FocusPhase.Overtime)
-                    ? FocusVolume
-                    : RestVolume;
+                    ? focusVol
+                    : restVol;
 
             if (!muted)
             {
@@ -273,7 +314,16 @@ namespace MyCodingPet.Desktop.Services
 
         private static string EnsureWavFileExists(FocusAmbienceMode mode)
         {
-            var path = mode == FocusAmbienceMode.BrownNoise ? BrownWavPath : RainWavPath;
+            var path = mode switch
+            {
+                FocusAmbienceMode.BrownNoise => BrownWavPath,
+                FocusAmbienceMode.SoftRain => RainWavPath,
+                FocusAmbienceMode.CozyFireplace => FireplaceWavPath,
+                FocusAmbienceMode.SoftLoFiHum => LoFiWavPath,
+                _ => string.Empty,
+            };
+            if (string.IsNullOrEmpty(path)) return string.Empty;
+
             try
             {
                 if (File.Exists(path) && new FileInfo(path).Length > 1024)
@@ -282,9 +332,15 @@ namespace MyCodingPet.Desktop.Services
                 }
 
                 Directory.CreateDirectory(TempAudioDir);
-                var samples = mode == FocusAmbienceMode.BrownNoise
-                    ? SynthesizeBrownNoise()
-                    : SynthesizeSoftRain();
+                var samples = mode switch
+                {
+                    FocusAmbienceMode.BrownNoise => SynthesizeBrownNoise(),
+                    FocusAmbienceMode.SoftRain => SynthesizeSoftRain(),
+                    FocusAmbienceMode.CozyFireplace => SynthesizeCozyFireplace(),
+                    FocusAmbienceMode.SoftLoFiHum => SynthesizeSoftLoFiHum(),
+                    _ => Array.Empty<float>(),
+                };
+                if (samples.Length == 0) return string.Empty;
                 WritePcmWav(path, samples);
                 return path;
             }
@@ -292,6 +348,63 @@ namespace MyCodingPet.Desktop.Services
             {
                 return string.Empty;
             }
+        }
+
+        private static float[] SynthesizeCozyFireplace()
+        {
+            const int count = SampleRate * LoopSeconds;
+            const int fadeLen = SampleRate / 4;
+            var raw = new float[count + fadeLen];
+            var rng = new Random(7711);
+
+            double rumble = 0.0, lp = 0.0;
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var white = rng.NextDouble() * 2.0 - 1.0;
+                rumble = (rumble + 0.025 * white) / 1.015;
+                lp += 0.07 * (rumble - lp);
+                var swell = 0.72 + 0.28 * Math.Sin(2.0 * Math.PI * i / count);
+                raw[i] = (float)(lp * 0.95 * swell);
+            }
+
+            // Gentle wood crackles
+            for (var c = 0; c < 48; c++)
+            {
+                var start = rng.Next(0, raw.Length - 420);
+                var len = 70 + rng.Next(0, 180);
+                var amp = 0.14 + rng.NextDouble() * 0.18;
+                for (var j = 0; j < len && start + j < raw.Length; j++)
+                {
+                    var env = Math.Exp(-j / (len * 0.18));
+                    var pop = (rng.NextDouble() * 2.0 - 1.0) * env * amp;
+                    raw[start + j] += (float)pop;
+                }
+            }
+
+            return ApplySeamlessLoopCrossfade(raw, count, fadeLen);
+        }
+
+        private static float[] SynthesizeSoftLoFiHum()
+        {
+            const int count = SampleRate * LoopSeconds;
+            const int fadeLen = SampleRate / 4;
+            var raw = new float[count + fadeLen];
+            var freqs = new[] { 130.81, 164.81, 196.00, 246.94 }; // Warm Cmaj7 pad
+
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var t = i / (double)SampleRate;
+                var breath = 0.68 + 0.32 * Math.Sin(2.0 * Math.PI * t / LoopSeconds);
+                double sum = 0.0;
+                for (var f = 0; f < freqs.Length; f++)
+                {
+                    var wobble = 1.0 + 0.002 * Math.Sin(2.0 * Math.PI * (0.25 + f * 0.07) * t);
+                    sum += Math.Sin(2.0 * Math.PI * freqs[f] * wobble * t) * (f == 0 ? 0.38 : 0.20);
+                }
+                raw[i] = (float)(sum * breath * 0.24);
+            }
+
+            return ApplySeamlessLoopCrossfade(raw, count, fadeLen);
         }
 
         private static float[] SynthesizeBrownNoise()

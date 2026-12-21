@@ -178,5 +178,50 @@ namespace MyCodingPet.Services
 
             return dir;
         }
+
+        public static string? SaveSkin(CustomPixelPetDefinition def, string? directory = null)
+        {
+            if (!IsValid(def))
+            {
+                return null;
+            }
+
+            var dir = string.IsNullOrWhiteSpace(directory) ? DefaultSkinsDirectory : directory!;
+            Directory.CreateDirectory(dir);
+
+            var safeId = Regex.Replace(def.Id.Trim().ToLowerInvariant(), @"[^a-z0-9\-_]", "-").Trim('-');
+            if (string.IsNullOrEmpty(safeId))
+            {
+                safeId = "custom-pet";
+            }
+            def.Id = safeId;
+
+            var targetPath = Path.Combine(dir, safeId + ".json");
+            var tempPath = $"{targetPath}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                using (var stream = File.Create(tempPath))
+                {
+                    var serializer = new DataContractJsonSerializer(typeof(CustomPixelPetDefinition));
+                    serializer.WriteObject(stream, def);
+                    stream.Flush();
+                }
+
+                if (File.Exists(targetPath))
+                {
+                    File.Replace(tempPath, targetPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
+                }
+                else
+                {
+                    File.Move(tempPath, targetPath);
+                }
+                return targetPath;
+            }
+            catch
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                return null;
+            }
+        }
     }
 }

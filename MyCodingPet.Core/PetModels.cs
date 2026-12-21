@@ -288,10 +288,142 @@ namespace MyCodingPet.Services
         public List<string> Titles { get; } = new List<string>();
     }
 
+    public enum RoomDecor
+    {
+        Monstera = 1,
+        BookStack = 2,
+        AromaCandle = 3,
+        MiniAquarium = 4,
+        CornerGuitar = 5,
+    }
+
+    public static class RoomDecorCatalog
+    {
+        public const int MaxEquipped = 3;
+
+        public static readonly RoomDecor[] All =
+        {
+            RoomDecor.Monstera,
+            RoomDecor.BookStack,
+            RoomDecor.AromaCandle,
+            RoomDecor.MiniAquarium,
+            RoomDecor.CornerGuitar,
+        };
+
+        public static string Emoji(RoomDecor decor) => decor switch
+        {
+            RoomDecor.Monstera => "🪴",
+            RoomDecor.BookStack => "📚",
+            RoomDecor.AromaCandle => "🕯️",
+            RoomDecor.MiniAquarium => "🐠",
+            RoomDecor.CornerGuitar => "🎸",
+            _ => "🪴",
+        };
+
+        public static string Label(RoomDecor decor) => decor switch
+        {
+            RoomDecor.Monstera => "🪴 Monstera",
+            RoomDecor.BookStack => "📚 Tumpukan Buku",
+            RoomDecor.AromaCandle => "🕯️ Lilin Hangat",
+            RoomDecor.MiniAquarium => "🐠 Akuarium Mini",
+            RoomDecor.CornerGuitar => "🎸 Gitar Sudut",
+            _ => "🪴 Monstera",
+        };
+
+        public static int PriceCoins(RoomDecor decor) => decor switch
+        {
+            RoomDecor.Monstera => 30,
+            RoomDecor.BookStack => 45,
+            RoomDecor.AromaCandle => 60,
+            RoomDecor.MiniAquarium => 85,
+            RoomDecor.CornerGuitar => 110,
+            _ => 0,
+        };
+
+        public static bool IsUnlocked(RoomDecor decor, PetState state)
+        {
+            return state.PurchasedDecors != null && state.PurchasedDecors.Contains((int)decor);
+        }
+
+        public static bool IsEquipped(RoomDecor decor, PetState state)
+        {
+            return state.EquippedDecors != null && state.EquippedDecors.Contains((int)decor);
+        }
+
+        public static int CountUnlocked(PetState state)
+        {
+            var count = 0;
+            for (var i = 0; i < All.Length; i++)
+            {
+                if (IsUnlocked(All[i], state)) count++;
+            }
+            return count;
+        }
+
+        public static RoomDecor? NextLockedDecor(PetState state)
+        {
+            for (var i = 0; i < All.Length; i++)
+            {
+                if (!IsUnlocked(All[i], state)) return All[i];
+            }
+            return null;
+        }
+
+        public static bool TryBuyDecor(RoomDecor decor, PetState state)
+        {
+            if (IsUnlocked(decor, state)) return false;
+            var price = PriceCoins(decor);
+            if (price <= 0 || state.Coins < price) return false;
+
+            state.Coins -= price;
+            state.PurchasedDecors ??= new List<int>();
+            state.PurchasedDecors.Add((int)decor);
+
+            state.EquippedDecors ??= new List<int>();
+            if (!state.EquippedDecors.Contains((int)decor))
+            {
+                if (state.EquippedDecors.Count >= MaxEquipped)
+                {
+                    state.EquippedDecors.RemoveAt(0);
+                }
+                state.EquippedDecors.Add((int)decor);
+            }
+            return true;
+        }
+
+        public static bool ToggleEquippedDecor(RoomDecor decor, PetState state)
+        {
+            if (!IsUnlocked(decor, state)) return false;
+            state.EquippedDecors ??= new List<int>();
+            var id = (int)decor;
+            if (state.EquippedDecors.Contains(id))
+            {
+                state.EquippedDecors.Remove(id);
+                return false;
+            }
+
+            if (state.EquippedDecors.Count >= MaxEquipped)
+            {
+                state.EquippedDecors.RemoveAt(0);
+            }
+            state.EquippedDecors.Add(id);
+            return true;
+        }
+    }
+
+    [DataContract]
+    public sealed class FocusSessionLogEntry
+    {
+        [DataMember] public string CompletedAtLocal { get; set; } = string.Empty;
+        [DataMember] public int Minutes { get; set; }
+        [DataMember] public string Intention { get; set; } = string.Empty;
+        [DataMember] public bool CompletedFull { get; set; }
+    }
+
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 5;
+        public const int CurrentSchemaVersion = 6;
 
         public PetState()
         {
@@ -372,6 +504,19 @@ namespace MyCodingPet.Services
             SoftOvertimeEnabled = true;
             AutoPauseOnLock = true;
             ShowFocusInStatusBar = true;
+
+            DesktopTargetMonitor = 0;
+            DesktopAmbienceMode = 0;
+            DesktopAmbienceVolume = 22;
+            DesktopAlwaysOnTop = false;
+            DesktopClickThrough = false;
+            DesktopWindowPerchEnabled = true;
+            DesktopHideInFullscreen = true;
+            AutoPauseIdleMinutes = 5;
+            DailyFocusGoalMinutes = 60;
+            PurchasedDecors = null;
+            EquippedDecors = null;
+            RecentFocusSessions = null;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -440,6 +585,20 @@ namespace MyCodingPet.Services
         [DataMember] public bool SoftOvertimeEnabled { get; set; } = true;
         [DataMember] public bool AutoPauseOnLock { get; set; } = true;
         [DataMember] public bool ShowFocusInStatusBar { get; set; } = true;
+
+        // v3.2.0: Desktop persistence, daily focus goal, session log & room decor shop
+        [DataMember] public int DesktopTargetMonitor { get; set; } = 0;
+        [DataMember] public int DesktopAmbienceMode { get; set; } = 0;
+        [DataMember] public int DesktopAmbienceVolume { get; set; } = 22;
+        [DataMember] public bool DesktopAlwaysOnTop { get; set; } = false;
+        [DataMember] public bool DesktopClickThrough { get; set; } = false;
+        [DataMember] public bool DesktopWindowPerchEnabled { get; set; } = true;
+        [DataMember] public bool DesktopHideInFullscreen { get; set; } = true;
+        [DataMember] public int AutoPauseIdleMinutes { get; set; } = 5;
+        [DataMember] public int DailyFocusGoalMinutes { get; set; } = 60;
+        [DataMember] public List<int>? PurchasedDecors { get; set; }
+        [DataMember] public List<int>? EquippedDecors { get; set; }
+        [DataMember] public List<FocusSessionLogEntry>? RecentFocusSessions { get; set; }
 
         public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
@@ -844,6 +1003,98 @@ namespace MyCodingPet.Services
                 }
                 PurchasedHats = cleanHats;
             }
+
+            if (DesktopTargetMonitor < 0) DesktopTargetMonitor = 0;
+            DesktopAmbienceMode = Math.Max(0, Math.Min(4, DesktopAmbienceMode));
+            DesktopAmbienceVolume = Math.Max(5, Math.Min(100, DesktopAmbienceVolume));
+            AutoPauseIdleMinutes = Math.Max(0, Math.Min(60, AutoPauseIdleMinutes));
+            DailyFocusGoalMinutes = Math.Max(15, Math.Min(480, DailyFocusGoalMinutes));
+
+            if (PurchasedDecors != null && PurchasedDecors.Count > 0)
+            {
+                var cleanDecors = new List<int>(PurchasedDecors.Count);
+                foreach (var d in PurchasedDecors)
+                {
+                    if (Enum.IsDefined(typeof(RoomDecor), d) && !cleanDecors.Contains(d))
+                    {
+                        cleanDecors.Add(d);
+                    }
+                }
+                PurchasedDecors = cleanDecors;
+            }
+
+            if (EquippedDecors != null && EquippedDecors.Count > 0)
+            {
+                var cleanEq = new List<int>(RoomDecorCatalog.MaxEquipped);
+                foreach (var d in EquippedDecors)
+                {
+                    if (Enum.IsDefined(typeof(RoomDecor), d) &&
+                        PurchasedDecors != null && PurchasedDecors.Contains(d) &&
+                        !cleanEq.Contains(d))
+                    {
+                        cleanEq.Add(d);
+                        if (cleanEq.Count >= RoomDecorCatalog.MaxEquipped) break;
+                    }
+                }
+                EquippedDecors = cleanEq;
+            }
+
+            if (RecentFocusSessions != null && RecentFocusSessions.Count > 10)
+            {
+                RecentFocusSessions = RecentFocusSessions.GetRange(0, 10);
+            }
+        }
+
+        public void RecordFocusSessionLog(DateTime localNow, int minutes, string? intention, bool completedFull)
+        {
+            if (minutes <= 0) return;
+            RecentFocusSessions ??= new List<FocusSessionLogEntry>();
+            RecentFocusSessions.Insert(0, new FocusSessionLogEntry
+            {
+                CompletedAtLocal = localNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                Minutes = minutes,
+                Intention = FocusSessionStateMachine.SanitizeIntention(intention),
+                CompletedFull = completedFull,
+            });
+            if (RecentFocusSessions.Count > 10)
+            {
+                RecentFocusSessions.RemoveRange(10, RecentFocusSessions.Count - 10);
+            }
+        }
+
+        public string BuildTodayStandupSummary(DateTime localNow)
+        {
+            EnsureDailyQuestsFresh(localNow);
+            var dateStr = localNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var pct = DailyFocusGoalMinutes > 0
+                ? Math.Min(100, (int)Math.Round(DailyFocusMinutes * 100.0 / DailyFocusGoalMinutes))
+                : 0;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"MyCodingPet — Ringkasan {dateStr}");
+            sb.AppendLine($"- Fokus: {DailyFocusMinutes}/{DailyFocusGoalMinutes}m ({pct}%) · {DailyFocusSessions} sesi · Streak fokus {FocusStreakDays}d");
+            sb.AppendLine($"- Aktivitas IDE: Save {TotalSaves} · Build OK {TotalBuildsSucceeded} · Commit/TFS {TotalCommits} · Push {TotalPushes} · Test OK {TotalTestsPassedRuns}");
+            sb.AppendLine($"- Coding streak: {CodingStreakDays}d · Level {Level} · Koin {Coins}");
+
+            if (RecentFocusSessions != null && RecentFocusSessions.Count > 0)
+            {
+                var shown = 0;
+                for (var i = 0; i < RecentFocusSessions.Count && shown < 5; i++)
+                {
+                    var entry = RecentFocusSessions[i];
+                    if (entry == null || string.IsNullOrEmpty(entry.CompletedAtLocal) ||
+                        !entry.CompletedAtLocal.StartsWith(dateStr, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    if (shown == 0) sb.AppendLine("- Sesi hari ini:");
+                    var timePart = entry.CompletedAtLocal.Length >= 16 ? entry.CompletedAtLocal.Substring(11, 5) : entry.CompletedAtLocal;
+                    var note = string.IsNullOrWhiteSpace(entry.Intention) ? "Deep focus" : entry.Intention;
+                    var tag = entry.CompletedFull ? "tuntas" : "partial";
+                    sb.AppendLine($"  • {timePart} ({entry.Minutes}m, {tag}): {note}");
+                    shown++;
+                }
+            }
+            return sb.ToString().TrimEnd();
         }
     }
 }

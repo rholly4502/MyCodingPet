@@ -1476,6 +1476,7 @@ namespace MyCodingPet.Desktop.Windows
         private void TopmostButton_Click(object sender, RoutedEventArgs e)
         {
             Topmost = !Topmost;
+            DesktopPetStore.Mutate(s => s.DesktopAlwaysOnTop = Topmost);
             RefreshDesktopButtons();
             SetSpeech(Topmost
                 ? "📌 Focus Studio dikunci selalu di atas jendela lain."
@@ -1525,6 +1526,8 @@ namespace MyCodingPet.Desktop.Windows
             {
                 FocusAmbienceMode.BrownNoise => "🌧 Ambience: Brown Noise lembut aktif (otomatis mengecil saat Break).",
                 FocusAmbienceMode.SoftRain => "🌧 Ambience: Soft Rain aktif — suasana hujan cozy untuk fokus!",
+                FocusAmbienceMode.CozyFireplace => "🔥 Ambience: Cozy Fireplace aktif — suara api unggun hangat!",
+                FocusAmbienceMode.SoftLoFiHum => "🌙 Ambience: Soft Lo-Fi Hum aktif — pad tenang untuk deep focus!",
                 _ => "🔇 Focus Ambience dimatikan.",
             });
         }
@@ -1586,6 +1589,120 @@ namespace MyCodingPet.Desktop.Windows
             SetSpeech(DesktopPetStore.State.LowPowerMode
                 ? "⚡ Mode Ringan aktif (~25 fps, tanpa partikel latar & parallax)."
                 : "✨ Mode Normal aktif (60 fps VSync & efek penuh).");
+        }
+
+        private void AmbienceVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (AmbienceVolumeText == null) return;
+            var pct = (int)Math.Round(e.NewValue);
+            AmbienceVolumeText.Text = $"{pct}%";
+            FocusAmbienceService.SetVolumePercent(pct);
+        }
+
+        private void WindowPerchButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopWindowPerchEnabled = !s.DesktopWindowPerchEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopWindowPerchEnabled
+                ? "🪟 Window Perch ON: pet leader bisa duduk di atas jendela aktif!"
+                : "🪟 Window Perch OFF: pet tetap jalan santai di taskbar.");
+        }
+
+        private void FullscreenHideButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopHideInFullscreen = !s.DesktopHideInFullscreen);
+            SetSpeech(DesktopPetStore.State.DesktopHideInFullscreen
+                ? "🎬 Auto-Hide Fullscreen ON: pet ngumpet otomatis saat nonton/presentasi/game."
+                : "🎬 Auto-Hide Fullscreen OFF: pet tetap tampil selalu.");
+        }
+
+        private void IdlePauseButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s =>
+            {
+                s.AutoPauseIdleMinutes = s.AutoPauseIdleMinutes switch
+                {
+                    0 => 5,
+                    5 => 10,
+                    _ => 0,
+                };
+            });
+            SetSpeech(DesktopPetStore.State.AutoPauseIdleMinutes > 0
+                ? $"💤 Auto-Pause Idle aktif: fokus jeda otomatis setelah {DesktopPetStore.State.AutoPauseIdleMinutes} menit tanpa aktivitas."
+                : "💤 Auto-Pause Idle dimatikan.");
+        }
+
+        private void CycleGoalButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s =>
+            {
+                s.DailyFocusGoalMinutes = s.DailyFocusGoalMinutes switch
+                {
+                    30 => 60,
+                    60 => 90,
+                    90 => 120,
+                    _ => 30,
+                };
+            });
+            SetSpeech($"🎯 Target fokus harian diubah ke {DesktopPetStore.State.DailyFocusGoalMinutes} menit!");
+        }
+
+        private void CopyStandupButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var summary = DesktopPetStore.State.BuildTodayStandupSummary(DateTime.Now);
+                Clipboard.SetText(summary);
+                SetSpeech("📋 Ringkasan hari ini disalin ke clipboard! Siap ditempel buat standup.");
+            }
+            catch
+            {
+                SetSpeech("Gagal menyalin ringkasan ke clipboard.");
+            }
+        }
+
+        private void DecorShopButton_Click(object sender, RoutedEventArgs e)
+        {
+            var state = DesktopPetStore.State;
+            var nextLocked = RoomDecorCatalog.NextLockedDecor(state);
+            RoomDecor target;
+            if (nextLocked.HasValue && state.Coins >= RoomDecorCatalog.PriceCoins(nextLocked.Value))
+            {
+                target = nextLocked.Value;
+            }
+            else if (RoomDecorCatalog.CountUnlocked(state) > 0)
+            {
+                // Cycle equipping the first unlocked decor not yet equipped (or toggle first unlocked)
+                target = RoomDecor.Monstera;
+                for (var i = 0; i < RoomDecorCatalog.All.Length; i++)
+                {
+                    var d = RoomDecorCatalog.All[i];
+                    if (RoomDecorCatalog.IsUnlocked(d, state))
+                    {
+                        target = d;
+                        if (!RoomDecorCatalog.IsEquipped(d, state)) break;
+                    }
+                }
+            }
+            else if (nextLocked.HasValue)
+            {
+                target = nextLocked.Value;
+            }
+            else
+            {
+                return;
+            }
+
+            if (DesktopPetStore.TryBuyOrToggleDecor(target, out var msg))
+            {
+                DesktopSoundService.PlayCoin();
+                _particles.EmitSparkles(_petX + 38, 72, 6);
+            }
+            SetSpeech(msg);
+        }
+
+        private void OpenSkinStudioButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopAppHost.OpenPixelSkinStudio();
         }
 
         private void SoftOvertimeButton_Click(object sender, RoutedEventArgs e)
@@ -1838,6 +1955,13 @@ namespace MyCodingPet.Desktop.Windows
                 ? "🌧 Ambience: OFF"
                 : $"🌧 {FocusAmbienceService.ModeLabel}";
             AmbienceButton.BorderBrush = ambienceMode != FocusAmbienceMode.Off ? ChipActiveBorder : ChipDefaultBorder;
+
+            var vol = FocusAmbienceService.VolumePercent;
+            if (Math.Abs(AmbienceVolumeSlider.Value - vol) > 0.5)
+            {
+                AmbienceVolumeSlider.Value = vol;
+            }
+            AmbienceVolumeText.Text = $"{vol}%";
         }
 
         private void ApplyVisualRingProgress()
@@ -2059,6 +2183,49 @@ namespace MyCodingPet.Desktop.Windows
 
             FocusDashboardSummaryText.Text =
                 $"🍅 Fokus hari ini: {state.DailyFocusSessions} sesi · {state.DailyFocusMinutes}m · Total: {state.TotalFocusMinutes}m · Streak: {state.FocusStreakDays}d (rekor {state.LongestFocusStreakDays}d)";
+
+            var goal = Math.Max(15, state.DailyFocusGoalMinutes);
+            var goalPct = Math.Min(100, (int)Math.Round(state.DailyFocusMinutes * 100.0 / goal));
+            DailyGoalText.Text = $"Target Harian: {state.DailyFocusMinutes} / {goal}m ({goalPct}%)";
+            CycleGoalButton.Content = $"🎯 {goal}m";
+            DailyGoalBar.Maximum = goal;
+            DailyGoalBar.Value = Math.Min(goal, state.DailyFocusMinutes);
+
+            if (state.RecentFocusSessions != null && state.RecentFocusSessions.Count > 0)
+            {
+                var sb = new System.Text.StringBuilder();
+                var take = Math.Min(5, state.RecentFocusSessions.Count);
+                for (var i = 0; i < take; i++)
+                {
+                    var item = state.RecentFocusSessions[i];
+                    var timePart = item.CompletedAtLocal.Length >= 16 ? item.CompletedAtLocal.Substring(11, 5) : item.CompletedAtLocal;
+                    var note = string.IsNullOrWhiteSpace(item.Intention) ? "Deep focus" : item.Intention;
+                    if (i > 0) sb.Append('\n');
+                    sb.Append($"• {timePart} · {item.Minutes}m · {note}");
+                }
+                RecentSessionsText.Text = sb.ToString();
+            }
+            else
+            {
+                RecentSessionsText.Text = "Belum ada sesi fokus hari ini.";
+            }
+
+            var decorUnlocked = RoomDecorCatalog.CountUnlocked(state);
+            var nextDecor = RoomDecorCatalog.NextLockedDecor(state);
+            DecorShopButton.Content = nextDecor.HasValue
+                ? $"🪴 Beli {RoomDecorCatalog.Emoji(nextDecor.Value)} ({RoomDecorCatalog.PriceCoins(nextDecor.Value)}🪙)"
+                : $"🪴 Pajang Dekor ({decorUnlocked}/5)";
+
+            DecorMonsteraProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.Monstera, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorBooksProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.BookStack, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorCandleProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.AromaCandle, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorAquariumProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.MiniAquarium, state) ? Visibility.Visible : Visibility.Collapsed;
+            DecorGuitarProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.CornerGuitar, state) ? Visibility.Visible : Visibility.Collapsed;
+
+            WindowPerchButton.Content = state.DesktopWindowPerchEnabled ? "🪟 Window: ON" : "🪟 Window: OFF";
+            FullscreenHideButton.Content = state.DesktopHideInFullscreen ? "🎬 Fullscr: ON" : "🎬 Fullscr: OFF";
+            IdlePauseButton.Content = state.AutoPauseIdleMinutes > 0 ? $"💤 Idle: {state.AutoPauseIdleMinutes}m" : "💤 Idle: OFF";
+
             HeatmapText.Text = state.BuildHeatmapSummary(DateTime.Now, 28);
             CustomSkinButton.Content = string.IsNullOrWhiteSpace(state.ActiveCustomSkinId)
                 ? "🧩 Skin: Bawaan"

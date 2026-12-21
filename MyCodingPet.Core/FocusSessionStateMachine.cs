@@ -323,5 +323,137 @@ namespace MyCodingPet.Services
                 _activeBreakMinutes,
                 _intention);
         }
+
+        public LiveFocusRecord ExportLiveRecord(DateTime utcNow, int processId)
+        {
+            var utc = utcNow.Kind == DateTimeKind.Utc ? utcNow : utcNow.ToUniversalTime();
+            var startedUtc = _phase == FocusPhase.Overtime
+                ? utc.AddSeconds(-_overtimeSeconds)
+                : utc;
+            var endsUtc = (_phase == FocusPhase.Focusing || _phase == FocusPhase.Break)
+                ? utc.AddSeconds(_remainingSeconds)
+                : utc;
+
+            return new LiveFocusRecord
+            {
+                Phase = (int)_phase,
+                PhaseStartedUtc = startedUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                PhaseEndsUtc = endsUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                TotalSeconds = _totalSeconds,
+                RemainingWhenPaused = _phase == FocusPhase.Paused ? _remainingSeconds : 0,
+                ActiveWorkMinutes = _activeWorkMinutes,
+                ActiveBreakMinutes = _activeBreakMinutes,
+                Intention = _intention,
+                OwnerProcessId = processId,
+                UpdatedUtc = utc.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            };
+        }
+
+        public bool ImportLiveRecord(LiveFocusRecord? record, DateTime utcNow, bool softOvertimeEnabled)
+        {
+            if (record == null || !Enum.IsDefined(typeof(FocusPhase), record.Phase))
+            {
+                return false;
+            }
+
+            var utc = utcNow.Kind == DateTimeKind.Utc ? utcNow : utcNow.ToUniversalTime();
+            var targetPhase = (FocusPhase)record.Phase;
+            _activeWorkMinutes = Math.Max(5, Math.Min(180, record.ActiveWorkMinutes > 0 ? record.ActiveWorkMinutes : 25));
+            _activeBreakMinutes = Math.Max(1, Math.Min(30, record.ActiveBreakMinutes > 0 ? record.ActiveBreakMinutes : 5));
+            _intention = SanitizeIntention(record.Intention);
+
+            DateTime.TryParse(
+                record.PhaseStartedUtc,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out var startedUtc);
+            DateTime.TryParse(
+                record.PhaseEndsUtc,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out var endsUtc);
+
+            switch (targetPhase)
+            {
+                case FocusPhase.Idle:
+                    _phase = FocusPhase.Idle;
+                    _remainingSeconds = 0;
+                    _overtimeSeconds = 0;
+                    _totalSeconds = 0;
+                    return true;
+
+                case FocusPhase.Paused:
+                    _phase = FocusPhase.Paused;
+                    _totalSeconds = Math.Max(record.TotalSeconds, _activeWorkMinutes * 60);
+                    _remainingSeconds = Math.Max(0, Math.Min(_totalSeconds, record.RemainingWhenPaused));
+                    _overtimeSeconds = 0;
+                    return true;
+
+                case FocusPhase.Focusing:
+                {
+                    var rem = endsUtc > DateTime.MinValue
+                        ? (int)Math.Ceiling((endsUtc.ToUniversalTime() - utc).TotalSeconds)
+                        : _activeWorkMinutes * 60;
+                    _totalSeconds = Math.Max(record.TotalSeconds, _activeWorkMinutes * 60);
+                    if (rem > 0)
+                    {
+                        _phase = FocusPhase.Focusing;
+                        _remainingSeconds = Math.Min(_totalSeconds, rem);
+                        _overtimeSeconds = 0;
+                    }
+                    else if (softOvertimeEnabled)
+                    {
+                        _phase = FocusPhase.Overtime;
+                        _remainingSeconds = 0;
+                        _overtimeSeconds = Math.Max(0, -rem);
+                    }
+                    else
+                    {
+                        _phase = FocusPhase.Idle;
+                        _remainingSeconds = 0;
+                        _overtimeSeconds = 0;
+                        _totalSeconds = 0;
+                    }
+                    return true;
+                }
+
+                case FocusPhase.Overtime:
+                {
+                    var over = startedUtc > DateTime.MinValue
+                        ? (int)Math.Max(0, (utc - startedUtc.ToUniversalTime()).TotalSeconds)
+                        : 0;
+                    _phase = FocusPhase.Overtime;
+                    _totalSeconds = Math.Max(record.TotalSeconds, _activeWorkMinutes * 60);
+                    _remainingSeconds = 0;
+                    _overtimeSeconds = over;
+                    return true;
+                }
+
+                case FocusPhase.Break:
+                {
+                    var rem = endsUtc > DateTime.MinValue
+                        ? (int)Math.Ceiling((endsUtc.ToUniversalTime() - utc).TotalSeconds)
+                        : 0;
+                    if (rem > 0)
+                    {
+                        _phase = FocusPhase.Break;
+                        _totalSeconds = Math.Max(record.TotalSeconds, _activeBreakMinutes * 60);
+                        _remainingSeconds = Math.Min(_totalSeconds, rem);
+                        _overtimeSeconds = 0;
+                    }
+                    else
+                    {
+                        _phase = FocusPhase.Idle;
+                        _remainingSeconds = 0;
+                        _overtimeSeconds = 0;
+                        _totalSeconds = 0;
+                    }
+                    return true;
+                }
+
+                default:
+                    return false;
+            }
+        }
     }
 }

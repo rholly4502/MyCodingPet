@@ -42,6 +42,35 @@ namespace MyCodingPet.Desktop.Windows
             public int Y;
         }
 
+        private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsIconic(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect lpRect);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out NativeRect pvAttribute, int cbAttribute);
+
         [DllImport("user32.dll", SetLastError = true)]
         private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
@@ -89,6 +118,14 @@ namespace MyCodingPet.Desktop.Windows
         private double _ballAngle;
         private double _ballAge;
 
+        // Desktop foreground window perching state (leader only)
+        private double _nextWindowCheckSec;
+        private bool _hasWindowPerch;
+        private double _windowPerchTopY;
+        private double _windowPerchLeftX;
+        private double _windowPerchRightX;
+        private IntPtr _ownHwnd;
+
         public bool IsClickThrough { get; private set; }
         public int TargetMonitorIndex { get; private set; }
 
@@ -112,6 +149,7 @@ namespace MyCodingPet.Desktop.Windows
             InitializeComponent();
 
             _particles = new PetParticleSystem(ParticleCanvas);
+            TargetMonitorIndex = Math.Max(0, DesktopPetStore.State.DesktopTargetMonitor);
 
             SyncWorkAreaBounds();
             SyncAgents();
@@ -157,6 +195,10 @@ namespace MyCodingPet.Desktop.Windows
             var clamped = ((index % screens.Length) + screens.Length) % screens.Length;
             var changed = TargetMonitorIndex != clamped;
             TargetMonitorIndex = clamped;
+            if (DesktopPetStore.State.DesktopTargetMonitor != clamped)
+            {
+                DesktopPetStore.Mutate(s => s.DesktopTargetMonitor = clamped);
+            }
 
             SyncWorkAreaBounds();
             ClampAgentsAndBallToBounds();
@@ -236,6 +278,7 @@ namespace MyCodingPet.Desktop.Windows
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
+            _ownHwnd = new WindowInteropHelper(this).Handle;
             ApplyWindowExtendedStyles(effectiveClickThrough: IsClickThrough || _tempAltClickThrough);
             SyncWorkAreaBounds();
             ClampAgentsAndBallToBounds();
@@ -774,6 +817,67 @@ namespace MyCodingPet.Desktop.Windows
             DesktopBallRotate.Angle = _ballAngle;
         }
 
+        private void UpdateWindowPerchTarget(double now, double overlayWidth, double floorY)
+        {
+            if (now < _nextWindowCheckSec) return;
+            _nextWindowCheckSec = now + 0.45;
+
+            if (!DesktopPetStore.State.DesktopWindowPerchEnabled || DesktopPetStore.State.FocusShieldEnabled || _ballActive)
+            {
+                _hasWindowPerch = false;
+                return;
+            }
+
+            try
+            {
+                var fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero || fg == _ownHwnd || !IsWindowVisible(fg) || IsIconic(fg))
+                {
+                    _hasWindowPerch = false;
+                    return;
+                }
+
+                NativeRect rect;
+                var dwmOk = DwmGetWindowAttribute(fg, DWMWA_EXTENDED_FRAME_BOUNDS, out rect, Marshal.SizeOf(typeof(NativeRect))) == 0;
+                if (!dwmOk && !GetWindowRect(fg, out rect))
+                {
+                    _hasWindowPerch = false;
+                    return;
+                }
+
+                if (PresentationSource.FromVisual(this)?.CompositionTarget is not { } ct)
+                {
+                    _hasWindowPerch = false;
+                    return;
+                }
+
+                var t = ct.TransformFromDevice;
+                var tl = t.Transform(new Point(rect.Left, rect.Top));
+                var br = t.Transform(new Point(rect.Right, rect.Bottom));
+
+                var relLeft = tl.X - Left;
+                var relRight = br.X - Left;
+                var relTop = tl.Y - Top;
+                var winWidth = relRight - relLeft;
+
+                // Ignore tiny windows, maximized windows touching the top edge, or off-monitor windows
+                if (winWidth < 180.0 || relTop < 68.0 || relTop > floorY - 80.0 || relRight < 80.0 || relLeft > overlayWidth - 80.0)
+                {
+                    _hasWindowPerch = false;
+                    return;
+                }
+
+                _windowPerchTopY = relTop;
+                _windowPerchLeftX = Math.Max(EdgeMargin, relLeft + 18.0);
+                _windowPerchRightX = Math.Min(overlayWidth - EdgeMargin, relRight - 18.0);
+                _hasWindowPerch = (_windowPerchRightX - _windowPerchLeftX) >= 90.0;
+            }
+            catch
+            {
+                _hasWindowPerch = false;
+            }
+        }
+
         private void CheckDesktopBallCatch(double floorY)
         {
             if (!_ballActive || _ballAge < 0.35) return;
@@ -858,6 +962,7 @@ namespace MyCodingPet.Desktop.Windows
             var overlayWidth = OverlayWidth;
             var floorY = FloorY;
 
+            UpdateWindowPerchTarget(now, overlayWidth, floorY);
             StepDesktopBall(dt, overlayWidth, floorY);
             _particles.Update(dt);
 
@@ -868,11 +973,24 @@ namespace MyCodingPet.Desktop.Windows
 
             for (var i = 0; i < _agents.Count; i++)
             {
-                _agents[i].Step(
+                var agent = _agents[i];
+                var agentFloorY = floorY;
+                if (agent.IsLeader &&
+                    !_ballActive &&
+                    _hasWindowPerch &&
+                    DesktopPetStore.State.DesktopWindowPerchEnabled &&
+                    !DesktopPetStore.State.FocusShieldEnabled &&
+                    agent.CenterX >= _windowPerchLeftX &&
+                    agent.CenterX <= _windowPerchRightX)
+                {
+                    agentFloorY = _windowPerchTopY;
+                }
+
+                agent.Step(
                     now,
                     dt,
                     overlayWidth,
-                    floorY,
+                    agentFloorY,
                     _hasCursorPosition,
                     hasMouseGaze,
                     _lastMouseX,

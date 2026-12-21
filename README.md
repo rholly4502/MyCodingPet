@@ -2,8 +2,14 @@
 
 Extension Visual Studio 2022 (64-bit) berbentuk **coding pet interaktif** di dalam Tool Window (`View > Other Windows > My Coding Pet`), dirancang khusus dengan `AllUsers="false"` dan `DeployExtension="false"` agar bisa dipasang **secara manual tanpa VSIXInstaller.exe dan tanpa hak Administrator** (Opsi 2).
 
-## Fitur Utama (v3.1.0 — "Focus Pet", 2.5D Parallax Stage, Soft Overtime & VS Status Bar)
-- **Focus Pet Complete Edition (Baru di v3.1.0):**
+## Fitur Utama (v3.2.0 — Desktop Companion App, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
+- **Standalone Windows Desktop App (`MyCodingPet.Desktop`, Baru di v3.2.0):**
+  - Overlay transparan *always-on-top* di taskbar Windows dengan dukungan **Multi-Monitor**, **Desktop Window-Perching** (duduk di atas titlebar jendela aktif), **Taskbar Ball-Toss (`🎾`)**, **Auto-Hide saat Fullscreen/Presentasi**, **Global Hotkeys (`Ctrl+Alt+Shift+F/P/G`)**, **Run at Startup**, dan **Smart Single-Instance** (langsung memunculkan Focus Studio tanpa popup).
+  - **Built-in 16×9 Pixel Skin Studio (`🎨`):** Gambar skin kustom langsung dengan live preview animasi `PetSprite` dan otomatis sync ke Visual Studio VSIX.
+  - **Procedural Focus Ambience Mixer:** 4 soundscape tanpa NuGet (`Brown Noise`, `Soft Rain`, `Cozy Fireplace`, `Soft Lo-Fi Hum`) dengan **Volume Slider** & adaptive fade saat Break.
+  - **Live Focus Sync VSIX ↔ Desktop (`focus-live.json`):** Sesi Fokus yang dimulai di Desktop otomatis tampil di Status Bar & Editor Visual Studio (dan sebaliknya), plus **Privacy-Safe Idle Auto-Pause** (`GetLastInputInfo`).
+  - **Toko Dekorasi Panggung 2.5D (`🪴`), Target Fokus Harian & Copy Ringkasan Standup (`📋`):** Beli/pajang hingga 3 dekorasi (`Monstera`, `Buku`, `Lilin`, `Akuarium`, `Gitar`), pantau log 5 sesi terakhir, dan salin ringkasan harian untuk standup.
+- **Focus Pet Complete Edition (v3.1.0):**
   - **Focus Hero Card & 3-Plane 2.5D Parallax Stage:** Panggung pet dengan 3 layer kedalaman vector (`z-far` sky/atmosfer, `z-mid` horizon + lampu meja fokus / cangkir kopi, `z-near` foreground), circular progress ring murni WPF, angka *tabular* anti-jitter, segmented preset `15m | 25m | 50m`, dan label niat sesi (*"Lagi ngerjain apa?"*).
   - **Package-Level 5-State Engine (`Idle` / `Focusing` / `Paused` / `Overtime` / `Break`):** Timer tetap jalan saat pindah tab ke `Solution Explorer`, mendukung **Pause/Resume**, **`+5m` Flow Extension**, **Soft Overtime** (tidak memotong flow debugging secara paksa), **Zero-Guilt partial credit** (`>= 5m`), dan **Auto-Pause saat Windows Lock/Sleep**.
   - **Editor Overlay & VS Status Bar:** Pill timer non-flipped khusus leader pet (`🍅 mm:ss` / `✨ +mm:ss` / `☕ mm:ss`), mode tenang *body-doubling*, submenu klik kanan **`🍅 Focus Pet`**, indikator sopan di Status Bar Visual Studio, ritual micro-break (`👀 Mata 20s` / `💧 Minum` / `🤸 Regang`), Focus Streak, dan 4 achievement fokus baru (total 14).
