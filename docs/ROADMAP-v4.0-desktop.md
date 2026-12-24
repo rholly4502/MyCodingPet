@@ -20,18 +20,18 @@ Menjadikan MyCodingPet bukan sekadar pet yang berjalan di taskbar, melainkan **t
 - [x] **Visual Glider & Toko Koin (`PetGliderLayer` & `PetGliderCatalog`):**
   - Mode `Auto` (glider khas per spesies) plus 5 glider yang bisa dibuka/dibeli: `🍃 Parasut Daun`, `☂️ Payung Cozy`, `🎈 Balon Pesta`, `🚀 Mini Jetpack`, dan `🪽 Sayap Bintang`.
 - [x] Persistensi skema v7 (`DesktopWallClimbEnabled`, `SelectedGlider`, `PurchasedGliders`, `TotalWallClimbs`, `TotalGlides`) + 2 achievement baru (`sky_climber`, `glide_ace`) + unit test `V40DesktopPhase1Tests`.
-- [ ] **Window Parkour (Fase 1.5):** Pet memanjat sisi kiri/kanan jendela aktif (Chrome, VS Code, Discord, dll.), party ikut bertengger di titlebar, dan melayang turun saat jendela ditutup/digeser.
-- [ ] **Seamless Multi-Monitor Roaming (Fase 1.5):** Pet dapat berjalan atau melompat melintasi batas antar-monitor secara otomatis pada setup 2+ monitor.
+- [x] **Window Parkour (Fase 1.5):** Pet memanjat sisi kiri/kanan jendela aktif (Chrome, VS Code, Discord, dll.), seluruh party (1–4 pet) ikut bertengger di titlebar, dan melayang turun halus dengan glider saat jendela ditutup/digeser.
+- [x] **Seamless Multi-Monitor Roaming (Fase 1.5):** Pet dapat berjalan melintasi batas antar-monitor bersebelahan secara otomatis pada setup 2+ monitor.
 
 ---
 
-## Fase 2 — Desktop Toybox & Interaksi Hidup (v4.0-M2)
+## Fase 2 — Desktop Toybox & Interaksi Hidup (v4.0-M2) ✅
 **Tujuan:** Menambah mainan dan kejadian mikro interaktif langsung di layar desktop.
 
-- [ ] **Laser Pointer (`🔴`):** Mode titik laser mengikuti kursor, seluruh party berlarian & melompat mengejarnya.
-- [ ] **Snack Drop / Mid-Air Catch (`🍪` / `🐟` / `☕`):** Jatuhkan camilan dari atas layar, pet melompat menangkapnya di udara dengan efek buff sementara.
-- [ ] **Properti Taskbar Mini:** Kasur tidur kecil, mangkuk makan, dan **trampolin mini** yang melontarkan pet ke atas lalu melayang turun.
-- [ ] **Edge Peek & Random Cozy Events:** Pet mengintip dari balik tepi layar saat idle, serta kupu-kupu/kunang-kunang yang sesekali lewat.
+- [x] **Laser Pointer (`🔴`):** Mode titik laser mengikuti kursor, seluruh party berlarian & melompat mengejarnya (tekan `Esc` untuk matikan).
+- [x] **Snack Drop / Mid-Air Catch (`🍪` / `🐟` / `☕`):** Jatuhkan camilan dari atas layar, pet melompat menangkapnya di udara dengan efek khusus (Kopi = Espresso Zoomies, Ikan = Hati & Mood ekstra, Kukis = +20 Hunger).
+- [x] **Properti Taskbar Mini:** **Trampolin mini (`🎪`)** di taskbar (klik untuk pindah posisi) yang melontarkan pet tinggi ke udara lalu melayang turun dengan glider.
+- [x] **Edge Peek & Random Cozy Events (`👀` / `🦋`):** Pet sesekali mengintip dari balik tepi layar saat idle, serta kupu-kupu (siang) / kunang-kunang (malam) yang dikejar tatapan & lompatan kecil pet.
 
 ---
 

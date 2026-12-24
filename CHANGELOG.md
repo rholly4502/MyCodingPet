@@ -2,15 +2,20 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
-## [Unreleased] — Desktop v4.0 Fase 1 (Modular Engine, Wall Climb, Ceiling Crawl & Parachute Glide)
+## [Unreleased] — Desktop v4.0 Fase 1 & 2 (Wall Climb, Parachute Glide, Window Parkour, Multi-Monitor & Toybox)
 ### Ditambahkan
 - **Roadmap Desktop v4.0 ([`docs/ROADMAP-v4.0-desktop.md`](docs/ROADMAP-v4.0-desktop.md)):** Blueprint pengembangan besar 4 fase khusus `MyCodingPet.Desktop`.
-- **Modularisasi Desktop Agent (`Agents/DesktopPetAgent.cs`, `Agents/DesktopPetAgent.Climbing.cs`, `Agents/IDesktopPetHost.cs`):** Memisahkan ~1.800 baris logika agent dari `FloatingPetWindow.xaml.cs` ke modul terpisah yang bersih.
+- **Modularisasi Desktop Agent (`Agents/DesktopPetAgent.cs`, `Agents/DesktopPetAgent.Climbing.cs`, `Agents/DesktopPetAgent.Toybox.cs`, `Agents/DesktopFrameContext.cs`, `Agents/IDesktopPetHost.cs`):** Memisahkan logika agent dari `FloatingPetWindow.xaml.cs` ke modul terpisah yang bersih.
 - **Animasi Panjat Tepi Monitor, Ceiling Crawl & Melayang Turun (`WallClimbGlideMath`):**
   - Pet dapat memanjat tepi kiri/kanan monitor secara otonom, lewat tombol/menu **`🧗 Panjat & Melayang!`**, atau dengan *drag & tempel* ke pinggir layar.
-  - Berhenti di puncak layar, variasi merangkak di tepi atas (**Ceiling Crawl**), lalu melompat & melayang turun pelan dengan ayunan sinusoidal dan pendaratan *spring squash* (bisa mendarat di titlebar jendela aktif jika Window Perch nyala).
-- **Visual Glider & Toko Koin (`PetGliderLayer` & `PetGliderCatalog`):** Mode `Auto` (khas tiap spesies) + 5 glider (`🍃 Parasut Daun`, `☂️ Payung Cozy`, `🎈 Balon Pesta`, `🚀 Mini Jetpack`, `🪽 Sayap Bintang`) lengkap dengan submenu klik kanan **`🪂 Glider & Toko Koin`** & tombol Focus Studio.
-- **Skema v7, Achievement & Unit Tests:** Tambahan `DesktopWallClimbEnabled`, `SelectedGlider`, `PurchasedGliders`, `TotalWallClimbs`, `TotalGlides`, 2 achievement baru (`🧗 Sky Climber`, `🪂 Paraglider Ace`), serta 6 unit test di `V40DesktopPhase1Tests.cs`.
+  - Berhenti di puncak layar, variasi merangkak di tepi atas (**Ceiling Crawl**), lalu melompat & melayang turun pelan dengan ayunan sinusoidal dan pendaratan *spring squash*.
+- **Visual Glider & Toko Koin (`PetGliderLayer` & `PetGliderCatalog`):** Mode `Auto` (khas tiap spesies) + 5 glider (`🍃 Parasut Daun`, `☂️ Payung Cozy`, `🎈 Balon Pesta`, `🚀 Mini Jetpack`, `🪽 Sayap Bintang`).
+- **Window Parkour & Multi-Monitor Seamless Roaming (`DesktopToyAndParkourMath`):**
+  - Seluruh party (1–4 pet) dapat duduk di titlebar jendela aktif, memanjat sisi kiri/kanan jendela aplikasi, dan melayang turun halus pakai glider saat jendela digeser/ditutup.
+  - Deteksi layout monitor bersebelahan otomatis agar pet bisa berjalan menyebrang antar monitor pada setup 2+ monitor.
+- **Desktop Toybox & Event Cozy (`FloatingPetWindow.Toybox.cs`):**
+  - Submenu **`🧸 Mainan Desktop`**: **Laser Pointer (`🔴`)**, **Snack Drop Mid-Air Catch** (`🍪 Kukis`, `🐟 Ikan`, `☕ Kopi` dengan Espresso Zoomies), **Trampolin Taskbar (`🎪`)** yang melontarkan pet ke udara lalu melayang turun, plus **Edge Peek (`👀`)** & kupu-kupu/kunang-kunang (`🦋`/`✨`).
+- **Skema v8, 5 Achievement Baru & Unit Tests:** Tambahan `DesktopWallClimbEnabled`, `SelectedGlider`, `PurchasedGliders`, `DesktopAutoMultiMonitorRoaming`, `DesktopTrampolineEnabled`, `DesktopCozyEventsEnabled`, 5 achievement baru (`🧗 Sky Climber`, `🪂 Paraglider Ace`, `🍪 Mid-Air Foodie`, `🎪 Trampoline Star`, `🪟 Window Ninja`), serta unit test di `V40DesktopPhase1Tests.cs` & `V40DesktopPhase2Tests.cs`.
 
 ## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
 ### Ditambahkan

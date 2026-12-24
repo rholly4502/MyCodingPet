@@ -1599,10 +1599,50 @@ namespace MyCodingPet.Desktop.Windows
             FocusAmbienceService.SetVolumePercent(pct);
         }
 
+        private int _nextSnackKindIndex;
+
         private void WallClimbNowButton_Click(object sender, RoutedEventArgs e)
         {
             DesktopAppHost.TriggerWallClimb();
             SetSpeech("🧗 Pet meluncur ke tepi monitor untuk memanjat lalu melayang turun! 🪂");
+        }
+
+        private void LaserPointerButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopAppHost.ToggleLaserPointer();
+            SetSpeech("🔴 Laser Pointer di-toggle! Gerakkan kursor biar party mengejarnya (Esc untuk matikan).");
+        }
+
+        private void DropSnackButton_Click(object sender, RoutedEventArgs e)
+        {
+            var kind = (DesktopSnackKind)(_nextSnackKindIndex % 3);
+            _nextSnackKindIndex++;
+            DesktopAppHost.DropDesktopSnack(kind);
+            SetSpeech($"Jatuhkan {DesktopToyAndParkourMath.SnackLabel(kind)}!");
+        }
+
+        private void TrampolineToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopTrampolineEnabled = !s.DesktopTrampolineEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopTrampolineEnabled
+                ? "🎪 Trampolin Taskbar ON! Pet yang lewat akan mental tinggi lalu melayang turun!"
+                : "🎪 Trampolin Taskbar OFF.");
+        }
+
+        private void AutoMonitorToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopAutoMultiMonitorRoaming = !s.DesktopAutoMultiMonitorRoaming);
+            SetSpeech(DesktopPetStore.State.DesktopAutoMultiMonitorRoaming
+                ? "🖥 Auto-Monitor ON: pet bisa menyebrang otomatis antar monitor bersebelahan!"
+                : "🖥 Auto-Monitor OFF: pet tetap di monitor pilihanmu.");
+        }
+
+        private void CozyEventsToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopCozyEventsEnabled = !s.DesktopCozyEventsEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopCozyEventsEnabled
+                ? "🦋 Event Cozy ON: pet sesekali ngintip di tepi layar & ada kupu-kupu/kunang-kunang!"
+                : "🦋 Event Cozy OFF.");
         }
 
         private void WallClimbToggleButton_Click(object sender, RoutedEventArgs e)
@@ -2262,6 +2302,9 @@ namespace MyCodingPet.Desktop.Windows
             DecorGuitarProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.CornerGuitar, state) ? Visibility.Visible : Visibility.Collapsed;
 
             WallClimbToggleButton.Content = state.DesktopWallClimbEnabled ? "🧗 Panjat: ON" : "🧗 Panjat: OFF";
+            TrampolineToggleButton.Content = state.DesktopTrampolineEnabled ? "🎪 Trampolin: ON" : "🎪 Trampolin: OFF";
+            AutoMonitorToggleButton.Content = state.DesktopAutoMultiMonitorRoaming ? "🖥 Auto-Mon: ON" : "🖥 Auto-Mon: OFF";
+            CozyEventsToggleButton.Content = state.DesktopCozyEventsEnabled ? "🦋 Cozy: ON" : "🦋 Cozy: OFF";
             var nextGlider = PetGliderCatalog.NextLockedBuyableGlider(state);
             if (nextGlider.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextGlider.Value))
             {

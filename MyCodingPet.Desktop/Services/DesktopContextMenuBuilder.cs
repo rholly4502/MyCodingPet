@@ -18,6 +18,9 @@ namespace MyCodingPet.Desktop.Services
             Action onFeed,
             Action onLaunchBall,
             Action onWallClimb,
+            Func<bool> isLaserActive,
+            Action onToggleLaser,
+            Action<DesktopSnackKind> onDropSnack,
             Action onDance,
             Action onTrick,
             Action onToggleSleep,
@@ -45,11 +48,41 @@ namespace MyCodingPet.Desktop.Services
             var feedItem = new MenuItem { Header = "🍖 Kasih Makan (+25 Hunger)" };
             feedItem.Click += (_, _) => onFeed();
 
-            var ballItem = new MenuItem { Header = "🎾 Lempar Bola di Desktop" };
+            var toyboxMenu = new MenuItem { Header = "🧸 Mainan Desktop" };
+            var ballItem = new MenuItem { Header = "🎾 Lempar Bola Tenis" };
             ballItem.Click += (_, _) => onLaunchBall();
+
+            var laserToggle = new MenuItem { Header = "🔴 Laser Pointer (Kejar Kursor)", IsCheckable = true };
+            laserToggle.Click += (_, _) => onToggleLaser();
+
+            var cookieItem = new MenuItem { Header = "🍪 Jatuhkan Kukis (+20 Hunger)" };
+            cookieItem.Click += (_, _) => onDropSnack(DesktopSnackKind.Cookie);
+
+            var fishItem = new MenuItem { Header = "🐟 Jatuhkan Ikan (+15 Hunger, +14 Mood)" };
+            fishItem.Click += (_, _) => onDropSnack(DesktopSnackKind.Fish);
+
+            var coffeeItem = new MenuItem { Header = "☕ Jatuhkan Kopi (+18 Energy, Zoomies!)" };
+            coffeeItem.Click += (_, _) => onDropSnack(DesktopSnackKind.Coffee);
+
+            var trampolineToggle = new MenuItem { Header = "🎪 Trampolin Taskbar", IsCheckable = true };
+            trampolineToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopTrampolineEnabled = !s.DesktopTrampolineEnabled);
+                showBubble(DesktopPetStore.State.DesktopTrampolineEnabled ? "Trampolin Taskbar: ON 🎪" : "Trampolin Taskbar: OFF");
+            };
 
             var climbNowItem = new MenuItem { Header = "🧗 Panjat & Melayang!" };
             climbNowItem.Click += (_, _) => onWallClimb();
+
+            toyboxMenu.Items.Add(ballItem);
+            toyboxMenu.Items.Add(laserToggle);
+            toyboxMenu.Items.Add(new Separator());
+            toyboxMenu.Items.Add(cookieItem);
+            toyboxMenu.Items.Add(fishItem);
+            toyboxMenu.Items.Add(coffeeItem);
+            toyboxMenu.Items.Add(new Separator());
+            toyboxMenu.Items.Add(trampolineToggle);
+            toyboxMenu.Items.Add(climbNowItem);
 
             var danceItem = new MenuItem { Header = "💃 Dance!" };
             danceItem.Click += (_, _) => onDance();
@@ -159,13 +192,35 @@ namespace MyCodingPet.Desktop.Services
 
             var perchToggle = new MenuItem
             {
-                Header = "🪟 Duduk di Jendela Aktif",
+                Header = "🪟 Parkour & Duduk di Jendela Aktif",
                 IsCheckable = true,
             };
             perchToggle.Click += (_, _) =>
             {
                 DesktopPetStore.Mutate(s => s.DesktopWindowPerchEnabled = !s.DesktopWindowPerchEnabled);
-                showBubble(DesktopPetStore.State.DesktopWindowPerchEnabled ? "Window Perch: ON 🪟" : "Window Perch: OFF");
+                showBubble(DesktopPetStore.State.DesktopWindowPerchEnabled ? "Window Parkour: ON 🪟" : "Window Parkour: OFF");
+            };
+
+            var autoMonitorToggle = new MenuItem
+            {
+                Header = "🖥 Auto-Pindah Monitor Bersebelahan",
+                IsCheckable = true,
+            };
+            autoMonitorToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAutoMultiMonitorRoaming = !s.DesktopAutoMultiMonitorRoaming);
+                showBubble(DesktopPetStore.State.DesktopAutoMultiMonitorRoaming ? "Auto-Monitor Roaming: ON 🖥" : "Auto-Monitor Roaming: OFF");
+            };
+
+            var cozyEventsToggle = new MenuItem
+            {
+                Header = "🦋 Event Cozy (Ngintip & Kupu-Kupu)",
+                IsCheckable = true,
+            };
+            cozyEventsToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopCozyEventsEnabled = !s.DesktopCozyEventsEnabled);
+                showBubble(DesktopPetStore.State.DesktopCozyEventsEnabled ? "Event Cozy: ON 🦋" : "Event Cozy: OFF");
             };
 
             var fullscreenHideToggle = new MenuItem
@@ -188,6 +243,8 @@ namespace MyCodingPet.Desktop.Services
             menu.Opened += (_, _) =>
             {
                 var state = DesktopPetStore.State;
+                laserToggle.IsChecked = isLaserActive();
+                trampolineToggle.IsChecked = state.DesktopTrampolineEnabled;
                 clickThroughToggle.IsChecked = isClickThrough();
                 shieldToggle.IsChecked = state.FocusShieldEnabled;
                 ghostToggle.IsChecked = state.AutoGhostMode;
@@ -195,6 +252,8 @@ namespace MyCodingPet.Desktop.Services
                 lowPowerToggle.IsChecked = state.LowPowerMode;
                 wallClimbToggle.IsChecked = state.DesktopWallClimbEnabled;
                 perchToggle.IsChecked = state.DesktopWindowPerchEnabled;
+                autoMonitorToggle.IsChecked = state.DesktopAutoMultiMonitorRoaming;
+                cozyEventsToggle.IsChecked = state.DesktopCozyEventsEnabled;
                 fullscreenHideToggle.IsChecked = state.DesktopHideInFullscreen;
             };
 
@@ -203,8 +262,7 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(ambienceMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(feedItem);
-            menu.Items.Add(ballItem);
-            menu.Items.Add(climbNowItem);
+            menu.Items.Add(toyboxMenu);
             menu.Items.Add(danceItem);
             menu.Items.Add(trickItem);
             menu.Items.Add(sleepToggle);
@@ -220,6 +278,8 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(clickThroughToggle);
             menu.Items.Add(wallClimbToggle);
             menu.Items.Add(perchToggle);
+            menu.Items.Add(autoMonitorToggle);
+            menu.Items.Add(cozyEventsToggle);
             menu.Items.Add(fullscreenHideToggle);
             menu.Items.Add(shieldToggle);
             menu.Items.Add(ghostToggle);

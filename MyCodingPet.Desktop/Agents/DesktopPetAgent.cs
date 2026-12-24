@@ -31,6 +31,10 @@ namespace MyCodingPet.Desktop.Agents
             CeilingCrawling,
             WallPerched,
             Gliding,
+            WindowSideClimbing,
+            EdgePeeking,
+            SnackJumping,
+            TrampolineLaunching,
         }
 
         private enum DanceStyle
@@ -184,10 +188,14 @@ namespace MyCodingPet.Desktop.Agents
             _mode == Mode.WallClimbing ||
             _mode == Mode.CeilingCrawling ||
             _mode == Mode.WallPerched ||
-            _mode == Mode.Gliding;
+            _mode == Mode.Gliding ||
+            _mode == Mode.WindowSideClimbing ||
+            _mode == Mode.TrampolineLaunching ||
+            _mode == Mode.SnackJumping;
         public bool CanCatchBall =>
             _mode != Mode.Dragging &&
             _mode != Mode.Falling &&
+            _mode != Mode.EdgePeeking &&
             !IsClimbingOrGliding;
         public bool IsSocialReady =>
             _mode == Mode.Wander && !_isHovered && _reactRemaining <= 0 && _trickRemaining <= 0;
@@ -271,6 +279,9 @@ namespace MyCodingPet.Desktop.Agents
                     OnFeedFromMenu,
                     () => _owner.LaunchDesktopBall(CenterX),
                     () => TriggerWallClimbNow(),
+                    () => _owner.IsLaserPointerActive,
+                    _owner.ToggleLaserPointer,
+                    kind => _owner.DropDesktopSnack(kind, CenterX),
                     StartDance,
                     TriggerSpeciesTrick,
                     OnToggleSleepFromMenu,
@@ -692,38 +703,29 @@ namespace MyCodingPet.Desktop.Agents
             ApplyPositions(_owner.OverlayWidth, _owner.FloorY, now);
         }
 
-        public void Step(
-            double now,
-            double dt,
-            double overlayWidth,
-            double floorY,
-            bool hasCursorPos,
-            bool hasMouseGaze,
-            double mouseX,
-            double mouseY,
-            bool altHeld,
-            bool clickThroughEnabled,
-            bool reducedMotion,
-            bool ballActive,
-            double ballCenterX,
-            double ballCenterY)
+        public void Step(in DesktopFrameContext ctx)
         {
+            var now = ctx.Now;
+            var dt = ctx.Dt;
+            var overlayWidth = ctx.OverlayWidth;
+            var floorY = ctx.FloorY;
+
             // Opacity: Alt temporary click-through, persistent Click-Through, and Auto-Ghost proximity fade
             var baseOpacity = IsLeader ? 0.96 : 0.92;
             var targetOpacity = baseOpacity;
             var contextMenuOpen = _root.ContextMenu != null && _root.ContextMenu.IsOpen;
 
-            if (altHeld)
+            if (ctx.AltHeld)
             {
                 targetOpacity = 0.22;
             }
-            else if (clickThroughEnabled)
+            else if (ctx.ClickThroughEnabled)
             {
                 targetOpacity = 0.65;
-                if (DesktopPetStore.State.AutoGhostMode && hasCursorPos)
+                if (DesktopPetStore.State.AutoGhostMode && ctx.HasCursorPos)
                 {
-                    var dx = mouseX - CenterX;
-                    var dy = mouseY - (_ry + Size * 0.5);
+                    var dx = ctx.MouseX - CenterX;
+                    var dy = ctx.MouseY - (_ry + Size * 0.5);
                     var ghostRadius = Size * 1.45;
                     if ((dx * dx + dy * dy) < ghostRadius * ghostRadius)
                     {
@@ -731,10 +733,10 @@ namespace MyCodingPet.Desktop.Agents
                     }
                 }
             }
-            else if (DesktopPetStore.State.AutoGhostMode && _mode != Mode.Dragging && !contextMenuOpen && hasCursorPos)
+            else if (DesktopPetStore.State.AutoGhostMode && _mode != Mode.Dragging && !contextMenuOpen && ctx.HasCursorPos)
             {
-                var dx = mouseX - CenterX;
-                var dy = mouseY - (_ry + Size * 0.5);
+                var dx = ctx.MouseX - CenterX;
+                var dy = ctx.MouseY - (_ry + Size * 0.5);
                 var ghostRadius = Size * 1.35;
                 if ((dx * dx + dy * dy) < ghostRadius * ghostRadius)
                 {
@@ -742,7 +744,7 @@ namespace MyCodingPet.Desktop.Agents
                 }
             }
 
-            _root.IsHitTestVisible = !altHeld && !clickThroughEnabled;
+            _root.IsHitTestVisible = !ctx.AltHeld && !ctx.ClickThroughEnabled;
             _root.Opacity = PetMotionMath.Damp(_root.Opacity, targetOpacity, 14.0, dt);
 
             if (_bubble.Visibility == Visibility.Visible && now >= _bubbleHideAtSec)
@@ -780,7 +782,7 @@ namespace MyCodingPet.Desktop.Agents
                 if (_reactRemaining <= 0)
                 {
                     _reactRemaining = 0;
-                    if (_mode != Mode.Sleeping && _mode != Mode.Dragging && !IsClimbingOrGliding)
+                    if (_mode != Mode.Sleeping && _mode != Mode.Dragging && !IsClimbingOrGliding && _mode != Mode.EdgePeeking)
                     {
                         _sprite.ClearBadge();
                         _sprite.SetExpression(GetRestExpression());
@@ -788,12 +790,12 @@ namespace MyCodingPet.Desktop.Agents
                 }
             }
 
-            // Smooth eye gaze tracking
+            // Smooth eye gaze tracking: Sleep > Wall/Glide > Laser > Snack > Ball > Critter > Cursor > Idle
             if (_mode == Mode.Sleeping)
             {
                 _sprite.SetGazeTarget(0.0, 0.2);
             }
-            else if (_mode == Mode.WallClimbing)
+            else if (_mode == Mode.WallClimbing || _mode == Mode.WindowSideClimbing)
             {
                 _sprite.SetGazeTarget(0.35, -0.55);
             }
@@ -805,18 +807,49 @@ namespace MyCodingPet.Desktop.Agents
             {
                 _sprite.SetGazeTarget(0.3, 0.35);
             }
-            else if (ballActive)
+            else if (ctx.LaserActive)
             {
-                var lookX = PetMotionMath.Clamp((ballCenterX - CenterX) / 110.0, -1.0, 1.0) * (_visualFlipX >= 0 ? 1.0 : -1.0);
-                var lookY = PetMotionMath.Clamp((ballCenterY - (_ry + Size * 0.5)) / 100.0, -1.0, 1.0);
+                var lookX = PetMotionMath.Clamp((ctx.LaserX - CenterX) / 100.0, -1.0, 1.0) * (_visualFlipX >= 0 ? 1.0 : -1.0);
+                var lookY = PetMotionMath.Clamp((ctx.LaserY - (_ry + Size * 0.5)) / 95.0, -1.0, 1.0);
                 _sprite.SetGazeTarget(lookX, lookY);
             }
-            else if (hasMouseGaze &&
-                     Math.Abs(mouseX - CenterX) < 380.0 &&
-                     Math.Abs(mouseY - (_ry + Size * 0.5)) < 280.0)
+            else if (ctx.SnackActive)
             {
-                var lookX = PetMotionMath.Clamp((mouseX - CenterX) / 130.0, -1.0, 1.0) * (_visualFlipX >= 0 ? 1.0 : -1.0);
-                var lookY = PetMotionMath.Clamp((mouseY - (_ry + Size * 0.5)) / 110.0, -1.0, 1.0);
+                var lookX = PetMotionMath.Clamp((ctx.SnackCenterX - CenterX) / 100.0, -1.0, 1.0) * (_visualFlipX >= 0 ? 1.0 : -1.0);
+                var lookY = PetMotionMath.Clamp((ctx.SnackCenterY - (_ry + Size * 0.5)) / 95.0, -1.0, 1.0);
+                _sprite.SetGazeTarget(lookX, lookY);
+            }
+            else if (ctx.BallActive)
+            {
+                var lookX = PetMotionMath.Clamp((ctx.BallCenterX - CenterX) / 110.0, -1.0, 1.0) * (_visualFlipX >= 0 ? 1.0 : -1.0);
+                var lookY = PetMotionMath.Clamp((ctx.BallCenterY - (_ry + Size * 0.5)) / 100.0, -1.0, 1.0);
+                _sprite.SetGazeTarget(lookX, lookY);
+            }
+            else if (ctx.CritterActive && Math.Abs(ctx.CritterX - CenterX) < 340.0)
+            {
+                var lookX = PetMotionMath.Clamp((ctx.CritterX - CenterX) / 110.0, -1.0, 1.0) * (_visualFlipX >= 0 ? 1.0 : -1.0);
+                var lookY = PetMotionMath.Clamp((ctx.CritterY - (_ry + Size * 0.5)) / 100.0, -1.0, 1.0);
+                _sprite.SetGazeTarget(lookX, lookY);
+
+                // Playful little hop when a butterfly/firefly flutters right overhead!
+                if (_mode == Mode.Wander &&
+                    Math.Abs(ctx.CritterX - CenterX) < 64.0 &&
+                    _smallHopRemaining <= 0 &&
+                    now >= _nextCritterHopSec)
+                {
+                    _nextCritterHopSec = now + 4.0;
+                    _smallHopRemaining = 0.28;
+                    _squashYSpring.Impulse(-3.6);
+                    _sprite.SetExpression(PetExpression.Happy);
+                    _reactRemaining = Math.Max(_reactRemaining, 1.0);
+                }
+            }
+            else if (ctx.HasMouseGaze &&
+                     Math.Abs(ctx.MouseX - CenterX) < 380.0 &&
+                     Math.Abs(ctx.MouseY - (_ry + Size * 0.5)) < 280.0)
+            {
+                var lookX = PetMotionMath.Clamp((ctx.MouseX - CenterX) / 130.0, -1.0, 1.0) * (_visualFlipX >= 0 ? 1.0 : -1.0);
+                var lookY = PetMotionMath.Clamp((ctx.MouseY - (_ry + Size * 0.5)) / 110.0, -1.0, 1.0);
                 _sprite.SetGazeTarget(lookX, lookY);
             }
             else if (_wasPaused)
@@ -897,16 +930,24 @@ namespace MyCodingPet.Desktop.Agents
             var targetWallAngle = 0.0;
             var gliderSwayDeg = 0.0;
 
-            if (ballActive && CanCatchBall)
+            if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
             {
-                targetTilt = StepBallChase(now, dt, hopOffset, overlayWidth, floorY, ballCenterX);
+                targetTilt = StepSnackChase(in ctx, hopOffset);
+            }
+            else if (ctx.LaserActive && CanCatchBall)
+            {
+                targetTilt = StepLaserChase(in ctx, hopOffset);
+            }
+            else if (ctx.BallActive && CanCatchBall)
+            {
+                targetTilt = StepBallChase(now, dt, hopOffset, overlayWidth, floorY, ctx.BallCenterX);
             }
             else
             {
                 switch (_mode)
                 {
                     case Mode.Wander:
-                        targetTilt = StepWander(now, dt, hopOffset, overlayWidth, floorY, reducedMotion);
+                        targetTilt = StepWander(in ctx, hopOffset);
                         break;
                     case Mode.Zoomies:
                         targetTilt = StepZoomies(now, dt, hopOffset, overlayWidth, floorY);
@@ -938,10 +979,22 @@ namespace MyCodingPet.Desktop.Agents
                     case Mode.Gliding:
                         targetTilt = StepGliding(now, dt, overlayWidth, floorY, out gliderSwayDeg);
                         break;
+                    case Mode.WindowSideClimbing:
+                        targetTilt = StepWindowSideClimbing(in ctx, out targetWallAngle);
+                        break;
+                    case Mode.EdgePeeking:
+                        targetTilt = StepEdgePeeking(in ctx, out targetWallAngle);
+                        break;
+                    case Mode.SnackJumping:
+                        targetTilt = StepSnackChase(in ctx, hopOffset);
+                        break;
+                    case Mode.TrampolineLaunching:
+                        targetTilt = StepTrampolineLaunching(in ctx);
+                        break;
                 }
             }
 
-            // Smooth spring-damped wall rotation (0 deg upright, +-84 deg wall climb, +-180 deg ceiling crawl)
+            // Smooth spring-damped wall rotation (0 deg upright, +-84 deg wall climb, +-180 deg ceiling crawl, +-28 deg peek)
             _wallRotate.Angle = _wallAngleSpring.Step(targetWallAngle, 165.0, 18.0, dt);
 
             // Step glider parachute canopy animation
@@ -968,7 +1021,7 @@ namespace MyCodingPet.Desktop.Agents
                 _mode != Mode.Dragging &&
                 !DesktopPetStore.State.LowPowerMode &&
                 !DesktopPetStore.State.FocusShieldEnabled &&
-                !reducedMotion &&
+                !ctx.ReducedMotion &&
                 now >= _nextAmbientParticleSec)
             {
                 if (Species == PetSpecies.Finny)
@@ -987,7 +1040,7 @@ namespace MyCodingPet.Desktop.Agents
                 }
             }
 
-            ApplyPositions(overlayWidth, floorY, now);
+            ApplyPositions(overlayWidth, ctx.TaskbarFloorY, now);
         }
 
         private double StepBallChase(
@@ -1040,15 +1093,25 @@ namespace MyCodingPet.Desktop.Agents
             };
         }
 
-        private double StepWander(
-            double now,
-            double dt,
-            double hopOffset,
-            double overlayWidth,
-            double floorY,
-            bool reducedMotion)
+        private double StepWander(in DesktopFrameContext ctx, double hopOffset)
         {
-            _ry = Math.Max(EdgeMargin, floorY - Size);
+            var now = ctx.Now;
+            var dt = ctx.Dt;
+            var overlayWidth = ctx.OverlayWidth;
+            var floorY = ctx.FloorY;
+            var reducedMotion = ctx.ReducedMotion;
+
+            // Smooth parachute drop if the pet was perched up on a window that just closed/moved or walked off its edge!
+            var targetTopY = Math.Max(EdgeMargin, floorY - Size);
+            if (!reducedMotion &&
+                !DesktopPetStore.State.FocusShieldEnabled &&
+                (targetTopY - _ry) > 64.0)
+            {
+                BeginGlideFromDrop(now, showQuip: _rng.NextDouble() < 0.45);
+                return 0.0;
+            }
+
+            _ry = targetTopY;
             _sprite.SetAirborneFactor(Math.Min(1.0, Math.Abs(hopOffset) / 18.0));
 
             var state = DesktopPetStore.State;
@@ -1191,6 +1254,12 @@ namespace MyCodingPet.Desktop.Agents
                 return _isHovered ? 6.0 * _dir : 0.0;
             }
 
+            // Window Parkour: climb up the left/right side of an active foreground window when strolling past it!
+            if (TryStartWindowSideClimb(in ctx, isLowStat, isCalmFocus))
+            {
+                return 0.0;
+            }
+
             var minX = EdgeMargin;
             var maxX = Math.Max(minX + 10.0, overlayWidth - Size - EdgeMargin);
             var speedMult = focusPhase == FocusPhase.Focusing
@@ -1207,6 +1276,14 @@ namespace MyCodingPet.Desktop.Agents
             if (_rx <= minX)
             {
                 _rx = minX;
+                if (IsLeader && !isCalmFocus && _owner.TryCrossToAdjacentMonitor(exitSide: -1))
+                {
+                    return 0.0;
+                }
+                if (TryStartEdgePeek(now, wallSide: -1, isLowStat, isCalmFocus, reducedMotion))
+                {
+                    return 0.0;
+                }
                 if (TryStartAutonomousWallClimb(now, wallSide: -1, floorY, isLowStat, isCalmFocus, reducedMotion))
                 {
                     return 0.0;
@@ -1216,6 +1293,14 @@ namespace MyCodingPet.Desktop.Agents
             else if (_rx >= maxX)
             {
                 _rx = maxX;
+                if (IsLeader && !isCalmFocus && _owner.TryCrossToAdjacentMonitor(exitSide: 1))
+                {
+                    return 0.0;
+                }
+                if (TryStartEdgePeek(now, wallSide: 1, isLowStat, isCalmFocus, reducedMotion))
+                {
+                    return 0.0;
+                }
                 if (TryStartAutonomousWallClimb(now, wallSide: 1, floorY, isLowStat, isCalmFocus, reducedMotion))
                 {
                     return 0.0;

@@ -28,7 +28,6 @@ namespace MyCodingPet.Tests
             var state = new PetStateStorage(path).Load();
 
             Assert.Equal(PetState.CurrentSchemaVersion, state.SchemaVersion);
-            Assert.Equal(7, state.SchemaVersion);
             Assert.True(state.DesktopWallClimbEnabled);
             Assert.Equal((int)PetGlider.Auto, state.SelectedGlider);
             Assert.Equal(0, state.TotalWallClimbs);

@@ -119,12 +119,13 @@ namespace MyCodingPet.Desktop.Windows
         private double _ballAngle;
         private double _ballAge;
 
-        // Desktop foreground window perching state (leader only)
+        // Desktop foreground window perching & parkour state (full party supported)
         private double _nextWindowCheckSec;
         private bool _hasWindowPerch;
         private double _windowPerchTopY;
         private double _windowPerchLeftX;
         private double _windowPerchRightX;
+        private DesktopRectDip _windowPerchRect;
         private IntPtr _ownHwnd;
 
         public bool IsClickThrough { get; private set; }
@@ -306,6 +307,7 @@ namespace MyCodingPet.Desktop.Windows
             IsVisibleChanged -= OnWindowIsVisibleChanged;
 
             ClearDesktopBall();
+            ClearToyboxItems();
 
             for (var i = 0; i < _agents.Count; i++)
             {
@@ -564,6 +566,7 @@ namespace MyCodingPet.Desktop.Windows
             if (!enabled || !IsVisible)
             {
                 ClearDesktopBall();
+                ClearToyboxItems();
                 _particles.Clear();
                 if (_tempAltClickThrough)
                 {
@@ -574,6 +577,7 @@ namespace MyCodingPet.Desktop.Windows
                 return;
             }
 
+            SyncTrampolineLayout(OverlayWidth, FloorY);
             HookRendering();
         }
 
@@ -705,7 +709,7 @@ namespace MyCodingPet.Desktop.Windows
 
         private double GetTargetThrottleSeconds()
         {
-            var allSleeping = !_ballActive && _agents.Count > 0;
+            var allSleeping = !_ballActive && !_laserActive && !_snackActive && !_critterActive && _agents.Count > 0;
             for (var i = 0; i < _agents.Count && allSleeping; i++)
             {
                 if (!_agents[i].IsSleeping)
@@ -873,6 +877,7 @@ namespace MyCodingPet.Desktop.Windows
                 var relLeft = tl.X - Left;
                 var relRight = br.X - Left;
                 var relTop = tl.Y - Top;
+                var relBottom = br.Y - Top;
                 var winWidth = relRight - relLeft;
 
                 // Ignore tiny windows, maximized windows touching the top edge, or off-monitor windows
@@ -885,6 +890,7 @@ namespace MyCodingPet.Desktop.Windows
                 _windowPerchTopY = relTop;
                 _windowPerchLeftX = Math.Max(EdgeMargin, relLeft + 18.0);
                 _windowPerchRightX = Math.Min(overlayWidth - EdgeMargin, relRight - 18.0);
+                _windowPerchRect = new DesktopRectDip(relLeft, relTop, relRight, Math.Min(floorY, relBottom));
                 _hasWindowPerch = (_windowPerchRightX - _windowPerchLeftX) >= 90.0;
             }
             catch
@@ -976,22 +982,28 @@ namespace MyCodingPet.Desktop.Windows
 
             var overlayWidth = OverlayWidth;
             var floorY = FloorY;
+            var reducedMotion = !SystemParameters.ClientAreaAnimation;
 
             UpdateWindowPerchTarget(now, overlayWidth, floorY);
             StepDesktopBall(dt, overlayWidth, floorY);
+            StepToyboxAndEvents(now, dt, overlayWidth, floorY, reducedMotion);
             _particles.Update(dt);
 
             var hasMouseGaze = _hasCursorPosition && (now - _lastMouseMoveSec) < 4.0;
-            var reducedMotion = !SystemParameters.ClientAreaAnimation;
             var ballCenterX = _ballX + DesktopBallDiameter * 0.5;
             var ballCenterY = _ballY + DesktopBallDiameter * 0.5;
+            var snackCenterX = _snackX + DesktopSnackDiameter * 0.5;
+            var snackCenterY = _snackY + DesktopSnackDiameter * 0.5;
 
             for (var i = 0; i < _agents.Count; i++)
             {
                 var agent = _agents[i];
                 var agentFloorY = floorY;
-                if (agent.IsLeader &&
-                    !_ballActive &&
+
+                // Full party (leader + companions) can perch on the active foreground window titlebar!
+                if (!_ballActive &&
+                    !_laserActive &&
+                    !_snackActive &&
                     _hasWindowPerch &&
                     DesktopPetStore.State.DesktopWindowPerchEnabled &&
                     !DesktopPetStore.State.FocusShieldEnabled &&
@@ -1002,21 +1014,36 @@ namespace MyCodingPet.Desktop.Windows
                     agentFloorY = _windowPerchTopY;
                 }
 
-                agent.Step(
-                    now,
-                    dt,
-                    overlayWidth,
-                    agentFloorY,
-                    _hasCursorPosition,
-                    hasMouseGaze,
-                    _lastMouseX,
-                    _lastMouseY,
-                    altHeld,
-                    IsClickThrough,
-                    reducedMotion,
-                    _ballActive,
-                    ballCenterX,
-                    ballCenterY);
+                var frameCtx = new DesktopFrameContext(
+                    now: now,
+                    dt: dt,
+                    overlayWidth: overlayWidth,
+                    floorY: agentFloorY,
+                    taskbarFloorY: floorY,
+                    hasWindowPerch: _hasWindowPerch,
+                    windowRect: _windowPerchRect,
+                    hasCursorPos: _hasCursorPosition,
+                    hasMouseGaze: hasMouseGaze,
+                    mouseX: _lastMouseX,
+                    mouseY: _lastMouseY,
+                    altHeld: altHeld,
+                    clickThroughEnabled: IsClickThrough,
+                    reducedMotion: reducedMotion,
+                    ballActive: _ballActive,
+                    ballCenterX: ballCenterX,
+                    ballCenterY: ballCenterY,
+                    laserActive: _laserActive,
+                    laserX: _laserX,
+                    laserY: _laserY,
+                    snackActive: _snackActive,
+                    snackKind: _snackKind,
+                    snackCenterX: snackCenterX,
+                    snackCenterY: snackCenterY,
+                    critterActive: _critterActive,
+                    critterX: _critterX + 9.0,
+                    critterY: _critterY + 9.0);
+
+                agent.Step(in frameCtx);
             }
 
             if (_ballActive)
@@ -1024,8 +1051,15 @@ namespace MyCodingPet.Desktop.Windows
                 CheckDesktopBallCatch(floorY);
             }
 
-            // Friendly social interaction when two desktop pets meet on the taskbar
+            if (_snackActive)
+            {
+                CheckDesktopSnackCatch();
+            }
+
+            // Friendly social interaction when two desktop pets meet
             if (!_ballActive &&
+                !_laserActive &&
+                !_snackActive &&
                 _agents.Count > 1 &&
                 !DesktopPetStore.IsQuietFocus &&
                 !DesktopPetStore.State.FocusShieldEnabled &&

@@ -41,6 +41,9 @@ namespace MyCodingPet.Services
             new PetAchievement("focus_streak_7", "Zen Master", "🧘", "7 hari focus streak berturut-turut", 120),
             new PetAchievement("sky_climber", "Sky Climber", "🧗", "Panjat tepi monitor 5 kali", 35),
             new PetAchievement("glide_ace", "Paraglider Ace", "🪂", "Melayang turun dari puncak layar 10 kali", 60),
+            new PetAchievement("snack_catcher", "Mid-Air Foodie", "🍪", "Tangkap 5 camilan jatuh di udara", 40),
+            new PetAchievement("bounce_master", "Trampoline Star", "🎪", "Lompat di trampolin taskbar 5 kali", 45),
+            new PetAchievement("window_parkour", "Window Ninja", "🪟", "Panjat sisi jendela aplikasi 3 kali", 50),
         };
 
         public static IReadOnlyList<PetAchievement> All => Items;
@@ -87,6 +90,9 @@ namespace MyCodingPet.Services
             "focus_streak_7" => s.FocusStreakDays >= 7,
             "sky_climber" => s.TotalWallClimbs >= 5,
             "glide_ace" => s.TotalGlides >= 10,
+            "snack_catcher" => s.TotalSnacksCaught >= 5,
+            "bounce_master" => s.TotalTrampolineBounces >= 5,
+            "window_parkour" => s.TotalWindowParkours >= 3,
             _ => false,
         };
     }

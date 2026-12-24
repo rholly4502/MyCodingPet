@@ -1,3 +1,5 @@
+using MyCodingPet.Services;
+
 namespace MyCodingPet.Desktop.Agents
 {
     /// <summary>
@@ -12,11 +14,15 @@ namespace MyCodingPet.Desktop.Agents
         double EdgeMarginPx { get; }
         int TargetMonitorIndex { get; }
         bool IsClickThrough { get; }
+        bool IsLaserPointerActive { get; }
 
         void OpenDashboard();
         void ExitApp();
         void LaunchDesktopBall(double? startX = null);
+        void ToggleLaserPointer();
+        void DropDesktopSnack(DesktopSnackKind kind, double? startX = null);
         void SetTargetMonitor(int index);
         void SetClickThrough(bool enabled);
+        bool TryCrossToAdjacentMonitor(int exitSide);
     }
 }

@@ -256,6 +256,8 @@ namespace MyCodingPet.Desktop.Services
         }
 
         private static DateTime _lastGlideRewardUtc = DateTime.MinValue;
+        private static DateTime _lastTrampolineRewardUtc = DateTime.MinValue;
+        private static DateTime _lastParkourRewardUtc = DateTime.MinValue;
 
         public static void RecordWallClimb()
         {
@@ -267,6 +269,97 @@ namespace MyCodingPet.Desktop.Services
                 announcements.AddRange(EvaluateProgression(s, ref leveled));
             });
             NotifyAnnouncements(announcements);
+        }
+
+        public static bool RecordWindowParkour(out bool rewarded)
+        {
+            var leveled = false;
+            var didReward = false;
+            var announcements = new List<string>();
+            var utcNow = Clock.UtcNow;
+            var canReward = (utcNow - _lastParkourRewardUtc).TotalSeconds >= 25.0;
+
+            Mutate(s =>
+            {
+                s.TotalWindowParkours++;
+                if (canReward)
+                {
+                    _lastParkourRewardUtc = utcNow;
+                    didReward = true;
+                    s.Happiness += 5;
+                    s.Coins += 4;
+                    s.RecordDailyActivity(Clock.Now, 1);
+                    leveled = s.AddXp(8);
+                }
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+
+            rewarded = didReward;
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool RecordSnackCaught(DesktopSnackKind kind)
+        {
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.TotalSnacksCaught++;
+                switch (kind)
+                {
+                    case DesktopSnackKind.Fish:
+                        s.Hunger += 15;
+                        s.Happiness += 14;
+                        s.Coins += 4;
+                        leveled = s.AddXp(10);
+                        break;
+                    case DesktopSnackKind.Coffee:
+                        s.Energy += 18;
+                        s.Happiness += 8;
+                        s.Coins += 4;
+                        leveled = s.AddXp(10);
+                        break;
+                    default:
+                        s.Hunger += 20;
+                        s.Happiness += 7;
+                        s.Coins += 3;
+                        leveled = s.AddXp(8);
+                        break;
+                }
+                s.RecordDailyActivity(Clock.Now, 1);
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool RecordTrampolineBounce(out bool rewarded)
+        {
+            var leveled = false;
+            var didReward = false;
+            var announcements = new List<string>();
+            var utcNow = Clock.UtcNow;
+            var canReward = (utcNow - _lastTrampolineRewardUtc).TotalSeconds >= 18.0;
+
+            Mutate(s =>
+            {
+                s.TotalTrampolineBounces++;
+                if (canReward)
+                {
+                    _lastTrampolineRewardUtc = utcNow;
+                    didReward = true;
+                    s.Happiness += 5;
+                    s.Coins += 3;
+                    s.RecordDailyActivity(Clock.Now, 1);
+                    leveled = s.AddXp(6);
+                }
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+
+            rewarded = didReward;
+            NotifyAnnouncements(announcements);
+            return leveled;
         }
 
         public static bool RecordGlideLanded(out bool rewarded)

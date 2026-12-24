@@ -18,6 +18,8 @@ namespace MyCodingPet.Desktop.Services
         private static Action? _cycleMonitor;
         private static Action? _launchDesktopBall;
         private static Action? _triggerWallClimb;
+        private static Action? _toggleLaserPointer;
+        private static Action<DesktopSnackKind>? _dropDesktopSnack;
         private static Action? _openSkinStudio;
 
         public static event EventHandler? MonitorChanged;
@@ -31,12 +33,16 @@ namespace MyCodingPet.Desktop.Services
             Action cycleMonitor,
             Action launchDesktopBall,
             Action triggerWallClimb,
+            Action toggleLaserPointer,
+            Action<DesktopSnackKind> dropDesktopSnack,
             Action openSkinStudio)
         {
             _getMonitorLabel = getMonitorLabel;
             _cycleMonitor = cycleMonitor;
             _launchDesktopBall = launchDesktopBall;
             _triggerWallClimb = triggerWallClimb;
+            _toggleLaserPointer = toggleLaserPointer;
+            _dropDesktopSnack = dropDesktopSnack;
             _openSkinStudio = openSkinStudio;
         }
 
@@ -46,6 +52,8 @@ namespace MyCodingPet.Desktop.Services
             _cycleMonitor = null;
             _launchDesktopBall = null;
             _triggerWallClimb = null;
+            _toggleLaserPointer = null;
+            _dropDesktopSnack = null;
             _openSkinStudio = null;
         }
 
@@ -68,6 +76,16 @@ namespace MyCodingPet.Desktop.Services
         public static void TriggerWallClimb()
         {
             _triggerWallClimb?.Invoke();
+        }
+
+        public static void ToggleLaserPointer()
+        {
+            _toggleLaserPointer?.Invoke();
+        }
+
+        public static void DropDesktopSnack(DesktopSnackKind kind)
+        {
+            _dropDesktopSnack?.Invoke(kind);
         }
 
         public static void OpenPixelSkinStudio()
@@ -194,6 +212,36 @@ namespace MyCodingPet.Desktop
                         _floatingPet.Show();
                     }
                     _floatingPet.TriggerWallClimb();
+                },
+                toggleLaserPointer: () =>
+                {
+                    if (_floatingPet == null || _isExiting) return;
+                    if (!DesktopPetStore.State.Enabled)
+                    {
+                        DesktopPetStore.Mutate(s => s.Enabled = true);
+                    }
+                    _userHidFloatingPet = false;
+                    _hiddenForFullscreen = false;
+                    if (!_floatingPet.IsVisible)
+                    {
+                        _floatingPet.Show();
+                    }
+                    _floatingPet.ToggleLaserPointer();
+                },
+                dropDesktopSnack: kind =>
+                {
+                    if (_floatingPet == null || _isExiting) return;
+                    if (!DesktopPetStore.State.Enabled)
+                    {
+                        DesktopPetStore.Mutate(s => s.Enabled = true);
+                    }
+                    _userHidFloatingPet = false;
+                    _hiddenForFullscreen = false;
+                    if (!_floatingPet.IsVisible)
+                    {
+                        _floatingPet.Show();
+                    }
+                    _floatingPet.DropDesktopSnack(kind);
                 },
                 openSkinStudio: OpenPixelSkinStudio);
 

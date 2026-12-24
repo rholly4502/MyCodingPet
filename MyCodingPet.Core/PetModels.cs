@@ -587,7 +587,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 7;
+        public const int CurrentSchemaVersion = 8;
 
         public PetState()
         {
@@ -687,6 +687,13 @@ namespace MyCodingPet.Services
             PurchasedGliders = null;
             TotalWallClimbs = 0;
             TotalGlides = 0;
+
+            DesktopAutoMultiMonitorRoaming = true;
+            DesktopTrampolineEnabled = false;
+            DesktopCozyEventsEnabled = true;
+            TotalSnacksCaught = 0;
+            TotalTrampolineBounces = 0;
+            TotalWindowParkours = 0;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -776,6 +783,14 @@ namespace MyCodingPet.Services
         [DataMember] public List<int>? PurchasedGliders { get; set; }
         [DataMember] public int TotalWallClimbs { get; set; } = 0;
         [DataMember] public int TotalGlides { get; set; } = 0;
+
+        // v4.0-M1.5 & M2: Multi-monitor roaming, window parkour & desktop toybox
+        [DataMember] public bool DesktopAutoMultiMonitorRoaming { get; set; } = true;
+        [DataMember] public bool DesktopTrampolineEnabled { get; set; } = false;
+        [DataMember] public bool DesktopCozyEventsEnabled { get; set; } = true;
+        [DataMember] public int TotalSnacksCaught { get; set; } = 0;
+        [DataMember] public int TotalTrampolineBounces { get; set; } = 0;
+        [DataMember] public int TotalWindowParkours { get; set; } = 0;
 
         public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
@@ -1223,6 +1238,9 @@ namespace MyCodingPet.Services
 
             if (TotalWallClimbs < 0) TotalWallClimbs = 0;
             if (TotalGlides < 0) TotalGlides = 0;
+            if (TotalSnacksCaught < 0) TotalSnacksCaught = 0;
+            if (TotalTrampolineBounces < 0) TotalTrampolineBounces = 0;
+            if (TotalWindowParkours < 0) TotalWindowParkours = 0;
 
             if (PurchasedGliders != null && PurchasedGliders.Count > 0)
             {
