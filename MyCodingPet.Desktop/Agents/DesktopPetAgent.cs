@@ -498,6 +498,7 @@ namespace MyCodingPet.Desktop.Agents
 
         public void OnStoreStateUpdated()
         {
+            _musicHeadphonesOverride = false;
             _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
             _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
             _root.ToolTip = BuildToolTipText();
@@ -929,6 +930,9 @@ namespace MyCodingPet.Desktop.Agents
             var targetTilt = 0.0;
             var targetWallAngle = 0.0;
             var gliderSwayDeg = 0.0;
+            var awarenessTilt = 0.0;
+
+            StepAwarenessVisuals(in ctx, ref hopOffset, ref awarenessTilt);
 
             if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
             {
@@ -993,6 +997,8 @@ namespace MyCodingPet.Desktop.Agents
                         break;
                 }
             }
+
+            targetTilt += awarenessTilt;
 
             // Smooth spring-damped wall rotation (0 deg upright, +-84 deg wall climb, +-180 deg ceiling crawl, +-28 deg peek)
             _wallRotate.Angle = _wallAngleSpring.Step(targetWallAngle, 165.0, 18.0, dt);
@@ -1085,12 +1091,21 @@ namespace MyCodingPet.Desktop.Agents
         private PetExpression GetRestExpression()
         {
             if (_isHovered) return PetExpression.Look;
-            return DesktopPetStore.FocusPhase switch
+            if (DesktopPetStore.FocusPhase == FocusPhase.Focusing) return PetExpression.TypingFocus;
+            if (DesktopPetStore.FocusPhase == FocusPhase.Break) return PetExpression.Relieved;
+
+            var state = DesktopPetStore.State;
+            var aware = DesktopAwarenessService.Current;
+            if (state.DesktopMusicReactiveEnabled && aware.IsMusicPlaying)
             {
-                FocusPhase.Focusing => PetExpression.TypingFocus,
-                FocusPhase.Break => PetExpression.Relieved,
-                _ => PetExpression.Neutral,
-            };
+                return PetExpression.Cool;
+            }
+            if (state.DesktopAppContextEnabled)
+            {
+                if (aware.AppCategory == AppContextCategory.CodingIde) return PetExpression.TypingFocus;
+                if (aware.AppCategory == AppContextCategory.MediaMusic) return PetExpression.Cool;
+            }
+            return PetExpression.Neutral;
         }
 
         private double StepWander(in DesktopFrameContext ctx, double hopOffset)

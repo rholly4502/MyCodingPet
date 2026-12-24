@@ -1645,6 +1645,61 @@ namespace MyCodingPet.Desktop.Windows
                 : "🦋 Event Cozy OFF.");
         }
 
+        private void MusicReactiveButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopMusicReactiveEnabled = !s.DesktopMusicReactiveEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopMusicReactiveEnabled
+                ? "🎧 Reaksi Musik ON: pet pakai headphones & head-bob saat kamu putar lagu!"
+                : "🎧 Reaksi Musik OFF.");
+        }
+
+        private void TypingRhythmButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopTypingRhythmEnabled = !s.DesktopTypingRhythmEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopTypingRhythmEnabled
+                ? "⌨️ Ritme Ketik ON (Anti-Keylogger): pet ikut semangat saat kamu ngebut ngetik!"
+                : "⌨️ Ritme Ketik OFF.");
+        }
+
+        private void AppContextButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopAppContextEnabled = !s.DesktopAppContextEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopAppContextEnabled
+                ? "🧠 App Mood ON: pet menyesuaikan gaya untuk IDE, Musik, dan tenang saat Meeting."
+                : "🧠 App Mood OFF.");
+        }
+
+        private void GitWatcherButton_Click(object sender, RoutedEventArgs e)
+        {
+            using var dlg = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "Pilih folder repositori Git (yang punya .git) untuk dipantau oleh MyCodingPet Desktop:",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = false,
+            };
+
+            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath))
+            {
+                return;
+            }
+
+            if (!DesktopGitWatcherService.TryResolveGitLogsDir(dlg.SelectedPath, out _, out var repoName))
+            {
+                SetSpeech("Folder itu belum memiliki .git/logs (lakukan minimal 1 commit dulu atau pilih root repo Git).");
+                return;
+            }
+
+            if (DesktopPetStore.AddWatchedGitRepo(dlg.SelectedPath))
+            {
+                DesktopSoundService.PlayPat();
+                SetSpeech($"📂 Git Watcher aktif untuk repo '{repoName}'! Commit & push akan dirayakan otomatis 🚀");
+            }
+            else
+            {
+                SetSpeech($"📂 Repo '{repoName}' sudah dipantau oleh Git Watcher.");
+            }
+        }
+
         private void WallClimbToggleButton_Click(object sender, RoutedEventArgs e)
         {
             DesktopPetStore.Mutate(s => s.DesktopWallClimbEnabled = !s.DesktopWallClimbEnabled);
@@ -2305,6 +2360,17 @@ namespace MyCodingPet.Desktop.Windows
             TrampolineToggleButton.Content = state.DesktopTrampolineEnabled ? "🎪 Trampolin: ON" : "🎪 Trampolin: OFF";
             AutoMonitorToggleButton.Content = state.DesktopAutoMultiMonitorRoaming ? "🖥 Auto-Mon: ON" : "🖥 Auto-Mon: OFF";
             CozyEventsToggleButton.Content = state.DesktopCozyEventsEnabled ? "🦋 Cozy: ON" : "🦋 Cozy: OFF";
+            MusicReactiveButton.Content = state.DesktopMusicReactiveEnabled ? "🎧 Musik: ON" : "🎧 Musik: OFF";
+            TypingRhythmButton.Content = state.DesktopTypingRhythmEnabled ? "⌨️ Ketik: ON" : "⌨️ Ketik: OFF";
+            AppContextButton.Content = state.DesktopAppContextEnabled ? "🧠 App Mood: ON" : "🧠 App Mood: OFF";
+            var repoCount = state.DesktopWatchedGitRepos?.Count ?? 0;
+            GitWatcherButton.Content = $"📂 +Repo Git ({repoCount})";
+
+            var aware = DesktopAwarenessService.Current;
+            var musicTag = aware.IsMusicPlaying ? $"🎧 {aware.NowPlayingSource}: {aware.NowPlayingTrack}" : "🎧 Musik: diam";
+            var flowTag = aware.FlowLevel >= 2 ? $"⌨️ Flow Lv{aware.FlowLevel}" : aware.FlowLevel == 1 ? "⌨️ Mengetik" : "⌨️ Santai";
+            AwarenessStatusText.Text = $"{musicTag} · {flowTag} · 📂 Git: {repoCount} repo";
+
             var nextGlider = PetGliderCatalog.NextLockedBuyableGlider(state);
             if (nextGlider.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextGlider.Value))
             {

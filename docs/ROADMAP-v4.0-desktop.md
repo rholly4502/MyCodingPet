@@ -35,13 +35,13 @@ Menjadikan MyCodingPet bukan sekadar pet yang berjalan di taskbar, melainkan **t
 
 ---
 
-## Fase 3 — PC & Developer Awareness (v4.0-M3)
+## Fase 3 — PC & Developer Awareness (v4.0-M3) ✅
 **Tujuan:** Pet merespons aktivitas harian di PC tanpa perlu membuka Visual Studio.
 
-- [ ] **Music-Reactive Pet (Windows SMTC):** Deteksi Spotify / YouTube / media aktif lewat `GlobalSystemMediaTransportControlsSessionManager` → pet memakai `🎧 Headphones`, menampilkan judul singkat, dan *head-bob* santai.
-- [ ] **Typing Rhythm / Bongo-Cat Energy (Privacy-Safe):** Hanya menghitung ritme/kecepatan ketukan tanpa merekam karakter, memberi animasi semangat & combo saat sedang *in the zone*.
-- [ ] **Standalone Git Watcher (Multi-IDE):** Pantau folder `.git/logs` dari satu atau beberapa project lokal agar commit/push di VS Code, Cursor, Rider, atau terminal tetap dirayakan di Desktop.
-- [ ] **App-Context Mood (Opt-in):** Menyesuaikan perilaku santai/fokus berdasarkan kategori jendela aktif.
+- [x] **Music-Reactive Pet (`🎧`):** Deteksi lagu yang sedang diputar di Spotify / YouTube Music / VLC / SoundCloud → pet otomatis memakai `🎧 Headphones`, menampilkan judul singkat, dan *head-bob* santai diiringi not musik.
+- [x] **Typing Rhythm / Bongo-Cat Energy (Anti-Keylogger / Privacy-Safe):** Tanpa global keyboard hook & tanpa merekam karakter (hanya delta `GetLastInputInfo` vs kursor), memberi animasi semangat & hadiah *Flow Combo* saat sedang *in the zone*.
+- [x] **Standalone Git Watcher (Multi-IDE):** Pantau folder `.git/logs` hingga 8 repositori lokal agar `git commit` & `git push` dari **VS Code, Cursor, Rider, Neovim, atau terminal** tetap dirayakan dengan confetti, XP & koin di Desktop.
+- [x] **App-Context Mood (Opt-in):** Menyesuaikan mood fokus/santai untuk IDE & Musik, serta otomatis meredam bubble saat sedang meeting (Teams / Zoom / Google Meet).
 
 ---
 

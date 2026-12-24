@@ -44,6 +44,9 @@ namespace MyCodingPet.Services
             new PetAchievement("snack_catcher", "Mid-Air Foodie", "🍪", "Tangkap 5 camilan jatuh di udara", 40),
             new PetAchievement("bounce_master", "Trampoline Star", "🎪", "Lompat di trampolin taskbar 5 kali", 45),
             new PetAchievement("window_parkour", "Window Ninja", "🪟", "Panjat sisi jendela aplikasi 3 kali", 50),
+            new PetAchievement("music_lover", "Beat Buddy", "🎧", "Nikmati 5 sesi musik bareng pet", 40),
+            new PetAchievement("flow_sprinter", "Keyboard Flow", "⌨️", "Capai ritme ketik In The Zone 5 kali", 45),
+            new PetAchievement("multi_ide_shipper", "Desktop Shipper", "🚀", "Lakukan 10 commit/push (VS atau Git Watcher)", 65),
         };
 
         public static IReadOnlyList<PetAchievement> All => Items;
@@ -93,6 +96,9 @@ namespace MyCodingPet.Services
             "snack_catcher" => s.TotalSnacksCaught >= 5,
             "bounce_master" => s.TotalTrampolineBounces >= 5,
             "window_parkour" => s.TotalWindowParkours >= 3,
+            "music_lover" => s.TotalMusicVibes >= 5,
+            "flow_sprinter" => s.TotalFlowCombos >= 5,
+            "multi_ide_shipper" => (s.TotalCommits + s.TotalPushes) >= 10,
             _ => false,
         };
     }

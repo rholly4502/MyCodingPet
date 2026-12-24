@@ -258,6 +258,126 @@ namespace MyCodingPet.Desktop.Services
         private static DateTime _lastGlideRewardUtc = DateTime.MinValue;
         private static DateTime _lastTrampolineRewardUtc = DateTime.MinValue;
         private static DateTime _lastParkourRewardUtc = DateTime.MinValue;
+        private static DateTime _lastFlowComboRewardUtc = DateTime.MinValue;
+        private static DateTime _lastDesktopGitRewardUtc = DateTime.MinValue;
+
+        public static void RecordMusicVibe()
+        {
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.TotalMusicVibes++;
+                s.Happiness += 2;
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+        }
+
+        public static bool RecordFlowCombo(out bool rewarded)
+        {
+            var leveled = false;
+            var didReward = false;
+            var announcements = new List<string>();
+            var utcNow = Clock.UtcNow;
+            var canReward = (utcNow - _lastFlowComboRewardUtc).TotalSeconds >= 90.0;
+
+            Mutate(s =>
+            {
+                s.TotalFlowCombos++;
+                if (canReward)
+                {
+                    _lastFlowComboRewardUtc = utcNow;
+                    didReward = true;
+                    s.TouchDailyStreak(Clock.Now);
+                    s.Happiness += 4;
+                    s.Coins += 3;
+                    s.RecordDailyActivity(Clock.Now, 2);
+                    leveled = s.AddXp(8);
+                }
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+
+            rewarded = didReward;
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool RecordDesktopGitEvent(bool isPush, out bool rewarded)
+        {
+            var leveled = false;
+            var didReward = false;
+            var announcements = new List<string>();
+            var utcNow = Clock.UtcNow;
+            var canReward = (utcNow - _lastDesktopGitRewardUtc).TotalSeconds >= 20.0;
+
+            Mutate(s =>
+            {
+                s.TouchDailyStreak(Clock.Now);
+                s.EnsureDailyQuestsFresh(Clock.Now);
+                if (isPush) s.TotalPushes++;
+                else s.TotalCommits++;
+
+                if (canReward)
+                {
+                    _lastDesktopGitRewardUtc = utcNow;
+                    didReward = true;
+                    s.Happiness += 10;
+                    s.Coins += isPush ? 12 : 10;
+                    s.RecordDailyActivity(Clock.Now, isPush ? 4 : 3);
+                    leveled = s.AddXp(isPush ? 18 : 15);
+                }
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+
+            rewarded = didReward;
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool AddWatchedGitRepo(string folderPath)
+        {
+            if (string.IsNullOrWhiteSpace(folderPath)) return false;
+            var normalized = folderPath.Trim().TrimEnd('\\', '/');
+            var added = false;
+            Mutate(s =>
+            {
+                s.DesktopWatchedGitRepos ??= new List<string>();
+                for (var i = 0; i < s.DesktopWatchedGitRepos.Count; i++)
+                {
+                    if (string.Equals(s.DesktopWatchedGitRepos[i], normalized, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+                }
+                if (s.DesktopWatchedGitRepos.Count >= 8)
+                {
+                    s.DesktopWatchedGitRepos.RemoveAt(0);
+                }
+                s.DesktopWatchedGitRepos.Add(normalized);
+                added = true;
+            });
+            return added;
+        }
+
+        public static bool RemoveWatchedGitRepo(string folderPath)
+        {
+            if (string.IsNullOrWhiteSpace(folderPath)) return false;
+            var removed = false;
+            Mutate(s =>
+            {
+                if (s.DesktopWatchedGitRepos == null) return;
+                for (var i = s.DesktopWatchedGitRepos.Count - 1; i >= 0; i--)
+                {
+                    if (string.Equals(s.DesktopWatchedGitRepos[i], folderPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        s.DesktopWatchedGitRepos.RemoveAt(i);
+                        removed = true;
+                    }
+                }
+            });
+            return removed;
+        }
 
         public static void RecordWallClimb()
         {

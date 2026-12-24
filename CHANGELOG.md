@@ -2,10 +2,10 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
-## [Unreleased] — Desktop v4.0 Fase 1 & 2 (Wall Climb, Parachute Glide, Window Parkour, Multi-Monitor & Toybox)
+## [Unreleased] — Desktop v4.0 Fase 1, 2 & 3 (Living Physics, Toybox & PC/Dev Awareness)
 ### Ditambahkan
 - **Roadmap Desktop v4.0 ([`docs/ROADMAP-v4.0-desktop.md`](docs/ROADMAP-v4.0-desktop.md)):** Blueprint pengembangan besar 4 fase khusus `MyCodingPet.Desktop`.
-- **Modularisasi Desktop Agent (`Agents/DesktopPetAgent.cs`, `Agents/DesktopPetAgent.Climbing.cs`, `Agents/DesktopPetAgent.Toybox.cs`, `Agents/DesktopFrameContext.cs`, `Agents/IDesktopPetHost.cs`):** Memisahkan logika agent dari `FloatingPetWindow.xaml.cs` ke modul terpisah yang bersih.
+- **Modularisasi Desktop Agent (`Agents/DesktopPetAgent.cs`, `Agents/DesktopPetAgent.Climbing.cs`, `Agents/DesktopPetAgent.Toybox.cs`, `Agents/DesktopPetAgent.Awareness.cs`, `Agents/DesktopFrameContext.cs`, `Agents/IDesktopPetHost.cs`):** Memisahkan logika agent dari `FloatingPetWindow.xaml.cs` ke modul terpisah yang bersih.
 - **Animasi Panjat Tepi Monitor, Ceiling Crawl & Melayang Turun (`WallClimbGlideMath`):**
   - Pet dapat memanjat tepi kiri/kanan monitor secara otonom, lewat tombol/menu **`🧗 Panjat & Melayang!`**, atau dengan *drag & tempel* ke pinggir layar.
   - Berhenti di puncak layar, variasi merangkak di tepi atas (**Ceiling Crawl**), lalu melompat & melayang turun pelan dengan ayunan sinusoidal dan pendaratan *spring squash*.
@@ -15,7 +15,12 @@ Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
   - Deteksi layout monitor bersebelahan otomatis agar pet bisa berjalan menyebrang antar monitor pada setup 2+ monitor.
 - **Desktop Toybox & Event Cozy (`FloatingPetWindow.Toybox.cs`):**
   - Submenu **`🧸 Mainan Desktop`**: **Laser Pointer (`🔴`)**, **Snack Drop Mid-Air Catch** (`🍪 Kukis`, `🐟 Ikan`, `☕ Kopi` dengan Espresso Zoomies), **Trampolin Taskbar (`🎪`)** yang melontarkan pet ke udara lalu melayang turun, plus **Edge Peek (`👀`)** & kupu-kupu/kunang-kunang (`🦋`/`✨`).
-- **Skema v8, 5 Achievement Baru & Unit Tests:** Tambahan `DesktopWallClimbEnabled`, `SelectedGlider`, `PurchasedGliders`, `DesktopAutoMultiMonitorRoaming`, `DesktopTrampolineEnabled`, `DesktopCozyEventsEnabled`, 5 achievement baru (`🧗 Sky Climber`, `🪂 Paraglider Ace`, `🍪 Mid-Air Foodie`, `🎪 Trampoline Star`, `🪟 Window Ninja`), serta unit test di `V40DesktopPhase1Tests.cs` & `V40DesktopPhase2Tests.cs`.
+- **PC & Developer Awareness (`DesktopAwarenessLogic`, `DesktopAwarenessService`, `DesktopGitWatcherService`):**
+  - **Music-Reactive Pet (`🎧`):** Deteksi lagu aktif di Spotify / YouTube Music / VLC / SoundCloud → pet otomatis memakai `🎧 Headphones`, menampilkan judul singkat, dan *head-bob* santai.
+  - **Typing Rhythm Anti-Keylogger (`⌨️`):** Ukur ritme input dari delta `GetLastInputInfo` vs posisi kursor tanpa global keyboard hook, memberi animasi bongo-bounce & hadiah *Flow Combo*.
+  - **Standalone Multi-IDE Git Watcher (`📂`):** Pantau `.git/logs` hingga 8 repositori lokal agar commit & push dari VS Code, Cursor, Rider, atau terminal dirayakan langsung di Desktop.
+  - **App-Context Mood (`🧠`):** Mood adaptif untuk IDE & Musik serta otomatis tenang saat meeting (Teams / Zoom / Google Meet).
+- **Skema v9, 8 Achievement Baru & Unit Tests:** Tambahan 8 achievement baru (total 22) serta unit test lengkap di `V40DesktopPhase1Tests.cs`, `V40DesktopPhase2Tests.cs`, & `V40DesktopPhase3Tests.cs`.
 
 ## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
 ### Ditambahkan

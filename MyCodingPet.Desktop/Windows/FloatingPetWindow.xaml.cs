@@ -159,6 +159,9 @@ namespace MyCodingPet.Desktop.Windows
             DesktopPetStore.Changed += OnStoreChanged;
             DesktopPetStore.MilestoneAnnounced += OnMilestoneAnnounced;
             DesktopPetStore.FocusStateChanged += OnFocusStateChanged;
+            DesktopAwarenessService.MusicTrackChanged += OnMusicTrackChanged;
+            DesktopAwarenessService.FlowComboReached += OnFlowComboReached;
+            DesktopGitWatcherService.GitActivityDetected += OnGitActivityDetected;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             IsVisibleChanged += OnWindowIsVisibleChanged;
 
@@ -303,6 +306,9 @@ namespace MyCodingPet.Desktop.Windows
             DesktopPetStore.Changed -= OnStoreChanged;
             DesktopPetStore.MilestoneAnnounced -= OnMilestoneAnnounced;
             DesktopPetStore.FocusStateChanged -= OnFocusStateChanged;
+            DesktopAwarenessService.MusicTrackChanged -= OnMusicTrackChanged;
+            DesktopAwarenessService.FlowComboReached -= OnFlowComboReached;
+            DesktopGitWatcherService.GitActivityDetected -= OnGitActivityDetected;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             IsVisibleChanged -= OnWindowIsVisibleChanged;
 
@@ -543,6 +549,52 @@ namespace MyCodingPet.Desktop.Windows
             for (var i = 0; i < _agents.Count; i++)
             {
                 _agents[i].OnFocusStateUpdated(e);
+            }
+        }
+
+        private void OnMusicTrackChanged(object? sender, NowPlayingInfo info)
+        {
+            if (_isClosed || !IsVisible || !DesktopPetStore.State.Enabled) return;
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => OnMusicTrackChanged(sender, info)));
+                return;
+            }
+
+            for (var i = 0; i < _agents.Count; i++)
+            {
+                _agents[i].OnMusicTrackChanged(info);
+            }
+        }
+
+        private void OnFlowComboReached(object? sender, int flowLevel)
+        {
+            if (_isClosed || !IsVisible || !DesktopPetStore.State.Enabled) return;
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => OnFlowComboReached(sender, flowLevel)));
+                return;
+            }
+
+            var leveled = DesktopPetStore.RecordFlowCombo(out var rewarded);
+            for (var i = 0; i < _agents.Count; i++)
+            {
+                _agents[i].OnFlowComboReached(flowLevel, leveled, rewarded);
+            }
+        }
+
+        private void OnGitActivityDetected(object? sender, DesktopGitActivityEventArgs e)
+        {
+            if (_isClosed || !IsVisible || !DesktopPetStore.State.Enabled) return;
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => OnGitActivityDetected(sender, e)));
+                return;
+            }
+
+            for (var i = 0; i < _agents.Count; i++)
+            {
+                _agents[i].OnDesktopGitActivity(e);
             }
         }
 
@@ -995,6 +1047,8 @@ namespace MyCodingPet.Desktop.Windows
             var snackCenterX = _snackX + DesktopSnackDiameter * 0.5;
             var snackCenterY = _snackY + DesktopSnackDiameter * 0.5;
 
+            var aware = DesktopAwarenessService.Current;
+
             for (var i = 0; i < _agents.Count; i++)
             {
                 var agent = _agents[i];
@@ -1041,7 +1095,11 @@ namespace MyCodingPet.Desktop.Windows
                     snackCenterY: snackCenterY,
                     critterActive: _critterActive,
                     critterX: _critterX + 9.0,
-                    critterY: _critterY + 9.0);
+                    critterY: _critterY + 9.0,
+                    isMusicPlaying: aware.IsMusicPlaying,
+                    typingIntensity: aware.TypingIntensity,
+                    flowLevel: aware.FlowLevel,
+                    appCategory: aware.AppCategory);
 
                 agent.Step(in frameCtx);
             }

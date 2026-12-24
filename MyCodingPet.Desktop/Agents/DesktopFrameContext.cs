@@ -35,7 +35,11 @@ namespace MyCodingPet.Desktop.Agents
             double snackCenterY,
             bool critterActive,
             double critterX,
-            double critterY)
+            double critterY,
+            bool isMusicPlaying,
+            double typingIntensity,
+            int flowLevel,
+            AppContextCategory appCategory)
         {
             Now = now;
             Dt = dt;
@@ -64,6 +68,10 @@ namespace MyCodingPet.Desktop.Agents
             CritterActive = critterActive;
             CritterX = critterX;
             CritterY = critterY;
+            IsMusicPlaying = isMusicPlaying;
+            TypingIntensity = typingIntensity;
+            FlowLevel = flowLevel;
+            AppCategory = appCategory;
         }
 
         public double Now { get; }
@@ -93,5 +101,9 @@ namespace MyCodingPet.Desktop.Agents
         public bool CritterActive { get; }
         public double CritterX { get; }
         public double CritterY { get; }
+        public bool IsMusicPlaying { get; }
+        public double TypingIntensity { get; }
+        public int FlowLevel { get; }
+        public AppContextCategory AppCategory { get; }
     }
 }

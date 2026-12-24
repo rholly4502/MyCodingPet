@@ -234,6 +234,38 @@ namespace MyCodingPet.Desktop.Services
                 showBubble(DesktopPetStore.State.DesktopHideInFullscreen ? "Auto-Hide Fullscreen: ON 🎬" : "Auto-Hide Fullscreen: OFF");
             };
 
+            var awarenessMenu = new MenuItem { Header = "🧠 PC & Dev Awareness" };
+            var musicToggle = new MenuItem { Header = "🎧 Reaksi Musik (Spotify/YouTube)", IsCheckable = true };
+            musicToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopMusicReactiveEnabled = !s.DesktopMusicReactiveEnabled);
+                showBubble(DesktopPetStore.State.DesktopMusicReactiveEnabled ? "Reaksi Musik: ON 🎧" : "Reaksi Musik: OFF");
+            };
+
+            var typingToggle = new MenuItem { Header = "⌨️ Ritme Ketik (Anti-Keylogger)", IsCheckable = true };
+            typingToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopTypingRhythmEnabled = !s.DesktopTypingRhythmEnabled);
+                showBubble(DesktopPetStore.State.DesktopTypingRhythmEnabled ? "Ritme Ketik: ON ⌨️" : "Ritme Ketik: OFF");
+            };
+
+            var appContextToggle = new MenuItem { Header = "🧠 Mood Konteks Aplikasi (IDE/Meeting)", IsCheckable = true };
+            appContextToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAppContextEnabled = !s.DesktopAppContextEnabled);
+                showBubble(DesktopPetStore.State.DesktopAppContextEnabled ? "Konteks Aplikasi: ON 🧠" : "Konteks Aplikasi: OFF");
+            };
+
+            var gitWatcherMenu = new MenuItem { Header = "📂 Pantau Repo Git (Multi-IDE)" };
+            gitWatcherMenu.SubmenuOpened += (_, _) => PopulateGitWatcherMenu(gitWatcherMenu, showBubble);
+            PopulateGitWatcherMenu(gitWatcherMenu, showBubble);
+
+            awarenessMenu.Items.Add(musicToggle);
+            awarenessMenu.Items.Add(typingToggle);
+            awarenessMenu.Items.Add(appContextToggle);
+            awarenessMenu.Items.Add(new Separator());
+            awarenessMenu.Items.Add(gitWatcherMenu);
+
             var hideItem = new MenuItem { Header = "🙈 Sembunyikan Pet" };
             hideItem.Click += (_, _) => onHideOverlay();
 
@@ -245,6 +277,9 @@ namespace MyCodingPet.Desktop.Services
                 var state = DesktopPetStore.State;
                 laserToggle.IsChecked = isLaserActive();
                 trampolineToggle.IsChecked = state.DesktopTrampolineEnabled;
+                musicToggle.IsChecked = state.DesktopMusicReactiveEnabled;
+                typingToggle.IsChecked = state.DesktopTypingRhythmEnabled;
+                appContextToggle.IsChecked = state.DesktopAppContextEnabled;
                 clickThroughToggle.IsChecked = isClickThrough();
                 shieldToggle.IsChecked = state.FocusShieldEnabled;
                 ghostToggle.IsChecked = state.AutoGhostMode;
@@ -263,6 +298,7 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(new Separator());
             menu.Items.Add(feedItem);
             menu.Items.Add(toyboxMenu);
+            menu.Items.Add(awarenessMenu);
             menu.Items.Add(danceItem);
             menu.Items.Add(trickItem);
             menu.Items.Add(sleepToggle);
@@ -714,6 +750,71 @@ namespace MyCodingPet.Desktop.Services
                     showBubble($"Ukuran Pet: {PetNames.EditorSizeLabel(size)}");
                 };
                 sizeMenu.Items.Add(item);
+            }
+        }
+
+        private static void PopulateGitWatcherMenu(MenuItem gitMenu, Action<string> showBubble)
+        {
+            gitMenu.Items.Clear();
+
+            var addItem = new MenuItem { Header = "➕ Tambah Folder Repo Git..." };
+            addItem.Click += (_, _) =>
+            {
+                using var dlg = new System.Windows.Forms.FolderBrowserDialog
+                {
+                    Description = "Pilih folder repositori Git untuk dipantau commit & push:",
+                    UseDescriptionForTitle = true,
+                    ShowNewFolderButton = false,
+                };
+                if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath))
+                {
+                    return;
+                }
+                if (!DesktopGitWatcherService.TryResolveGitLogsDir(dlg.SelectedPath, out _, out var repoName))
+                {
+                    showBubble("Folder itu belum memiliki .git/logs 😅");
+                    return;
+                }
+                if (DesktopPetStore.AddWatchedGitRepo(dlg.SelectedPath))
+                {
+                    DesktopSoundService.PlayPat();
+                    showBubble($"📂 Memantau repo '{repoName}'! 🚀");
+                }
+                else
+                {
+                    showBubble($"📂 '{repoName}' sudah dipantau.");
+                }
+            };
+            gitMenu.Items.Add(addItem);
+
+            var repos = DesktopPetStore.State.DesktopWatchedGitRepos;
+            if (repos != null && repos.Count > 0)
+            {
+                gitMenu.Items.Add(new Separator());
+                for (var i = 0; i < repos.Count; i++)
+                {
+                    var repoPath = repos[i];
+                    var name = System.IO.Path.GetFileName(repoPath);
+                    if (string.IsNullOrEmpty(name)) name = repoPath;
+                    var item = new MenuItem
+                    {
+                        Header = $"🗑 Hapus: {name}",
+                        ToolTip = repoPath,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        if (DesktopPetStore.RemoveWatchedGitRepo(repoPath))
+                        {
+                            showBubble($"📂 Berhenti memantau '{name}'.");
+                        }
+                    };
+                    gitMenu.Items.Add(item);
+                }
+            }
+            else
+            {
+                gitMenu.Items.Add(new Separator());
+                gitMenu.Items.Add(new MenuItem { Header = "(Belum ada repo dipantau)", IsEnabled = false });
             }
         }
     }

@@ -172,6 +172,8 @@ namespace MyCodingPet.Desktop
 
             DesktopPetStore.Initialize();
             FocusAmbienceService.Initialize();
+            DesktopAwarenessService.Initialize();
+            DesktopGitWatcherService.Initialize();
 
             _floatingPet = new FloatingPetWindow(ShowDashboard, ExitApp);
             _floatingPet.TargetMonitorChanged += OnFloatingMonitorChanged;
@@ -506,6 +508,8 @@ namespace MyCodingPet.Desktop
             _hotkeys?.Dispose();
             _hotkeys = null;
 
+            DesktopGitWatcherService.Shutdown();
+            DesktopAwarenessService.Shutdown();
             FocusAmbienceService.Shutdown();
             DesktopAppHost.Reset();
 

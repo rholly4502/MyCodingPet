@@ -776,6 +776,18 @@
                         <Button x:Name="FullscreenHideButton" Content="🎬 Fullscr: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Otomatis sembunyikan pet saat fullscreen video / presentasi / game" Click="FullscreenHideButton_Click" />
                         <Button x:Name="IdlePauseButton" Content="💤 Idle: 5m" Style="{StaticResource ActionButtonStyle}" ToolTip="Privacy-safe GetLastInputInfo: otomatis pause fokus jika idle (OFF / 5m / 10m)" Click="IdlePauseButton_Click" />
                     </UniformGrid>
+                    <TextBlock x:Name="AwarenessStatusText"
+                               Text="🧠 PC Awareness aktif · 📂 Git Watcher: 0 repo"
+                               FontSize="10"
+                               Foreground="#94E2D5"
+                               TextWrapping="Wrap"
+                               Margin="4,2,4,4" />
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <Button x:Name="MusicReactiveButton" Content="🎧 Musik: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Deteksi lagu aktif di Spotify / YouTube Music / VLC — pet pasang headphones &amp; joget santai" Click="MusicReactiveButton_Click" />
+                        <Button x:Name="TypingRhythmButton" Content="⌨️ Ketik: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Anti-Keylogger: hanya ukur ritme input tanpa membaca tombol — pet semangat saat Flow!" Click="TypingRhythmButton_Click" />
+                        <Button x:Name="AppContextButton" Content="🧠 App Mood: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Sesuaikan mood pet untuk IDE, Musik, &amp; tenang otomatis saat Meeting (Teams/Zoom/Meet)" Click="AppContextButton_Click" />
+                        <Button x:Name="GitWatcherButton" Content="📂 +Repo Git (0)" Style="{StaticResource ActionButtonStyle}" ToolTip="Pilih folder repo Git lokal agar commit/push dari VS Code, Cursor, Rider, atau terminal dirayakan!" Click="GitWatcherButton_Click" />
+                    </UniformGrid>
                     <UniformGrid Columns="3" Margin="0,0,0,4">
                         <Button x:Name="FocusShieldButton" Content="🛡 Tenang: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Mode Fokus Tenang: redam partikel &amp; suara" Click="FocusShieldButton_Click" />
                         <Button x:Name="AutoGhostButton" Content="👻 Ghost: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Otomatis memudar saat kursor mendekati pet melayang" Click="AutoGhostButton_Click" />

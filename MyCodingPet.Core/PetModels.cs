@@ -587,7 +587,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 8;
+        public const int CurrentSchemaVersion = 9;
 
         public PetState()
         {
@@ -694,6 +694,13 @@ namespace MyCodingPet.Services
             TotalSnacksCaught = 0;
             TotalTrampolineBounces = 0;
             TotalWindowParkours = 0;
+
+            DesktopMusicReactiveEnabled = true;
+            DesktopTypingRhythmEnabled = true;
+            DesktopAppContextEnabled = true;
+            DesktopWatchedGitRepos = null;
+            TotalFlowCombos = 0;
+            TotalMusicVibes = 0;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -791,6 +798,14 @@ namespace MyCodingPet.Services
         [DataMember] public int TotalSnacksCaught { get; set; } = 0;
         [DataMember] public int TotalTrampolineBounces { get; set; } = 0;
         [DataMember] public int TotalWindowParkours { get; set; } = 0;
+
+        // v4.0-M3: PC & Developer Awareness (Music, Typing Rhythm, App Context, Standalone Git Watcher)
+        [DataMember] public bool DesktopMusicReactiveEnabled { get; set; } = true;
+        [DataMember] public bool DesktopTypingRhythmEnabled { get; set; } = true;
+        [DataMember] public bool DesktopAppContextEnabled { get; set; } = true;
+        [DataMember] public List<string>? DesktopWatchedGitRepos { get; set; }
+        [DataMember] public int TotalFlowCombos { get; set; } = 0;
+        [DataMember] public int TotalMusicVibes { get; set; } = 0;
 
         public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
@@ -1241,6 +1256,25 @@ namespace MyCodingPet.Services
             if (TotalSnacksCaught < 0) TotalSnacksCaught = 0;
             if (TotalTrampolineBounces < 0) TotalTrampolineBounces = 0;
             if (TotalWindowParkours < 0) TotalWindowParkours = 0;
+            if (TotalFlowCombos < 0) TotalFlowCombos = 0;
+            if (TotalMusicVibes < 0) TotalMusicVibes = 0;
+
+            if (DesktopWatchedGitRepos != null && DesktopWatchedGitRepos.Count > 0)
+            {
+                var cleanRepos = new List<string>(8);
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var raw in DesktopWatchedGitRepos)
+                {
+                    if (string.IsNullOrWhiteSpace(raw)) continue;
+                    var trimmed = raw.Trim().TrimEnd('\\', '/');
+                    if (trimmed.Length > 0 && seen.Add(trimmed))
+                    {
+                        cleanRepos.Add(trimmed);
+                        if (cleanRepos.Count >= 8) break;
+                    }
+                }
+                DesktopWatchedGitRepos = cleanRepos;
+            }
 
             if (PurchasedGliders != null && PurchasedGliders.Count > 0)
             {
