@@ -39,7 +39,9 @@ namespace MyCodingPet.Desktop.Agents
             bool isMusicPlaying,
             double typingIntensity,
             int flowLevel,
-            AppContextCategory appCategory)
+            AppContextCategory appCategory,
+            ActiveWeatherVisual weatherVisual = ActiveWeatherVisual.None,
+            double windDriftPxPerSec = 0.0)
         {
             Now = now;
             Dt = dt;
@@ -72,6 +74,8 @@ namespace MyCodingPet.Desktop.Agents
             TypingIntensity = typingIntensity;
             FlowLevel = flowLevel;
             AppCategory = appCategory;
+            WeatherVisual = weatherVisual;
+            WindDriftPxPerSec = windDriftPxPerSec;
         }
 
         public double Now { get; }
@@ -105,5 +109,7 @@ namespace MyCodingPet.Desktop.Agents
         public double TypingIntensity { get; }
         public int FlowLevel { get; }
         public AppContextCategory AppCategory { get; }
+        public ActiveWeatherVisual WeatherVisual { get; }
+        public double WindDriftPxPerSec { get; }
     }
 }

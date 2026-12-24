@@ -411,17 +411,18 @@ namespace MyCodingPet.Desktop.Windows
 
         private double GetTargetThrottleSeconds()
         {
-            if (_isNapping && !_particles.HasActiveParticles && !_ballActive && _trickRemaining <= 0 && _speechPopRemaining <= 0)
-            {
-                return 0.16;
-            }
+            var state = DesktopPetStore.State;
+            var sleeping = _isNapping && !_ballActive && _trickRemaining <= 0 && _speechPopRemaining <= 0;
+            var onBattery = state.DesktopAutoBatterySaver && DesktopAwarenessService.IsRunningOnBattery;
+            var isQuietOrCalm = state.FocusShieldEnabled || DesktopPetStore.IsQuietFocus;
 
-            if (DesktopPetStore.State.LowPowerMode)
-            {
-                return 0.038;
-            }
-
-            return 0.0;
+            return DesktopWeatherLogic.ComputeAdaptiveFrameIntervalSeconds(
+                allSleeping: sleeping,
+                hasActiveParticles: _particles.HasActiveParticles,
+                reducedMotion: !SystemParameters.ClientAreaAnimation,
+                lowPowerMode: state.LowPowerMode,
+                isQuietOrCalm: isQuietOrCalm,
+                onBattery: onBattery);
         }
 
         private void PetStage_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -2380,6 +2381,11 @@ namespace MyCodingPet.Desktop.Windows
             AwarenessStatusText.Text = $"{musicTag} · {flowTag} · 📂 Git: {repoCount} repo";
 
             DynamicSkyButton.Content = state.DesktopDynamicSkyEnabled ? "🌤 Langit: ON" : "🌤 Langit: OFF";
+            var weatherMode = (DesktopWeatherMode)state.DesktopWeatherMode;
+            var weatherCity = DesktopWeatherLogic.GetCityById(state.DesktopWeatherCityId);
+            WeatherModeButton.Content = $"{DesktopWeatherLogic.ModeEmoji(weatherMode)} Cuaca: {DesktopWeatherLogic.ModeShortLabel(weatherMode)}";
+            WeatherCityButton.Content = $"📍 {weatherCity.DisplayName.Split(',')[0]}";
+            BatterySaverButton.Content = state.DesktopAutoBatterySaver ? "🔋 Baterai: ON" : "🔋 Baterai: OFF";
             RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
 
             var nextGlider = PetGliderCatalog.NextLockedBuyableGlider(state);

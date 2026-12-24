@@ -813,6 +813,11 @@
                         <Button x:Name="CheckUpdateButton" Content="🔄 Update" Style="{StaticResource ActionButtonStyle}" ToolTip="Periksa rilis terbaru MyCodingPet Desktop v4.0+ dari GitHub Releases secara on-demand" Click="CheckUpdateButton_Click" />
                     </UniformGrid>
                     <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="WeatherModeButton" Content="🌦️ Cuaca: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Opt-in Cuaca Desktop (default OFF / 0 koneksi): OFF → Ambience → Hujan → Salju → Sakura → Gugur → Kota" Click="WeatherModeButton_Click" />
+                        <Button x:Name="WeatherCityButton" Content="📍 Jakarta, ID" Style="{StaticResource ActionButtonStyle}" ToolTip="Pilih wilayah/kota untuk mode Cuaca Kota (tanpa baca lokasi/GPS, di-cache 30 menit)" Click="WeatherCityButton_Click" />
+                        <Button x:Name="BatterySaverButton" Content="🔋 Baterai: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Adaptive FPS: cap 60 FPS di layar 144Hz &amp; otomatis 30 FPS saat laptop mode baterai" Click="BatterySaverButton_Click" />
+                    </UniformGrid>
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
                         <Button x:Name="FocusShieldButton" Content="🛡 Tenang: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Mode Fokus Tenang: redam partikel &amp; suara" Click="FocusShieldButton_Click" />
                         <Button x:Name="AutoGhostButton" Content="👻 Ghost: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Otomatis memudar saat kursor mendekati pet melayang" Click="AutoGhostButton_Click" />
                         <Button x:Name="SoundButton" Content="🔇 Suara: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Chime lembut saat elus, koin, fokus, &amp; level up" Click="SoundButton_Click" />

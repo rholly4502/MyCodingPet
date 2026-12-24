@@ -48,6 +48,10 @@ namespace MyCodingPet.Desktop.Services
             ambienceMenu.SubmenuOpened += (_, _) => PopulateAmbienceMenu(ambienceMenu, showBubble);
             PopulateAmbienceMenu(ambienceMenu, showBubble);
 
+            var weatherMenu = new MenuItem { Header = "🌦️ Cuaca Desktop (Opt-in)" };
+            weatherMenu.SubmenuOpened += (_, _) => PopulateWeatherMenu(weatherMenu, showBubble);
+            PopulateWeatherMenu(weatherMenu, showBubble);
+
             var feedItem = new MenuItem { Header = "🍖 Kasih Makan (+25 Hunger)" };
             feedItem.Click += (_, _) => onFeed();
 
@@ -299,6 +303,7 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(rubberDuckItem);
             menu.Items.Add(focusMenu);
             menu.Items.Add(ambienceMenu);
+            menu.Items.Add(weatherMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(feedItem);
             menu.Items.Add(toyboxMenu);
@@ -330,6 +335,90 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(exitItem);
 
             return menu;
+        }
+
+        private static void PopulateWeatherMenu(MenuItem weatherMenu, Action<string> showBubble)
+        {
+            weatherMenu.Items.Clear();
+            var state = DesktopPetStore.State;
+            var currentMode = (DesktopWeatherMode)state.DesktopWeatherMode;
+            var currentCity = DesktopWeatherLogic.GetCityById(state.DesktopWeatherCityId);
+
+            var modes = new (DesktopWeatherMode Mode, string Label)[]
+            {
+                (DesktopWeatherMode.Off, "🌤 OFF (Default — 0 koneksi)"),
+                (DesktopWeatherMode.AutoAmbience, "🎵 Ikut Focus Ambience (Offline)"),
+                (DesktopWeatherMode.Rain, "🌧 Hujan + Payung Mini (Offline)"),
+                (DesktopWeatherMode.Snow, "❄️ Salju Lembut (Offline)"),
+                (DesktopWeatherMode.Sakura, "🌸 Kelopak Sakura (Offline)"),
+                (DesktopWeatherMode.Autumn, "🍃 Daun Musim Gugur (Offline)"),
+                (DesktopWeatherMode.LiveCity, $"🌍 Cuaca Kota ({currentCity.DisplayName} · cache 30m)"),
+            };
+
+            for (var i = 0; i < modes.Length; i++)
+            {
+                var entry = modes[i];
+                var item = new MenuItem
+                {
+                    Header = entry.Label,
+                    IsCheckable = true,
+                    IsChecked = currentMode == entry.Mode,
+                };
+                item.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.DesktopWeatherMode = (int)entry.Mode);
+                    if (entry.Mode == DesktopWeatherMode.LiveCity)
+                    {
+                        DesktopWeatherService.ForceRefreshLiveCity();
+                        showBubble($"🌍 Cuaca Kota ON: {currentCity.DisplayName} (tanpa GPS, cache 30m)");
+                    }
+                    else
+                    {
+                        showBubble($"🌦️ Cuaca Desktop: {DesktopWeatherLogic.ModeEmoji(entry.Mode)} {DesktopWeatherLogic.ModeShortLabel(entry.Mode)}");
+                    }
+                };
+                weatherMenu.Items.Add(item);
+            }
+
+            weatherMenu.Items.Add(new Separator());
+
+            var cityMenu = new MenuItem { Header = $"📍 Pilih Wilayah ({currentCity.DisplayName})" };
+            for (var i = 0; i < DesktopWeatherLogic.CuratedCities.Length; i++)
+            {
+                var city = DesktopWeatherLogic.CuratedCities[i];
+                var cityItem = new MenuItem
+                {
+                    Header = city.DisplayName,
+                    IsCheckable = true,
+                    IsChecked = string.Equals(city.Id, currentCity.Id, StringComparison.OrdinalIgnoreCase),
+                };
+                cityItem.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.DesktopWeatherCityId = city.Id);
+                    if ((DesktopWeatherMode)DesktopPetStore.State.DesktopWeatherMode == DesktopWeatherMode.LiveCity)
+                    {
+                        DesktopWeatherService.ForceRefreshLiveCity();
+                    }
+                    showBubble($"📍 Wilayah cuaca diset ke {city.DisplayName}!");
+                };
+                cityMenu.Items.Add(cityItem);
+            }
+            weatherMenu.Items.Add(cityMenu);
+
+            var batteryToggle = new MenuItem
+            {
+                Header = "🔋 Auto Hemat Baterai (30 FPS saat cabut charger)",
+                IsCheckable = true,
+                IsChecked = state.DesktopAutoBatterySaver,
+            };
+            batteryToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAutoBatterySaver = !s.DesktopAutoBatterySaver);
+                showBubble(DesktopPetStore.State.DesktopAutoBatterySaver
+                    ? "🔋 Auto Hemat Baterai: ON (otomatis 30 FPS saat mode baterai)"
+                    : "🔋 Auto Hemat Baterai: OFF");
+            };
+            weatherMenu.Items.Add(batteryToggle);
         }
 
         private static void PopulateAmbienceMenu(MenuItem ambienceMenu, Action<string> showBubble)

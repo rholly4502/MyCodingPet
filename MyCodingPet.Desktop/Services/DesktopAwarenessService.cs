@@ -1,10 +1,14 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Threading;
 using MyCodingPet.Services;
+using FormsPowerLineStatus = System.Windows.Forms.PowerLineStatus;
+using FormsSystemInfo = System.Windows.Forms.SystemInformation;
 
 namespace MyCodingPet.Desktop.Services
 {
@@ -40,8 +44,9 @@ namespace MyCodingPet.Desktop.Services
     /// <summary>
     /// Privacy-safe desktop awareness service:
     /// 1. Typing Rhythm: polls GetLastInputInfo + GetCursorPos (NO keyboard hook, NEVER reads keys).
-    /// 2. Music-Reactive: detects playing tracks from Spotify, YouTube Music, VLC, etc. via visible window titles.
+    /// 2. Music-Reactive: O(1) cached player window check + background EnumWindows fallback (never stalls UI thread).
     /// 3. App-Context Mood: classifies active foreground app category (IDE, Browser, Music, Meeting, Design).
+    /// 4. Cached Battery Status: polled every 15s for adaptive FPS power saving.
     /// </summary>
     internal static class DesktopAwarenessService
     {
@@ -91,23 +96,38 @@ namespace MyCodingPet.Desktop.Services
 
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
         private static readonly TypingRhythmTracker RhythmTracker = new TypingRhythmTracker();
-        private static readonly Dictionary<uint, string> ProcessNameCache = new Dictionary<uint, string>();
-        private static readonly StringBuilder TitleBuffer = new StringBuilder(256);
+        private static readonly ConcurrentDictionary<uint, string> ProcessNameCache = new ConcurrentDictionary<uint, string>();
 
         private static DispatcherTimer? _pollTimer;
         private static bool _initialized;
         private static int _tickCounter;
+        private static int _bgScanInFlight;
 
         private static bool _hasLastInputSample;
         private static uint _lastInputTime;
         private static int _lastCursorX;
         private static int _lastCursorY;
 
+        // Cached O(1) music player window handle + background scan state
+        private static IntPtr _cachedMusicHwnd = IntPtr.Zero;
+        private static double _lastFullMusicEnumSec = -99.0;
+        private static double _lastBatteryCheckSec = -99.0;
+        private static volatile bool _isRunningOnBattery;
+
+        // Background-published foreground/music state
+        private static readonly object BgSync = new object();
+        private static AppContextCategory _bgAppCategory = AppContextCategory.Unknown;
+        private static string _bgActiveProcess = string.Empty;
+        private static bool _bgIsMusicPlaying;
+        private static string _bgTrackTitle = string.Empty;
+        private static string _bgTrackSource = string.Empty;
+
         private static string _lastNotifiedTrack = string.Empty;
         private static double _lastMusicVibeSec = -999.0;
         private static double _lastFlowCelebrationSec = -999.0;
 
         public static DesktopAwarenessSnapshot Current { get; private set; }
+        public static bool IsRunningOnBattery => _isRunningOnBattery;
 
         public static event EventHandler<NowPlayingInfo>? MusicTrackChanged;
         public static event EventHandler<int>? FlowComboReached;
@@ -117,6 +137,7 @@ namespace MyCodingPet.Desktop.Services
         {
             if (_initialized) return;
             _initialized = true;
+            RefreshBatteryStatus();
 
             _pollTimer = new DispatcherTimer
             {
@@ -140,7 +161,20 @@ namespace MyCodingPet.Desktop.Services
 
             RhythmTracker.Reset();
             ProcessNameCache.Clear();
+            _cachedMusicHwnd = IntPtr.Zero;
             Current = default;
+        }
+
+        private static void RefreshBatteryStatus()
+        {
+            try
+            {
+                _isRunningOnBattery = FormsSystemInfo.PowerStatus.PowerLineStatus == FormsPowerLineStatus.Offline;
+            }
+            catch
+            {
+                _isRunningOnBattery = false;
+            }
         }
 
         private static void OnPollTick(object? sender, EventArgs e)
@@ -154,7 +188,13 @@ namespace MyCodingPet.Desktop.Services
             var nowSec = Clock.Elapsed.TotalSeconds;
             _tickCounter++;
 
-            // 1. Privacy-safe Typing Rhythm (GetLastInputInfo changed while cursor stayed still -> keyboard burst)
+            if (nowSec - _lastBatteryCheckSec >= 15.0)
+            {
+                _lastBatteryCheckSec = nowSec;
+                RefreshBatteryStatus();
+            }
+
+            // 1. Privacy-safe Typing Rhythm (fast O(1) Win32 calls)
             if (state.DesktopTypingRhythmEnabled)
             {
                 PollTypingRhythm(nowSec);
@@ -164,40 +204,44 @@ namespace MyCodingPet.Desktop.Services
                 RhythmTracker.Reset();
             }
 
-            // 2. Active Window App-Context & Music Detection every ~1.75s (every 7th tick)
-            var appCat = Current.AppCategory;
-            var activeProc = Current.ActiveProcessName;
-            var isMusicPlaying = Current.IsMusicPlaying;
-            var trackTitle = Current.NowPlayingTrack;
-            var trackSource = Current.NowPlayingSource;
-
+            // 2. Schedule off-UI-thread Active Window & Music scan every ~1.75s (every 7th tick)
+            var detectApp = state.DesktopAppContextEnabled;
+            var detectMusic = state.DesktopMusicReactiveEnabled;
             if (_tickCounter % 7 == 1)
             {
-                if (ProcessNameCache.Count > 128)
+                if (detectApp || detectMusic)
                 {
-                    ProcessNameCache.Clear();
-                }
-
-                if (state.DesktopAppContextEnabled || state.DesktopMusicReactiveEnabled)
-                {
-                    PollActiveWindowAndMusic(
-                        state.DesktopAppContextEnabled,
-                        state.DesktopMusicReactiveEnabled,
-                        nowSec,
-                        out appCat,
-                        out activeProc,
-                        out isMusicPlaying,
-                        out trackTitle,
-                        out trackSource);
+                    if (Interlocked.CompareExchange(ref _bgScanInFlight, 1, 0) == 0)
+                    {
+                        _ = Task.Run(() => RunBackgroundWindowAndMusicScan(detectApp, detectMusic, nowSec));
+                    }
                 }
                 else
                 {
-                    appCat = AppContextCategory.Unknown;
-                    activeProc = string.Empty;
-                    isMusicPlaying = false;
-                    trackTitle = string.Empty;
-                    trackSource = string.Empty;
+                    lock (BgSync)
+                    {
+                        _bgAppCategory = AppContextCategory.Unknown;
+                        _bgActiveProcess = string.Empty;
+                        _bgIsMusicPlaying = false;
+                        _bgTrackTitle = string.Empty;
+                        _bgTrackSource = string.Empty;
+                    }
+                    _cachedMusicHwnd = IntPtr.Zero;
                 }
+            }
+
+            AppContextCategory appCat;
+            string activeProc;
+            bool isMusicPlaying;
+            string trackTitle;
+            string trackSource;
+            lock (BgSync)
+            {
+                appCat = _bgAppCategory;
+                activeProc = _bgActiveProcess;
+                isMusicPlaying = _bgIsMusicPlaying;
+                trackTitle = _bgTrackTitle;
+                trackSource = _bgTrackSource;
             }
 
             Current = new DesktopAwarenessSnapshot(
@@ -211,6 +255,24 @@ namespace MyCodingPet.Desktop.Services
 
             if (_tickCounter % 7 == 1)
             {
+                if (isMusicPlaying && !string.IsNullOrEmpty(trackTitle))
+                {
+                    if (!string.Equals(trackTitle, _lastNotifiedTrack, StringComparison.Ordinal))
+                    {
+                        _lastNotifiedTrack = trackTitle;
+                        if (nowSec - _lastMusicVibeSec >= 240.0)
+                        {
+                            _lastMusicVibeSec = nowSec;
+                            DesktopPetStore.RecordMusicVibe();
+                        }
+                        MusicTrackChanged?.Invoke(null, new NowPlayingInfo(true, trackTitle, trackSource));
+                    }
+                }
+                else
+                {
+                    _lastNotifiedTrack = string.Empty;
+                }
+
                 SnapshotUpdated?.Invoke(null, EventArgs.Empty);
             }
         }
@@ -250,31 +312,25 @@ namespace MyCodingPet.Desktop.Services
             }
         }
 
-        private static void PollActiveWindowAndMusic(
-            bool detectAppContext,
-            bool detectMusic,
-            double nowSec,
-            out AppContextCategory appCategory,
-            out string activeProcess,
-            out bool isMusicPlaying,
-            out string trackTitle,
-            out string trackSource)
+        private static void RunBackgroundWindowAndMusicScan(bool detectAppContext, bool detectMusic, double nowSec)
         {
-            appCategory = AppContextCategory.Unknown;
-            activeProcess = string.Empty;
-            isMusicPlaying = false;
-            trackTitle = string.Empty;
-            trackSource = string.Empty;
-
-            NowPlayingInfo detectedMusic = default;
-
             try
             {
+                if (ProcessNameCache.Count > 128)
+                {
+                    ProcessNameCache.Clear();
+                }
+
+                var titleBuf = new StringBuilder(256);
+                var appCategory = AppContextCategory.Unknown;
+                var activeProcess = string.Empty;
+                NowPlayingInfo detectedMusic = default;
+
                 var fg = GetForegroundWindow();
                 if (fg != IntPtr.Zero)
                 {
                     var fgProc = GetProcessNameForWindow(fg);
-                    var fgTitle = GetWindowTitleSafe(fg);
+                    var fgTitle = GetWindowTitleSafe(fg, titleBuf);
                     activeProcess = fgProc;
 
                     if (detectAppContext)
@@ -285,20 +341,50 @@ namespace MyCodingPet.Desktop.Services
                     if (detectMusic)
                     {
                         detectedMusic = DesktopAwarenessLogic.TryExtractNowPlaying(fgProc, fgTitle);
+                        if (detectedMusic.IsPlaying)
+                        {
+                            _cachedMusicHwnd = fg;
+                        }
                     }
                 }
 
-                // If foreground window isn't a music player, scan visible top-level windows for Spotify / YTM / VLC
-                if (detectMusic && !detectedMusic.IsPlaying)
+                // O(1) fast path: check previously discovered music player HWND before running EnumWindows
+                if (detectMusic && !detectedMusic.IsPlaying && _cachedMusicHwnd != IntPtr.Zero)
                 {
+                    if (IsWindowVisible(_cachedMusicHwnd))
+                    {
+                        var title = GetWindowTitleSafe(_cachedMusicHwnd, titleBuf);
+                        var proc = GetProcessNameForWindow(_cachedMusicHwnd);
+                        var cachedCandidate = DesktopAwarenessLogic.TryExtractNowPlaying(proc, title);
+                        if (cachedCandidate.IsPlaying)
+                        {
+                            detectedMusic = cachedCandidate;
+                        }
+                        else if (string.IsNullOrEmpty(proc))
+                        {
+                            _cachedMusicHwnd = IntPtr.Zero;
+                        }
+                    }
+                    else
+                    {
+                        _cachedMusicHwnd = IntPtr.Zero;
+                    }
+                }
+
+                // Throttled background EnumWindows fallback (every 6s when no cached player is active)
+                if (detectMusic && !detectedMusic.IsPlaying && (nowSec - _lastFullMusicEnumSec) >= 6.0)
+                {
+                    _lastFullMusicEnumSec = nowSec;
                     NowPlayingInfo found = default;
+                    IntPtr foundHwnd = IntPtr.Zero;
+
                     EnumWindows((hWnd, _) =>
                     {
                         if (!IsWindowVisible(hWnd)) return true;
                         var len = GetWindowTextLength(hWnd);
                         if (len <= 3 || len > 240) return true;
 
-                        var title = GetWindowTitleSafe(hWnd);
+                        var title = GetWindowTitleSafe(hWnd, titleBuf);
                         if (string.IsNullOrEmpty(title)) return true;
 
                         var proc = GetProcessNameForWindow(hWnd);
@@ -306,39 +392,35 @@ namespace MyCodingPet.Desktop.Services
                         if (candidate.IsPlaying)
                         {
                             found = candidate;
-                            return false; // stop enumeration on first playing track
+                            foundHwnd = hWnd;
+                            return false;
                         }
                         return true;
                     }, IntPtr.Zero);
 
                     detectedMusic = found;
+                    if (foundHwnd != IntPtr.Zero)
+                    {
+                        _cachedMusicHwnd = foundHwnd;
+                    }
+                }
+
+                lock (BgSync)
+                {
+                    _bgAppCategory = appCategory;
+                    _bgActiveProcess = activeProcess;
+                    _bgIsMusicPlaying = detectMusic && detectedMusic.IsPlaying;
+                    _bgTrackTitle = _bgIsMusicPlaying ? detectedMusic.TrackTitle : string.Empty;
+                    _bgTrackSource = _bgIsMusicPlaying ? detectedMusic.SourceApp : string.Empty;
                 }
             }
             catch
             {
                 // Ignore transient Win32 access denied on elevated processes
             }
-
-            if (detectMusic && detectedMusic.IsPlaying)
+            finally
             {
-                isMusicPlaying = true;
-                trackTitle = detectedMusic.TrackTitle;
-                trackSource = detectedMusic.SourceApp;
-
-                if (!string.Equals(trackTitle, _lastNotifiedTrack, StringComparison.Ordinal))
-                {
-                    _lastNotifiedTrack = trackTitle;
-                    if (nowSec - _lastMusicVibeSec >= 240.0)
-                    {
-                        _lastMusicVibeSec = nowSec;
-                        DesktopPetStore.RecordMusicVibe();
-                    }
-                    MusicTrackChanged?.Invoke(null, detectedMusic);
-                }
-            }
-            else
-            {
-                _lastNotifiedTrack = string.Empty;
+                Interlocked.Exchange(ref _bgScanInFlight, 0);
             }
         }
 
@@ -366,13 +448,13 @@ namespace MyCodingPet.Desktop.Services
             }
         }
 
-        private static string GetWindowTitleSafe(IntPtr hWnd)
+        private static string GetWindowTitleSafe(IntPtr hWnd, StringBuilder buffer)
         {
             try
             {
-                TitleBuffer.Clear();
-                var copied = GetWindowText(hWnd, TitleBuffer, TitleBuffer.Capacity);
-                return copied > 0 ? TitleBuffer.ToString(0, copied) : string.Empty;
+                buffer.Clear();
+                var copied = GetWindowText(hWnd, buffer, buffer.Capacity);
+                return copied > 0 ? buffer.ToString(0, copied) : string.Empty;
             }
             catch
             {

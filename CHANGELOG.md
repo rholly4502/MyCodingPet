@@ -27,7 +27,16 @@ Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 - **Opt-in AI Rubber Duck Pet (`RubberDuckWindow`, `AiRubberDuckService`, `SecretRedactor`, `RubberDuckLogic`):**
   - Chat debugging sesuai kepribadian spesies dengan dukungan **Ollama lokal**, **LM Studio**, maupun endpoint OpenAI-compatible, tombol tempel error dari clipboard, dan **sensor rahasia otomatis** (API key, GitHub PAT, Google key, Bearer/JWT, password DB/URI).
 - **GitHub Releases Update Checker (`DesktopUpdateService`):** Pemeriksaan rilis terbaru `rholly4502/MyCodingPet` secara on-demand langsung dari Focus Studio (`🔄 Update`) dengan pembuka halaman rilis aman.
-- **Skema v10, 8 Achievement Baru & Unit Tests:** Tambahan 8 achievement baru (total 22) serta unit test lengkap di `V40DesktopPhase1Tests.cs`, `V40DesktopPhase2Tests.cs`, `V40DesktopPhase3Tests.cs`, & `V40DesktopPhase4Tests.cs`.
+- **Opt-in Desktop Weather & Wilayah Pilihan (`DesktopWeatherLogic`, `DesktopWeatherService`, `FloatingPetWindow.Weather.cs`):**
+  - **Default `OFF` (0 koneksi internet & 0 partikel cuaca)**, mendukung preset offline (`🎵 Ambience`, `🌧 Hujan`, `❄️ Salju`, `🌸 Sakura`, `🍃 Gugur`) serta mode **`🌍 Cuaca Kota`** dengan 12 wilayah pilihan (Jakarta, Bandung, Surabaya, Yogyakarta, Bali, Medan, Makassar, Semarang, Singapura, Tokyo, Seoul, London) tanpa GPS/auto-location dan cache 30 menit.
+  - Pet otomatis membawa **payung mini (`☂️`)** saat berjalan di tengah hujan, menimbulkan cipratan air saat mendarat, glider mendapat **wind-drift & wind-banking** saat berangin, serta bintang jatuh sesekali pada langit malam 2.5D.
+- **Animasi Smooth & Microdetails:**
+  - **Live Multi-Frame Custom Skin (`PetSprite.cs`):** Frame `Idle`, `Walk`, dan `Glide` dari Pixel Skin Studio v2 kini diputar hidup secara otomatis tanpa alokasi GC.
+  - **Interactive Edge Peek, Zoomies Pawprints & Late-Night Contagious Yawn:** Pet yang mengintip melirik ke kursor lalu kabur malu-malu saat kursor mendekat, jejak kaki `🐾` saat *Espresso Zoomies*, dan menguap berantai antar pet di larut malam.
+- **Performance Tuning & Efisiensi Daya:**
+  - **Adaptive FPS Cap + Auto Hemat Baterai (`🔋`):** Cap default halus ke **60 FPS** (mencegah pemborosan CPU/GPU di monitor 120Hz–240Hz), otomatis turun ke **30 FPS** saat *Quiet Focus* atau laptop mode baterai, dan **~7 FPS** saat semua pet tidur.
+  - **Off-UI Thread Awareness + Cache `hWnd` & DPI Matrix:** Scan `EnumWindows` & `Process` dipindahkan ke background thread dengan fast-path `O(1)` cached music handle, plus cache `TransformFromDevice` di `FloatingPetWindow` dan 64-slot zero-GC particle pool.
+- **Skema v11, 8 Achievement Baru & Unit Tests:** Tambahan 8 achievement baru (total 22) serta unit test lengkap di `V40DesktopPhase1Tests.cs` hingga `V40DesktopPhase45PolishTests.cs`.
 
 ## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
 ### Ditambahkan

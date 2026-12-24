@@ -201,9 +201,13 @@ namespace MyCodingPet.Visuals
         private readonly TextBlock _mouth;
         private readonly TextBlock _badge;
 
-        // Custom JSON pixel-art skin layer
+        // Custom JSON pixel-art skin layer (supports multi-frame Idle / Walk / Glide playback)
         private readonly Canvas _customSkinCanvas;
+        private Canvas? _customIdleLayer;
+        private Canvas? _customWalkLayer;
+        private Canvas? _customGlideLayer;
         private string _customSkinId = string.Empty;
+        private string _customSkinSignature = string.Empty;
         private Rectangle? _customLeftEye;
         private Rectangle? _customRightEye;
         private Color _customEyeBaseColor = ClawdEyeDark;
@@ -1084,6 +1088,127 @@ namespace MyCodingPet.Visuals
                 : Visibility.Collapsed;
         }
 
+        private Canvas BuildCustomPixelLayer(
+            string[] rows,
+            int cols,
+            SolidColorBrush hlBrush,
+            SolidColorBrush bodyBrush,
+            SolidColorBrush shBrush,
+            bool bindLegTransforms)
+        {
+            var layer = new Canvas
+            {
+                Width = _size,
+                Height = _size,
+                IsHitTestVisible = false,
+            };
+
+            var legStartRow = rows.Length >= 9 ? 7 : Math.Max(1, rows.Length - 2);
+            var colCluster = new int[cols];
+            var clusterCount = 0;
+
+            if (bindLegTransforms)
+            {
+                var hasLegPixel = new bool[cols];
+                for (var r = legStartRow; r < rows.Length; r++)
+                {
+                    var legRow = rows[r];
+                    for (var c = 0; c < legRow.Length && c < cols; c++)
+                    {
+                        if (legRow[c] != '.')
+                        {
+                            hasLegPixel[c] = true;
+                        }
+                    }
+                }
+
+                for (var c = 0; c < cols; c++)
+                {
+                    if (hasLegPixel[c])
+                    {
+                        if (c == 0 || !hasLegPixel[c - 1])
+                        {
+                            clusterCount++;
+                        }
+                        colCluster[c] = clusterCount - 1;
+                    }
+                    else
+                    {
+                        colCluster[c] = -1;
+                    }
+                }
+            }
+
+            for (var r = 0; r < rows.Length; r++)
+            {
+                var row = rows[r];
+                for (var c = 0; c < row.Length; c++)
+                {
+                    var ch = row[c];
+                    if (ch == '.') continue;
+
+                    var fill = ch switch
+                    {
+                        'H' => hlBrush,
+                        'S' => shBrush,
+                        _ => bodyBrush,
+                    };
+
+                    var px = new Rectangle
+                    {
+                        Width = _customPixelSize + 0.35,
+                        Height = _customPixelSize + 0.35,
+                        Fill = fill,
+                        IsHitTestVisible = false,
+                    };
+
+                    if (bindLegTransforms && r >= legStartRow && c < cols)
+                    {
+                        var legSlot = clusterCount >= 2
+                            ? colCluster[c] % _customLegTransforms.Length
+                            : (c < cols / 2 ? 0 : 1);
+                        if (legSlot >= 0)
+                        {
+                            px.RenderTransform = _customLegTransforms[legSlot];
+                        }
+                    }
+
+                    Canvas.SetLeft(px, c * _customPixelSize);
+                    Canvas.SetTop(px, _customOffsetY + r * _customPixelSize);
+                    layer.Children.Add(px);
+                }
+            }
+
+            return layer;
+        }
+
+        private static bool HasDistinctFrameRows(string[]? candidate, string[] baseline)
+        {
+            if (candidate == null || candidate.Length != baseline.Length) return false;
+            var anyPixel = false;
+            var anyDiff = false;
+            for (var r = 0; r < candidate.Length; r++)
+            {
+                if (candidate[r] == null || candidate[r].Length != baseline[r].Length) return false;
+                if (!string.Equals(candidate[r], baseline[r], StringComparison.Ordinal))
+                {
+                    anyDiff = true;
+                }
+                if (!anyPixel && candidate[r].IndexOfAny(new[] { 'H', 'X', 'S' }) >= 0)
+                {
+                    anyPixel = true;
+                }
+            }
+            return anyPixel && anyDiff;
+        }
+
+        private static string ComputeCustomSkinSignature(CustomPixelPetDefinition skin)
+        {
+            var walkSig = skin.WalkRows != null ? string.Join("|", skin.WalkRows) : string.Empty;
+            var glideSig = skin.GlideRows != null ? string.Join("|", skin.GlideRows) : string.Empty;
+            return $"{skin.Id}:{skin.HighlightHex}:{skin.BodyHex}:{skin.ShadowHex}:{skin.EyeHex}:{string.Join("|", skin.Rows)}:{walkSig}:{glideSig}";
+        }
+
         public void SetCustomSkin(CustomPixelPetDefinition? skin)
         {
             if (skin == null || !CustomSkinLoader.IsValid(skin))
@@ -1091,8 +1216,12 @@ namespace MyCodingPet.Visuals
                 if (_customSkinId.Length > 0)
                 {
                     _customSkinId = string.Empty;
+                    _customSkinSignature = string.Empty;
                     _customSkinCanvas.Visibility = Visibility.Collapsed;
                     _customSkinCanvas.Children.Clear();
+                    _customIdleLayer = null;
+                    _customWalkLayer = null;
+                    _customGlideLayer = null;
                     _customLeftEye = null;
                     _customRightEye = null;
                     _appliedExpression = null;
@@ -1101,9 +1230,11 @@ namespace MyCodingPet.Visuals
                 return;
             }
 
-            if (!string.Equals(_customSkinId, skin.Id, StringComparison.Ordinal))
+            var signature = ComputeCustomSkinSignature(skin);
+            if (!string.Equals(_customSkinSignature, signature, StringComparison.Ordinal))
             {
                 _customSkinId = skin.Id;
+                _customSkinSignature = signature;
                 _customSkinCanvas.Children.Clear();
                 for (var i = 0; i < _customLegTransforms.Length; i++)
                 {
@@ -1120,77 +1251,29 @@ namespace MyCodingPet.Visuals
                 _customEyeBaseColor = (Color)ColorConverter.ConvertFromString(skin.EyeHex);
                 var eyeBrush = Frozen(_customEyeBaseColor);
 
-                // Detect bottom-row leg clusters (row >= 7 for standard 16x9 skins) for alternating walk transforms.
-                var legStartRow = skin.Rows.Length >= 9 ? 7 : Math.Max(1, skin.Rows.Length - 2);
-                var hasLegPixel = new bool[cols];
-                for (var r = legStartRow; r < skin.Rows.Length; r++)
+                _customIdleLayer = BuildCustomPixelLayer(skin.Rows, cols, hlBrush, bodyBrush, shBrush, bindLegTransforms: true);
+                _customSkinCanvas.Children.Add(_customIdleLayer);
+
+                if (HasDistinctFrameRows(skin.WalkRows, skin.Rows))
                 {
-                    var legRow = skin.Rows[r];
-                    for (var c = 0; c < legRow.Length && c < cols; c++)
-                    {
-                        if (legRow[c] != '.')
-                        {
-                            hasLegPixel[c] = true;
-                        }
-                    }
+                    _customWalkLayer = BuildCustomPixelLayer(skin.WalkRows!, cols, hlBrush, bodyBrush, shBrush, bindLegTransforms: false);
+                    _customWalkLayer.Visibility = Visibility.Collapsed;
+                    _customSkinCanvas.Children.Add(_customWalkLayer);
+                }
+                else
+                {
+                    _customWalkLayer = null;
                 }
 
-                var colCluster = new int[cols];
-                var clusterCount = 0;
-                for (var c = 0; c < cols; c++)
+                if (HasDistinctFrameRows(skin.GlideRows, skin.Rows))
                 {
-                    if (hasLegPixel[c])
-                    {
-                        if (c == 0 || !hasLegPixel[c - 1])
-                        {
-                            clusterCount++;
-                        }
-                        colCluster[c] = clusterCount - 1;
-                    }
-                    else
-                    {
-                        colCluster[c] = -1;
-                    }
+                    _customGlideLayer = BuildCustomPixelLayer(skin.GlideRows!, cols, hlBrush, bodyBrush, shBrush, bindLegTransforms: false);
+                    _customGlideLayer.Visibility = Visibility.Collapsed;
+                    _customSkinCanvas.Children.Add(_customGlideLayer);
                 }
-
-                for (var r = 0; r < skin.Rows.Length; r++)
+                else
                 {
-                    var row = skin.Rows[r];
-                    for (var c = 0; c < row.Length; c++)
-                    {
-                        var ch = row[c];
-                        if (ch == '.') continue;
-
-                        var fill = ch switch
-                        {
-                            'H' => hlBrush,
-                            'S' => shBrush,
-                            _ => bodyBrush,
-                        };
-
-                        var px = new Rectangle
-                        {
-                            Width = _customPixelSize + 0.35,
-                            Height = _customPixelSize + 0.35,
-                            Fill = fill,
-                            IsHitTestVisible = false,
-                        };
-
-                        if (r >= legStartRow && c < cols)
-                        {
-                            var legSlot = clusterCount >= 2
-                                ? colCluster[c] % _customLegTransforms.Length
-                                : (c < cols / 2 ? 0 : 1);
-                            if (legSlot >= 0)
-                            {
-                                px.RenderTransform = _customLegTransforms[legSlot];
-                            }
-                        }
-
-                        Canvas.SetLeft(px, c * _customPixelSize);
-                        Canvas.SetTop(px, _customOffsetY + r * _customPixelSize);
-                        _customSkinCanvas.Children.Add(px);
-                    }
+                    _customGlideLayer = null;
                 }
 
                 var eyeLeftCol = Math.Max(2, cols / 3 - 1);
@@ -1985,6 +2068,26 @@ namespace MyCodingPet.Visuals
 
             if (_customSkinId.Length > 0)
             {
+                var useGlideFrame = airborne && _customGlideLayer != null;
+                var useWalkFrame = !airborne && walkIntensity > 0.08 && _customWalkLayer != null &&
+                    Math.Sin(phaseSec * (11.0 + 3.0 * walkIntensity)) >= 0.0;
+
+                if (_customIdleLayer != null)
+                {
+                    var idleVis = (!useGlideFrame && !useWalkFrame) ? Visibility.Visible : Visibility.Collapsed;
+                    if (_customIdleLayer.Visibility != idleVis) _customIdleLayer.Visibility = idleVis;
+                }
+                if (_customWalkLayer != null)
+                {
+                    var walkVis = useWalkFrame ? Visibility.Visible : Visibility.Collapsed;
+                    if (_customWalkLayer.Visibility != walkVis) _customWalkLayer.Visibility = walkVis;
+                }
+                if (_customGlideLayer != null)
+                {
+                    var glideVis = useGlideFrame ? Visibility.Visible : Visibility.Collapsed;
+                    if (_customGlideLayer.Visibility != glideVis) _customGlideLayer.Visibility = glideVis;
+                }
+
                 if (airborne)
                 {
                     var airLift = -_customPixelSize * 0.6;

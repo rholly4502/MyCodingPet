@@ -425,7 +425,7 @@ namespace MyCodingPet.Desktop.Agents
             var minX = EdgeMargin;
             var maxX = Math.Max(minX + 10.0, ctx.OverlayWidth - Size - EdgeMargin);
 
-            // Tuck ~34% behind the screen bezel and lean inward peeking curiously!
+            // Tuck ~28% behind the screen bezel and lean inward peeking curiously!
             var peekX = _peekWallSide < 0
                 ? -Size * 0.28
                 : ctx.OverlayWidth - Size * 0.72;
@@ -433,21 +433,41 @@ namespace MyCodingPet.Desktop.Agents
             _dir = -_peekWallSide;
             targetWallAngle = _peekWallSide < 0 ? 28.0 : -28.0;
 
+            var startledByCursor = false;
+            if (ctx.HasCursorPos)
+            {
+                var cdx = ctx.MouseX - CenterX;
+                var cdy = ctx.MouseY - (_ry + Size * 0.45);
+                var distSq = cdx * cdx + cdy * cdy;
+                _sprite.SetGazeTarget(
+                    PetMotionMath.Clamp((cdx / 140.0) * (_visualFlipX >= 0 ? 1.0 : -1.0), -1.0, 1.0),
+                    PetMotionMath.Clamp(cdy / 120.0, -1.0, 1.0));
+                if (distSq < 92.0 * 92.0)
+                {
+                    startledByCursor = true;
+                }
+            }
+
             _walkPhase += ctx.Dt * 0.8 * _tempoScale;
             _hop.Y = Math.Sin((ctx.Now + _phaseSeed) * 3.2) * 1.8;
             _sprite.SetAirborneFactor(0);
             _sprite.StepMotion(_walkPhase, ctx.Dt, 0.0, 1.4, airborne: false);
 
-            if (ctx.Now >= _peekUntilSec)
+            if (startledByCursor || ctx.Now >= _peekUntilSec)
             {
                 _rx = _peekWallSide < 0 ? minX : maxX;
                 _mode = Mode.Wander;
                 _dir = -_peekWallSide;
-                _smallHopRemaining = 0.24;
-                _squashYSpring.Impulse(-3.4);
+                _smallHopRemaining = startledByCursor ? 0.30 : 0.24;
+                _squashYSpring.Impulse(startledByCursor ? -4.8 : -3.4);
                 _sprite.ClearBadge();
-                _sprite.SetExpression(PetExpression.Happy);
-                _reactRemaining = 0.9;
+                _sprite.SetExpression(startledByCursor ? PetExpression.Shy : PetExpression.Happy);
+                _reactRemaining = startledByCursor ? 1.3 : 0.9;
+                if (startledByCursor && !DesktopPetStore.State.FocusShieldEnabled)
+                {
+                    _particles.EmitSparkles(CenterX, _ry + Size * 0.25, 3);
+                    if (IsLeader) ShowBubble("Eh! Ketahuan ngintip! 🙈");
+                }
             }
 
             return 0.0;

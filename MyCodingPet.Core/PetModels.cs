@@ -587,7 +587,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 10;
+        public const int CurrentSchemaVersion = 11;
 
         public PetState()
         {
@@ -706,6 +706,10 @@ namespace MyCodingPet.Services
             AiEndpointUrl = "http://localhost:11434/v1/chat/completions";
             AiModelName = "llama3.2";
             AiApiKey = string.Empty;
+
+            DesktopWeatherMode = (int)Services.DesktopWeatherMode.Off;
+            DesktopWeatherCityId = "jakarta";
+            DesktopAutoBatterySaver = true;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -817,6 +821,11 @@ namespace MyCodingPet.Services
         [DataMember] public string AiEndpointUrl { get; set; } = "http://localhost:11434/v1/chat/completions";
         [DataMember] public string AiModelName { get; set; } = "llama3.2";
         [DataMember] public string AiApiKey { get; set; } = string.Empty;
+
+        // v4.0-M4.5: Opt-in Desktop Weather (default Off, manual city preset) & Auto Battery Saver
+        [DataMember] public int DesktopWeatherMode { get; set; } = (int)Services.DesktopWeatherMode.Off;
+        [DataMember] public string DesktopWeatherCityId { get; set; } = "jakarta";
+        [DataMember] public bool DesktopAutoBatterySaver { get; set; } = true;
 
         public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
@@ -1276,6 +1285,12 @@ namespace MyCodingPet.Services
                 ? "llama3.2"
                 : AiModelName!.Trim();
             AiApiKey = (AiApiKey ?? string.Empty).Trim();
+
+            if (!Enum.IsDefined(typeof(DesktopWeatherMode), DesktopWeatherMode))
+            {
+                DesktopWeatherMode = (int)Services.DesktopWeatherMode.Off;
+            }
+            DesktopWeatherCityId = DesktopWeatherLogic.GetCityById(DesktopWeatherCityId).Id;
 
             if (DesktopWatchedGitRepos != null && DesktopWatchedGitRepos.Count > 0)
             {

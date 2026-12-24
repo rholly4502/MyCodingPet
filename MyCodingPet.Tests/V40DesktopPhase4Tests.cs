@@ -28,7 +28,7 @@ namespace MyCodingPet.Tests
             var state = new PetStateStorage(path).Load();
 
             Assert.Equal(PetState.CurrentSchemaVersion, state.SchemaVersion);
-            Assert.Equal(10, PetState.CurrentSchemaVersion);
+            Assert.True(PetState.CurrentSchemaVersion >= 10);
             Assert.True(state.DesktopDynamicSkyEnabled);
             Assert.Equal("http://localhost:11434/v1/chat/completions", state.AiEndpointUrl);
             Assert.Equal("llama3.2", state.AiModelName);

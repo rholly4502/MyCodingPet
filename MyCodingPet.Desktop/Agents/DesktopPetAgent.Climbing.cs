@@ -462,14 +462,39 @@ namespace MyCodingPet.Desktop.Agents
             }
         }
 
+        private bool _rainUmbrellaActive;
+
+        private void SyncRainUmbrella(bool shouldCarryUmbrella)
+        {
+            if (_gliderCanopyActive)
+            {
+                _rainUmbrellaActive = false;
+                return;
+            }
+
+            if (shouldCarryUmbrella && !_rainUmbrellaActive)
+            {
+                _rainUmbrellaActive = true;
+                _gliderLayer.SetDeployed(true, PetGlider.CozyUmbrella);
+            }
+            else if (!shouldCarryUmbrella && _rainUmbrellaActive)
+            {
+                _rainUmbrellaActive = false;
+                _gliderLayer.SetDeployed(false, PetGlider.CozyUmbrella);
+            }
+        }
+
         private double StepGliding(
             double now,
             double dt,
             double overlayWidth,
             double floorY,
+            double windDriftPxPerSec,
+            bool isRaining,
             out double gliderSwayDeg)
         {
             _glideElapsedSec += dt;
+            _rainUmbrellaActive = false;
 
             WallClimbGlideMath.StepGlideKinematics(
                 _fallVx,
@@ -491,7 +516,8 @@ namespace MyCodingPet.Desktop.Agents
                 _sprite.SetExpression(PetExpression.Happy);
             }
 
-            _rx += horizVx * dt;
+            var effectiveHorizVx = horizVx + (_gliderCanopyActive ? windDriftPxPerSec : windDriftPxPerSec * 0.25);
+            _rx += effectiveHorizVx * dt;
             _ry += _fallVy * dt;
 
             var minX = EdgeMargin;
@@ -514,9 +540,9 @@ namespace MyCodingPet.Desktop.Agents
             }
 
             // Gently look in the direction of horizontal float sway
-            if (Math.Abs(horizVx) > 22.0)
+            if (Math.Abs(effectiveHorizVx) > 22.0)
             {
-                _dir = horizVx >= 0 ? 1.0 : -1.0;
+                _dir = effectiveHorizVx >= 0 ? 1.0 : -1.0;
             }
 
             // Soft glider-themed ambient particles while floating down
@@ -537,7 +563,8 @@ namespace MyCodingPet.Desktop.Agents
             _sprite.StepMotion(_walkPhase, dt, 0.25, 1.7, airborne: true);
             if (_trickRemaining <= 0) _sprite.AnimateRays((now + _phaseSeed) * 115.0);
 
-            gliderSwayDeg = tiltDeg * 0.85;
+            var windBankDeg = PetMotionMath.Clamp(windDriftPxPerSec * 0.22, -12.0, 12.0);
+            gliderSwayDeg = tiltDeg * 0.85 + windBankDeg;
 
             if (newBottom >= floorY)
             {
@@ -558,7 +585,14 @@ namespace MyCodingPet.Desktop.Agents
 
                 if (!DesktopPetStore.State.FocusShieldEnabled)
                 {
-                    _particles.EmitDust(CenterX, _ry + Size - 5.0, 4);
+                    if (isRaining)
+                    {
+                        _particles.EmitWaterSplash(CenterX, _ry + Size - 5.0, 5);
+                    }
+                    else
+                    {
+                        _particles.EmitDust(CenterX, _ry + Size - 5.0, 4);
+                    }
                     _particles.EmitSparkles(CenterX, _ry + Size * 0.3, 4);
                 }
 
@@ -585,7 +619,7 @@ namespace MyCodingPet.Desktop.Agents
                 return 0.0;
             }
 
-            return tiltDeg;
+            return tiltDeg + windBankDeg * 0.35;
         }
 
         private void EmitGlideTrailParticle()

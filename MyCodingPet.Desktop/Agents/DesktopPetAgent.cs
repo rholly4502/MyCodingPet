@@ -672,6 +672,18 @@ namespace MyCodingPet.Desktop.Agents
             _sprite.ImpulseSecondary(95.0, 0);
         }
 
+        public void SocialContagiousYawn(bool isInitiator)
+        {
+            _sprite.SetExpression(PetExpression.Sleepy);
+            _sprite.SetBadge("🥱", Color.FromRgb(137, 180, 250));
+            _reactRemaining = isInitiator ? 1.8 : 2.1;
+            _squashYSpring.Impulse(isInitiator ? 2.6 : 2.2);
+            if (isInitiator && IsLeader)
+            {
+                ShowBubble("Hoaam~ udah malam nih 🥱💤");
+            }
+        }
+
         public void StartTagChase(double awayDir)
         {
             _dir = awayDir;
@@ -981,7 +993,14 @@ namespace MyCodingPet.Desktop.Agents
                         targetTilt = StepWallPerched(now, dt, overlayWidth, out targetWallAngle);
                         break;
                     case Mode.Gliding:
-                        targetTilt = StepGliding(now, dt, overlayWidth, floorY, out gliderSwayDeg);
+                        targetTilt = StepGliding(
+                            now,
+                            dt,
+                            overlayWidth,
+                            floorY,
+                            ctx.WindDriftPxPerSec,
+                            ctx.WeatherVisual == ActiveWeatherVisual.Rain || ctx.WeatherVisual == ActiveWeatherVisual.Storm,
+                            out gliderSwayDeg);
                         break;
                     case Mode.WindowSideClimbing:
                         targetTilt = StepWindowSideClimbing(in ctx, out targetWallAngle);
@@ -1000,11 +1019,20 @@ namespace MyCodingPet.Desktop.Agents
 
             targetTilt += awarenessTilt;
 
+            // Carry a cozy mini umbrella when casually walking in desktop rain/storm!
+            var isRaining = ctx.WeatherVisual == ActiveWeatherVisual.Rain || ctx.WeatherVisual == ActiveWeatherVisual.Storm;
+            var carryRainUmbrella = isRaining &&
+                _mode == Mode.Wander &&
+                !DesktopPetStore.State.FocusShieldEnabled &&
+                !ctx.ReducedMotion;
+            SyncRainUmbrella(carryRainUmbrella);
+
             // Smooth spring-damped wall rotation (0 deg upright, +-84 deg wall climb, +-180 deg ceiling crawl, +-28 deg peek)
             _wallRotate.Angle = _wallAngleSpring.Step(targetWallAngle, 165.0, 18.0, dt);
 
-            // Step glider parachute canopy animation
-            _gliderLayer.Step(now, dt, gliderSwayDeg);
+            // Step glider parachute canopy / rain umbrella animation
+            var canopySway = _rainUmbrellaActive ? targetTilt * 0.45 : gliderSwayDeg;
+            _gliderLayer.Step(now, dt, canopySway);
 
             // Volty thunder shake override or spring-damped tilt
             if (_voltyShakeRemaining > 0)
@@ -1364,10 +1392,19 @@ namespace MyCodingPet.Desktop.Agents
                 _particles.EmitDust(CenterX, _ry + Size - 6.0, 3);
             }
 
-            if (now >= _nextDustEmitSec && !DesktopPetStore.State.LowPowerMode)
+            if (now >= _nextDustEmitSec && !DesktopPetStore.State.LowPowerMode && !DesktopPetStore.State.FocusShieldEnabled)
             {
-                _nextDustEmitSec = now + 0.14;
-                _particles.EmitDust(_rx + (_dir > 0 ? 6.0 : Size - 6.0), _ry + Size - 6.0, 1);
+                _nextDustEmitSec = now + 0.16;
+                var trailX = _rx + (_dir > 0 ? 6.0 : Size - 6.0);
+                var trailY = _ry + Size - 8.0;
+                if (_rng.Next(2) == 0)
+                {
+                    _particles.EmitPawPrint(trailX, trailY);
+                }
+                else
+                {
+                    _particles.EmitDust(trailX, trailY + 2.0, 1);
+                }
             }
 
             _walkPhase += dt * 1.9 * _tempoScale;

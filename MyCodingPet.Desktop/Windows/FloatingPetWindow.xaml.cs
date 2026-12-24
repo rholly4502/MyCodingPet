@@ -100,7 +100,9 @@ namespace MyCodingPet.Desktop.Windows
         private double _throttleAccumulator;
         private int _appliedSize = -1;
 
-        // Cached raw Win32 cursor coordinates so PointFromScreen is skipped when stationary
+        // Cached raw Win32 cursor coordinates & DPI transform so PresentationSource/PointFromScreen is skipped
+        private bool _hasCachedDpiTransform;
+        private Matrix _cachedTransformFromDevice = Matrix.Identity;
         private bool _hasRawCursor;
         private int _lastRawCursorX;
         private int _lastRawCursorY;
@@ -294,8 +296,29 @@ namespace MyCodingPet.Desktop.Windows
             base.OnDpiChanged(oldDpi, newDpi);
             if (_isClosed) return;
             _hasRawCursor = false;
+            _hasCachedDpiTransform = false;
             SyncWorkAreaBounds();
             ClampAgentsAndBallToBounds();
+        }
+
+        private bool TryGetTransformFromDevice(out Matrix transform)
+        {
+            if (_hasCachedDpiTransform)
+            {
+                transform = _cachedTransformFromDevice;
+                return true;
+            }
+
+            if (PresentationSource.FromVisual(this)?.CompositionTarget is { } compositionTarget)
+            {
+                _cachedTransformFromDevice = compositionTarget.TransformFromDevice;
+                _hasCachedDpiTransform = true;
+                transform = _cachedTransformFromDevice;
+                return true;
+            }
+
+            transform = Matrix.Identity;
+            return false;
         }
 
         protected override void OnClosed(EventArgs e)
@@ -389,6 +412,8 @@ namespace MyCodingPet.Desktop.Windows
             if (PresentationSource.FromVisual(this)?.CompositionTarget is { } compositionTarget)
             {
                 var transform = compositionTarget.TransformFromDevice;
+                _cachedTransformFromDevice = transform;
+                _hasCachedDpiTransform = true;
                 var topLeft = transform.Transform(new Point(area.Left, area.Top));
                 var bottomRight = transform.Transform(new Point(area.Right, area.Bottom));
                 var dipWidth = Math.Max(200.0, bottomRight.X - topLeft.X);
@@ -483,6 +508,7 @@ namespace MyCodingPet.Desktop.Windows
                 }
 
                 _hasRawCursor = false;
+                _hasCachedDpiTransform = false;
                 SyncWorkAreaBounds();
                 ClampAgentsAndBallToBounds();
             }));
@@ -770,22 +796,17 @@ namespace MyCodingPet.Desktop.Windows
                 }
             }
 
-            if (allSleeping && !_particles.HasActiveParticles)
-            {
-                return 0.16;
-            }
+            var state = DesktopPetStore.State;
+            var onBattery = state.DesktopAutoBatterySaver && DesktopAwarenessService.IsRunningOnBattery;
+            var isQuietOrCalm = state.FocusShieldEnabled || DesktopPetStore.IsQuietFocus;
 
-            if (!SystemParameters.ClientAreaAnimation)
-            {
-                return 0.06;
-            }
-
-            if (DesktopPetStore.State.LowPowerMode)
-            {
-                return 0.04;
-            }
-
-            return 0.0;
+            return DesktopWeatherLogic.ComputeAdaptiveFrameIntervalSeconds(
+                allSleeping: allSleeping,
+                hasActiveParticles: _particles.HasActiveParticles,
+                reducedMotion: !SystemParameters.ClientAreaAnimation,
+                lowPowerMode: state.LowPowerMode,
+                isQuietOrCalm: isQuietOrCalm,
+                onBattery: onBattery);
         }
 
         private void UpdateGlobalCursorPosition(double now)
@@ -798,28 +819,23 @@ namespace MyCodingPet.Desktop.Windows
                 return;
             }
 
-            if (PresentationSource.FromVisual(this) == null) return;
+            if (!TryGetTransformFromDevice(out var transform)) return;
 
             _lastRawCursorX = pt.X;
             _lastRawCursorY = pt.Y;
             _hasRawCursor = true;
 
-            try
+            var dip = transform.Transform(new Point(pt.X, pt.Y));
+            var localX = dip.X - Left;
+            var localY = dip.Y - Top;
+            var dx = localX - _lastMouseX;
+            var dy = localY - _lastMouseY;
+            if (!_hasCursorPosition || (dx * dx + dy * dy) > 4.0)
             {
-                var local = PointFromScreen(new Point(pt.X, pt.Y));
-                var dx = local.X - _lastMouseX;
-                var dy = local.Y - _lastMouseY;
-                if (!_hasCursorPosition || (dx * dx + dy * dy) > 2.25)
-                {
-                    _lastMouseX = local.X;
-                    _lastMouseY = local.Y;
-                    _lastMouseMoveSec = now;
-                    _hasCursorPosition = true;
-                }
-            }
-            catch
-            {
-                // Visual may be detaching during monitor/display change
+                _lastMouseX = localX;
+                _lastMouseY = localY;
+                _lastMouseMoveSec = now;
+                _hasCursorPosition = true;
             }
         }
 
@@ -916,13 +932,12 @@ namespace MyCodingPet.Desktop.Windows
                     return;
                 }
 
-                if (PresentationSource.FromVisual(this)?.CompositionTarget is not { } ct)
+                if (!TryGetTransformFromDevice(out var t))
                 {
                     _hasWindowPerch = false;
                     return;
                 }
 
-                var t = ct.TransformFromDevice;
                 var tl = t.Transform(new Point(rect.Left, rect.Top));
                 var br = t.Transform(new Point(rect.Right, rect.Bottom));
 
@@ -1048,6 +1063,7 @@ namespace MyCodingPet.Desktop.Windows
             var snackCenterY = _snackY + DesktopSnackDiameter * 0.5;
 
             var aware = DesktopAwarenessService.Current;
+            StepDesktopWeather(now, overlayWidth, floorY, reducedMotion, out var weatherVisual, out var windDrift);
 
             for (var i = 0; i < _agents.Count; i++)
             {
@@ -1099,7 +1115,9 @@ namespace MyCodingPet.Desktop.Windows
                     isMusicPlaying: aware.IsMusicPlaying,
                     typingIntensity: aware.TypingIntensity,
                     flowLevel: aware.FlowLevel,
-                    appCategory: aware.AppCategory);
+                    appCategory: aware.AppCategory,
+                    weatherVisual: weatherVisual,
+                    windDriftPxPerSec: windDrift);
 
                 agent.Step(in frameCtx);
             }
@@ -1130,6 +1148,9 @@ namespace MyCodingPet.Desktop.Windows
 
         private void CheckSocialGreet(double now)
         {
+            var hour = DateTime.Now.Hour;
+            var isLateNight = hour >= 22 || hour < 5;
+
             for (var i = 0; i < _agents.Count; i++)
             {
                 var a = _agents[i];
@@ -1145,6 +1166,16 @@ namespace MyCodingPet.Desktop.Windows
                     {
                         var midX = (a.CenterX + b.CenterX) * 0.5;
                         var topY = Math.Min(a.Top, b.Top);
+
+                        if (isLateNight && _rng.NextDouble() < 0.35)
+                        {
+                            a.SocialContagiousYawn(isInitiator: true);
+                            b.SocialContagiousYawn(isInitiator: false);
+                            _particles.EmitSleepZ(midX, topY);
+                            _nextGreetAtSec = now + 14.0;
+                            return;
+                        }
+
                         var roll = _rng.Next(0, 3);
 
                         if (roll == 0)

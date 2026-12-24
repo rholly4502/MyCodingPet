@@ -67,15 +67,19 @@ namespace MyCodingPet.Desktop.Windows
                 DynamicSkyOverlay.Opacity = 0.90;
             }
 
+            var weatherSnap = DesktopWeatherService.GetCurrentSnapshot();
+            var weatherTag = weatherSnap.Mode != DesktopWeatherMode.Off && weatherSnap.Visual != ActiveWeatherVisual.None
+                ? $" · {DesktopWeatherLogic.VisualSummaryLabel(weatherSnap.Visual, weatherSnap.TemperatureC)}"
+                : string.Empty;
             var ambienceTag = ambience switch
             {
-                FocusAmbienceMode.SoftRain => " · 🌧 Hujan",
+                FocusAmbienceMode.SoftRain when weatherSnap.Mode == DesktopWeatherMode.Off => " · 🌧 Hujan",
                 FocusAmbienceMode.CozyFireplace => " · 🔥 Perapian",
                 FocusAmbienceMode.SoftLoFiHum => " · 🌙 Lo-Fi",
                 FocusAmbienceMode.BrownNoise => " · 🌊 Ombak",
                 _ => string.Empty,
             };
-            StageWeatherBadgeText.Text = RoomWeatherAndUpdateLogic.TimeOfDayLabel(slot) + ambienceTag;
+            StageWeatherBadgeText.Text = RoomWeatherAndUpdateLogic.TimeOfDayLabel(slot) + weatherTag + ambienceTag;
             StageWeatherBadge.Visibility = Visibility.Visible;
         }
 
@@ -94,24 +98,47 @@ namespace MyCodingPet.Desktop.Windows
                 DynamicSkyOverlay.Opacity = 0.78 + Math.Sin(now * 6.5) * 0.14;
             }
 
-            // Visual weather particles synced with active Focus Ambience
+            // Visual weather particles synced with Desktop Weather or Focus Ambience
             if (state.DesktopDynamicSkyEnabled &&
                 !state.LowPowerMode &&
                 !state.FocusShieldEnabled &&
                 now >= _nextWeatherParticleSec)
             {
+                var weather = DesktopWeatherService.GetCurrentSnapshot();
                 var amb = FocusAmbienceService.Mode;
-                if (amb == FocusAmbienceMode.SoftRain)
+                var rx = 18.0 + _rng.NextDouble() * Math.Max(40.0, _stageWidth - 36.0);
+
+                if (weather.Visual == ActiveWeatherVisual.Rain || weather.Visual == ActiveWeatherVisual.Storm || amb == FocusAmbienceMode.SoftRain)
                 {
-                    _nextWeatherParticleSec = now + 0.24;
-                    var rx = 18.0 + _rng.NextDouble() * Math.Max(40.0, _stageWidth - 36.0);
-                    _particles.EmitBubbles(rx, 14.0, 1);
+                    _nextWeatherParticleSec = now + 0.22;
+                    _particles.EmitRainDrop(rx, 8.0, windVx: -22.0);
+                }
+                else if (weather.Visual == ActiveWeatherVisual.Snow)
+                {
+                    _nextWeatherParticleSec = now + 0.36;
+                    _particles.EmitSnowflake(rx, 8.0, windVx: 8.0);
+                }
+                else if (weather.Visual == ActiveWeatherVisual.Sakura)
+                {
+                    _nextWeatherParticleSec = now + 0.40;
+                    _particles.EmitSakuraPetal(rx, 8.0, windVx: 14.0);
+                }
+                else if (weather.Visual == ActiveWeatherVisual.Autumn)
+                {
+                    _nextWeatherParticleSec = now + 0.42;
+                    _particles.EmitAutumnLeaf(rx, 8.0, windVx: 16.0);
                 }
                 else if (amb == FocusAmbienceMode.CozyFireplace)
                 {
                     _nextWeatherParticleSec = now + 0.55;
                     var fx = 30.0 + _rng.NextDouble() * Math.Max(40.0, _stageWidth - 60.0);
                     _particles.EmitSparkles(fx, 132.0, 1);
+                }
+                else if (RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night)
+                {
+                    // Occasional serene shooting star on clear night sky
+                    _nextWeatherParticleSec = now + 11.0 + _rng.NextDouble() * 14.0;
+                    _particles.EmitShootingStar(Math.Max(80.0, _stageWidth - 28.0), 14.0 + _rng.NextDouble() * 24.0);
                 }
                 else
                 {
@@ -247,6 +274,55 @@ namespace MyCodingPet.Desktop.Windows
                 CheckUpdateButton.Content = $"🔄 Update (v{DesktopUpdateService.CurrentVersion})";
             }
             SetSpeech(message);
+        }
+
+        private void WeatherModeButton_Click(object sender, RoutedEventArgs e)
+        {
+            var cur = (DesktopWeatherMode)DesktopPetStore.State.DesktopWeatherMode;
+            var next = DesktopWeatherLogic.NextWeatherMode(cur);
+            DesktopPetStore.Mutate(s => s.DesktopWeatherMode = (int)next);
+
+            if (next == DesktopWeatherMode.LiveCity)
+            {
+                DesktopWeatherService.ForceRefreshLiveCity();
+                var city = DesktopWeatherLogic.GetCityById(DesktopPetStore.State.DesktopWeatherCityId);
+                SetSpeech($"🌍 Cuaca Kota ON ({city.DisplayName}) — tanpa GPS, hemat koneksi (cache 30 menit)!");
+            }
+            else if (next == DesktopWeatherMode.Off)
+            {
+                SetSpeech("🌤 Cuaca Desktop: OFF (0 koneksi jaringan & hemat daya).");
+            }
+            else
+            {
+                SetSpeech($"🌦️ Cuaca Desktop: {DesktopWeatherLogic.ModeEmoji(next)} {DesktopWeatherLogic.ModeShortLabel(next)} (Offline preset!).");
+            }
+
+            RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
+        }
+
+        private void WeatherCityButton_Click(object sender, RoutedEventArgs e)
+        {
+            var nextId = DesktopWeatherLogic.NextCityId(DesktopPetStore.State.DesktopWeatherCityId);
+            DesktopPetStore.Mutate(s => s.DesktopWeatherCityId = nextId);
+            var city = DesktopWeatherLogic.GetCityById(nextId);
+
+            if ((DesktopWeatherMode)DesktopPetStore.State.DesktopWeatherMode == DesktopWeatherMode.LiveCity)
+            {
+                DesktopWeatherService.ForceRefreshLiveCity();
+                SetSpeech($"📍 Wilayah cuaca diubah ke {city.DisplayName} — memuat cuaca terbaru...");
+            }
+            else
+            {
+                SetSpeech($"📍 Wilayah cuaca diset ke {city.DisplayName} (aktif saat mode 🌍 Kota dipilih).");
+            }
+        }
+
+        private void BatterySaverButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopAutoBatterySaver = !s.DesktopAutoBatterySaver);
+            SetSpeech(DesktopPetStore.State.DesktopAutoBatterySaver
+                ? "🔋 Auto Hemat Baterai ON: otomatis 30 FPS saat laptop tidak dicas (default cap 60 FPS)."
+                : "🔋 Auto Hemat Baterai OFF (tetap cap 60 FPS yang ringan).");
         }
     }
 }
