@@ -255,6 +255,78 @@ namespace MyCodingPet.Desktop.Services
             return leveled;
         }
 
+        private static DateTime _lastGlideRewardUtc = DateTime.MinValue;
+
+        public static void RecordWallClimb()
+        {
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                s.TotalWallClimbs++;
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+            NotifyAnnouncements(announcements);
+        }
+
+        public static bool RecordGlideLanded(out bool rewarded)
+        {
+            var leveled = false;
+            var didReward = false;
+            var announcements = new List<string>();
+            var utcNow = Clock.UtcNow;
+            var canReward = (utcNow - _lastGlideRewardUtc).TotalSeconds >= 20.0;
+
+            Mutate(s =>
+            {
+                s.TotalGlides++;
+                if (canReward)
+                {
+                    _lastGlideRewardUtc = utcNow;
+                    didReward = true;
+                    s.Happiness += 4;
+                    s.Coins += 3;
+                    s.RecordDailyActivity(Clock.Now, 1);
+                    leveled = s.AddXp(6);
+                }
+                announcements.AddRange(EvaluateProgression(s, ref leveled));
+            });
+
+            rewarded = didReward;
+            NotifyAnnouncements(announcements);
+            return leveled;
+        }
+
+        public static bool TryBuyOrSelectGlider(PetGlider glider, out string feedback)
+        {
+            var msg = string.Empty;
+            var changed = false;
+            Mutate(s =>
+            {
+                if (PetGliderCatalog.IsUnlocked(glider, s))
+                {
+                    s.SelectedGlider = (int)glider;
+                    msg = $"🪂 Glider aktif: {PetGliderCatalog.Label(glider)}!";
+                    changed = true;
+                }
+                else
+                {
+                    var price = PetGliderCatalog.PriceCoins(glider);
+                    if (PetGliderCatalog.TryBuyGlider(glider, s))
+                    {
+                        msg = $"🎉 Berhasil beli & pakai {PetGliderCatalog.Label(glider)} ({price} 🪙)!";
+                        changed = true;
+                    }
+                    else
+                    {
+                        msg = $"Koin belum cukup untuk {PetGliderCatalog.Label(glider)} (butuh {price} 🪙, punya {s.Coins} 🪙).";
+                    }
+                }
+            });
+            feedback = msg;
+            return changed;
+        }
+
         public static bool TryBuyOrToggleDecor(RoomDecor decor, out string feedback)
         {
             var msg = string.Empty;

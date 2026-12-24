@@ -1599,6 +1599,45 @@ namespace MyCodingPet.Desktop.Windows
             FocusAmbienceService.SetVolumePercent(pct);
         }
 
+        private void WallClimbNowButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopAppHost.TriggerWallClimb();
+            SetSpeech("🧗 Pet meluncur ke tepi monitor untuk memanjat lalu melayang turun! 🪂");
+        }
+
+        private void WallClimbToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopWallClimbEnabled = !s.DesktopWallClimbEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopWallClimbEnabled
+                ? "🧗 Panjat Layar ON: pet bisa memanjat tepi kiri/kanan monitor lalu melayang turun!"
+                : "🧗 Panjat Layar OFF: pet tetap berjalan santai di bawah.");
+        }
+
+        private void GliderShopButton_Click(object sender, RoutedEventArgs e)
+        {
+            var state = DesktopPetStore.State;
+            var nextLocked = PetGliderCatalog.NextLockedBuyableGlider(state);
+            if (nextLocked.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextLocked.Value))
+            {
+                if (DesktopPetStore.TryBuyOrSelectGlider(nextLocked.Value, out var buyMsg))
+                {
+                    DesktopSoundService.PlayCoin();
+                    _particles.EmitSparkles(_petX + 38, 72, 6);
+                }
+                SetSpeech(buyMsg);
+                return;
+            }
+
+            var current = (PetGlider)state.SelectedGlider;
+            var nextUnlocked = PetGliderCatalog.NextUnlockedGlider(current, state);
+            DesktopPetStore.TryBuyOrSelectGlider(nextUnlocked, out var msg);
+            if (nextLocked.HasValue)
+            {
+                msg += $" (Buka berikutnya: {PetGliderCatalog.Emoji(nextLocked.Value)} {PetGliderCatalog.UnlockHint(nextLocked.Value)} / {PetGliderCatalog.PriceCoins(nextLocked.Value)}🪙)";
+            }
+            SetSpeech(msg);
+        }
+
         private void WindowPerchButton_Click(object sender, RoutedEventArgs e)
         {
             DesktopPetStore.Mutate(s => s.DesktopWindowPerchEnabled = !s.DesktopWindowPerchEnabled);
@@ -2221,6 +2260,18 @@ namespace MyCodingPet.Desktop.Windows
             DecorCandleProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.AromaCandle, state) ? Visibility.Visible : Visibility.Collapsed;
             DecorAquariumProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.MiniAquarium, state) ? Visibility.Visible : Visibility.Collapsed;
             DecorGuitarProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.CornerGuitar, state) ? Visibility.Visible : Visibility.Collapsed;
+
+            WallClimbToggleButton.Content = state.DesktopWallClimbEnabled ? "🧗 Panjat: ON" : "🧗 Panjat: OFF";
+            var nextGlider = PetGliderCatalog.NextLockedBuyableGlider(state);
+            if (nextGlider.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextGlider.Value))
+            {
+                GliderShopButton.Content = $"🪂 Beli {PetGliderCatalog.Emoji(nextGlider.Value)} ({PetGliderCatalog.PriceCoins(nextGlider.Value)}🪙)";
+            }
+            else
+            {
+                var curGlider = (PetGlider)state.SelectedGlider;
+                GliderShopButton.Content = $"🪂 {PetGliderCatalog.Emoji(curGlider)} Glider";
+            }
 
             WindowPerchButton.Content = state.DesktopWindowPerchEnabled ? "🪟 Window: ON" : "🪟 Window: OFF";
             FullscreenHideButton.Content = state.DesktopHideInFullscreen ? "🎬 Fullscr: ON" : "🎬 Fullscr: OFF";

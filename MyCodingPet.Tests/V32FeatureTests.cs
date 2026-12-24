@@ -27,7 +27,7 @@ namespace MyCodingPet.Tests
             File.WriteAllText(path, "{\"SchemaVersion\":5,\"Level\":4,\"Coins\":120,\"TotalFocusMinutes\":75}");
             var state = new PetStateStorage(path).Load();
 
-            Assert.Equal(6, state.SchemaVersion);
+            Assert.Equal(PetState.CurrentSchemaVersion, state.SchemaVersion);
             Assert.Equal(4, state.Level);
             Assert.Equal(120, state.Coins);
             Assert.Equal(75, state.TotalFocusMinutes);

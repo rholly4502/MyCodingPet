@@ -722,6 +722,16 @@
                                 Style="{StaticResource ActionButtonStyle}"
                                 ToolTip="Lempar bola tenis di atas taskbar desktop untuk dikejar party!"
                                 Click="DesktopBallButton_Click" />
+                        <Button x:Name="WallClimbNowButton"
+                                Content="🧗 Panjat &amp; Melayang!"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Suruh pet memanjat tepi layar monitor lalu lompat melayang turun dengan glider!"
+                                Click="WallClimbNowButton_Click" />
+                        <Button x:Name="GliderShopButton"
+                                Content="🪂 Glider: Auto"
+                                Style="{StaticResource ActionButtonStyle}"
+                                ToolTip="Beli atau ganti parasut/glider pet saat melayang turun"
+                                Click="GliderShopButton_Click" />
                         <Button x:Name="StartupButton"
                                 Content="🚀 Startup: OFF"
                                 Style="{StaticResource ActionButtonStyle}"
@@ -743,7 +753,8 @@
                         <Slider x:Name="AmbienceVolumeSlider" Grid.Column="1" Minimum="5" Maximum="100" Value="22" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="AmbienceVolumeSlider_ValueChanged" />
                         <TextBlock x:Name="AmbienceVolumeText" Grid.Column="2" Text="22%" FontSize="10" Foreground="#CDD6F4" HorizontalAlignment="Right" VerticalAlignment="Center" />
                     </Grid>
-                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                        <Button x:Name="WallClimbToggleButton" Content="🧗 Panjat: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Izinkan pet memanjat tepi kiri/kanan monitor &amp; melayang turun secara otomatis" Click="WallClimbToggleButton_Click" />
                         <Button x:Name="WindowPerchButton" Content="🪟 Window: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Pet leader duduk di atas titlebar jendela aktif (Chrome, VS Code, dll.)" Click="WindowPerchButton_Click" />
                         <Button x:Name="FullscreenHideButton" Content="🎬 Fullscr: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Otomatis sembunyikan pet saat fullscreen video / presentasi / game" Click="FullscreenHideButton_Click" />
                         <Button x:Name="IdlePauseButton" Content="💤 Idle: 5m" Style="{StaticResource ActionButtonStyle}" ToolTip="Privacy-safe GetLastInputInfo: otomatis pause fokus jika idle (OFF / 5m / 10m)" Click="IdlePauseButton_Click" />

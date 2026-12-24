@@ -411,6 +411,170 @@ namespace MyCodingPet.Services
         }
     }
 
+    public enum PetGlider
+    {
+        Auto = 0,
+        LeafParachute = 1,
+        CozyUmbrella = 2,
+        PartyBalloons = 3,
+        MiniJetpack = 4,
+        StarWings = 5,
+    }
+
+    public static class PetGliderCatalog
+    {
+        public static readonly PetGlider[] All = (PetGlider[])Enum.GetValues(typeof(PetGlider));
+
+        public static string Emoji(PetGlider glider) => glider switch
+        {
+            PetGlider.Auto => "✨",
+            PetGlider.LeafParachute => "🍃",
+            PetGlider.CozyUmbrella => "☂️",
+            PetGlider.PartyBalloons => "🎈",
+            PetGlider.MiniJetpack => "🚀",
+            PetGlider.StarWings => "🪽",
+            _ => "🪂",
+        };
+
+        public static string Label(PetGlider glider) => glider switch
+        {
+            PetGlider.Auto => "✨ Auto (Khas Spesies)",
+            PetGlider.LeafParachute => "🍃 Parasut Daun",
+            PetGlider.CozyUmbrella => "☂️ Payung Cozy",
+            PetGlider.PartyBalloons => "🎈 Balon Pesta",
+            PetGlider.MiniJetpack => "🚀 Mini Jetpack",
+            PetGlider.StarWings => "🪽 Sayap Bintang",
+            _ => "✨ Auto",
+        };
+
+        public static string UnlockHint(PetGlider glider) => glider switch
+        {
+            PetGlider.Auto => "Gratis",
+            PetGlider.LeafParachute => "Lv 1",
+            PetGlider.CozyUmbrella => "Lv 2",
+            PetGlider.PartyBalloons => "Lv 3",
+            PetGlider.MiniJetpack => "Lv 5",
+            PetGlider.StarWings => "Lv 7",
+            _ => "Lv 1",
+        };
+
+        public static int PriceCoins(PetGlider glider) => glider switch
+        {
+            PetGlider.CozyUmbrella => 35,
+            PetGlider.PartyBalloons => 55,
+            PetGlider.MiniJetpack => 90,
+            PetGlider.StarWings => 130,
+            _ => 0,
+        };
+
+        public static bool IsUnlocked(PetGlider glider, PetState state)
+        {
+            if (state.PurchasedGliders != null && state.PurchasedGliders.Contains((int)glider))
+            {
+                return true;
+            }
+
+            return glider switch
+            {
+                PetGlider.Auto => true,
+                PetGlider.LeafParachute => true,
+                PetGlider.CozyUmbrella => state.Level >= 2,
+                PetGlider.PartyBalloons => state.Level >= 3,
+                PetGlider.MiniJetpack => state.Level >= 5,
+                PetGlider.StarWings => state.Level >= 7,
+                _ => false,
+            };
+        }
+
+        public static int CountUnlocked(PetState state)
+        {
+            var count = 0;
+            for (var i = 0; i < All.Length; i++)
+            {
+                var g = All[i];
+                if (g != PetGlider.Auto && IsUnlocked(g, state))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        public static PetGlider? NextLockedBuyableGlider(PetState state)
+        {
+            for (var i = 0; i < All.Length; i++)
+            {
+                var g = All[i];
+                if (!IsUnlocked(g, state) && PriceCoins(g) > 0)
+                {
+                    return g;
+                }
+            }
+            return null;
+        }
+
+        public static bool TryBuyGlider(PetGlider glider, PetState state)
+        {
+            if (IsUnlocked(glider, state))
+            {
+                return false;
+            }
+
+            var price = PriceCoins(glider);
+            if (price <= 0 || state.Coins < price)
+            {
+                return false;
+            }
+
+            state.Coins -= price;
+            state.PurchasedGliders ??= new List<int>();
+            if (!state.PurchasedGliders.Contains((int)glider))
+            {
+                state.PurchasedGliders.Add((int)glider);
+            }
+            state.SelectedGlider = (int)glider;
+            return true;
+        }
+
+        public static PetGlider NextUnlockedGlider(PetGlider current, PetState state)
+        {
+            if (All.Length == 0) return PetGlider.Auto;
+            var startIndex = Array.IndexOf(All, current);
+            if (startIndex < 0) startIndex = 0;
+
+            for (var step = 1; step <= All.Length; step++)
+            {
+                var candidate = All[(startIndex + step) % All.Length];
+                if (IsUnlocked(candidate, state))
+                {
+                    return candidate;
+                }
+            }
+            return PetGlider.Auto;
+        }
+
+        public static PetGlider ResolveEffectiveGlider(PetGlider selected, PetSpecies species)
+        {
+            if (selected != PetGlider.Auto && Enum.IsDefined(typeof(PetGlider), selected))
+            {
+                return selected;
+            }
+
+            return species switch
+            {
+                PetSpecies.Sprout => PetGlider.LeafParachute,
+                PetSpecies.Finny => PetGlider.PartyBalloons,
+                PetSpecies.Bot => PetGlider.MiniJetpack,
+                PetSpecies.Volty => PetGlider.MiniJetpack,
+                PetSpecies.Claude => PetGlider.StarWings,
+                PetSpecies.ClaudeCode => PetGlider.StarWings,
+                PetSpecies.Fox => PetGlider.LeafParachute,
+                PetSpecies.Kuro => PetGlider.CozyUmbrella,
+                _ => PetGlider.CozyUmbrella,
+            };
+        }
+    }
+
     [DataContract]
     public sealed class FocusSessionLogEntry
     {
@@ -423,7 +587,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 6;
+        public const int CurrentSchemaVersion = 7;
 
         public PetState()
         {
@@ -517,6 +681,12 @@ namespace MyCodingPet.Services
             PurchasedDecors = null;
             EquippedDecors = null;
             RecentFocusSessions = null;
+
+            DesktopWallClimbEnabled = true;
+            SelectedGlider = (int)PetGlider.Auto;
+            PurchasedGliders = null;
+            TotalWallClimbs = 0;
+            TotalGlides = 0;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -599,6 +769,13 @@ namespace MyCodingPet.Services
         [DataMember] public List<int>? PurchasedDecors { get; set; }
         [DataMember] public List<int>? EquippedDecors { get; set; }
         [DataMember] public List<FocusSessionLogEntry>? RecentFocusSessions { get; set; }
+
+        // v4.0-M1: Desktop wall climbing, ceiling crawl & parachute glider shop
+        [DataMember] public bool DesktopWallClimbEnabled { get; set; } = true;
+        [DataMember] public int SelectedGlider { get; set; } = (int)PetGlider.Auto;
+        [DataMember] public List<int>? PurchasedGliders { get; set; }
+        [DataMember] public int TotalWallClimbs { get; set; } = 0;
+        [DataMember] public int TotalGlides { get; set; } = 0;
 
         public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
@@ -1042,6 +1219,27 @@ namespace MyCodingPet.Services
             if (RecentFocusSessions != null && RecentFocusSessions.Count > 10)
             {
                 RecentFocusSessions = RecentFocusSessions.GetRange(0, 10);
+            }
+
+            if (TotalWallClimbs < 0) TotalWallClimbs = 0;
+            if (TotalGlides < 0) TotalGlides = 0;
+
+            if (PurchasedGliders != null && PurchasedGliders.Count > 0)
+            {
+                var cleanGliders = new List<int>(PurchasedGliders.Count);
+                foreach (var g in PurchasedGliders)
+                {
+                    if (Enum.IsDefined(typeof(PetGlider), g) && !cleanGliders.Contains(g))
+                    {
+                        cleanGliders.Add(g);
+                    }
+                }
+                PurchasedGliders = cleanGliders;
+            }
+
+            if (!Enum.IsDefined(typeof(PetGlider), SelectedGlider) || !PetGliderCatalog.IsUnlocked((PetGlider)SelectedGlider, this))
+            {
+                SelectedGlider = (int)PetGlider.Auto;
             }
         }
 

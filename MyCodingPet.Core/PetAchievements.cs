@@ -39,6 +39,8 @@ namespace MyCodingPet.Services
             new PetAchievement("focus_60min_day", "Hour of Flow", "⏳", "Kumpulkan 60 menit fokus dalam sehari", 50),
             new PetAchievement("focus_streak_3", "Focus Rhythm", "🔥", "3 hari focus streak berturut-turut", 45),
             new PetAchievement("focus_streak_7", "Zen Master", "🧘", "7 hari focus streak berturut-turut", 120),
+            new PetAchievement("sky_climber", "Sky Climber", "🧗", "Panjat tepi monitor 5 kali", 35),
+            new PetAchievement("glide_ace", "Paraglider Ace", "🪂", "Melayang turun dari puncak layar 10 kali", 60),
         };
 
         public static IReadOnlyList<PetAchievement> All => Items;
@@ -83,6 +85,8 @@ namespace MyCodingPet.Services
             "focus_60min_day" => s.DailyFocusMinutes >= 60,
             "focus_streak_3" => s.FocusStreakDays >= 3,
             "focus_streak_7" => s.FocusStreakDays >= 7,
+            "sky_climber" => s.TotalWallClimbs >= 5,
+            "glide_ace" => s.TotalGlides >= 10,
             _ => false,
         };
     }

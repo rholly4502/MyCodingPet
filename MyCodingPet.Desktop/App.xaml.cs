@@ -17,6 +17,7 @@ namespace MyCodingPet.Desktop.Services
         private static Func<string>? _getMonitorLabel;
         private static Action? _cycleMonitor;
         private static Action? _launchDesktopBall;
+        private static Action? _triggerWallClimb;
         private static Action? _openSkinStudio;
 
         public static event EventHandler? MonitorChanged;
@@ -29,11 +30,13 @@ namespace MyCodingPet.Desktop.Services
             Func<string> getMonitorLabel,
             Action cycleMonitor,
             Action launchDesktopBall,
+            Action triggerWallClimb,
             Action openSkinStudio)
         {
             _getMonitorLabel = getMonitorLabel;
             _cycleMonitor = cycleMonitor;
             _launchDesktopBall = launchDesktopBall;
+            _triggerWallClimb = triggerWallClimb;
             _openSkinStudio = openSkinStudio;
         }
 
@@ -42,6 +45,7 @@ namespace MyCodingPet.Desktop.Services
             _getMonitorLabel = null;
             _cycleMonitor = null;
             _launchDesktopBall = null;
+            _triggerWallClimb = null;
             _openSkinStudio = null;
         }
 
@@ -59,6 +63,11 @@ namespace MyCodingPet.Desktop.Services
         public static void LaunchDesktopBall()
         {
             _launchDesktopBall?.Invoke();
+        }
+
+        public static void TriggerWallClimb()
+        {
+            _triggerWallClimb?.Invoke();
         }
 
         public static void OpenPixelSkinStudio()
@@ -170,6 +179,21 @@ namespace MyCodingPet.Desktop
                         _floatingPet.Show();
                     }
                     _floatingPet.LaunchDesktopBall();
+                },
+                triggerWallClimb: () =>
+                {
+                    if (_floatingPet == null || _isExiting) return;
+                    if (!DesktopPetStore.State.Enabled)
+                    {
+                        DesktopPetStore.Mutate(s => s.Enabled = true);
+                    }
+                    _userHidFloatingPet = false;
+                    _hiddenForFullscreen = false;
+                    if (!_floatingPet.IsVisible)
+                    {
+                        _floatingPet.Show();
+                    }
+                    _floatingPet.TriggerWallClimb();
                 },
                 openSkinStudio: OpenPixelSkinStudio);
 

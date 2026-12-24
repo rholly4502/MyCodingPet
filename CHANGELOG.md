@@ -2,6 +2,16 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
+## [Unreleased] — Desktop v4.0 Fase 1 (Modular Engine, Wall Climb, Ceiling Crawl & Parachute Glide)
+### Ditambahkan
+- **Roadmap Desktop v4.0 ([`docs/ROADMAP-v4.0-desktop.md`](docs/ROADMAP-v4.0-desktop.md)):** Blueprint pengembangan besar 4 fase khusus `MyCodingPet.Desktop`.
+- **Modularisasi Desktop Agent (`Agents/DesktopPetAgent.cs`, `Agents/DesktopPetAgent.Climbing.cs`, `Agents/IDesktopPetHost.cs`):** Memisahkan ~1.800 baris logika agent dari `FloatingPetWindow.xaml.cs` ke modul terpisah yang bersih.
+- **Animasi Panjat Tepi Monitor, Ceiling Crawl & Melayang Turun (`WallClimbGlideMath`):**
+  - Pet dapat memanjat tepi kiri/kanan monitor secara otonom, lewat tombol/menu **`🧗 Panjat & Melayang!`**, atau dengan *drag & tempel* ke pinggir layar.
+  - Berhenti di puncak layar, variasi merangkak di tepi atas (**Ceiling Crawl**), lalu melompat & melayang turun pelan dengan ayunan sinusoidal dan pendaratan *spring squash* (bisa mendarat di titlebar jendela aktif jika Window Perch nyala).
+- **Visual Glider & Toko Koin (`PetGliderLayer` & `PetGliderCatalog`):** Mode `Auto` (khas tiap spesies) + 5 glider (`🍃 Parasut Daun`, `☂️ Payung Cozy`, `🎈 Balon Pesta`, `🚀 Mini Jetpack`, `🪽 Sayap Bintang`) lengkap dengan submenu klik kanan **`🪂 Glider & Toko Koin`** & tombol Focus Studio.
+- **Skema v7, Achievement & Unit Tests:** Tambahan `DesktopWallClimbEnabled`, `SelectedGlider`, `PurchasedGliders`, `TotalWallClimbs`, `TotalGlides`, 2 achievement baru (`🧗 Sky Climber`, `🪂 Paraglider Ace`), serta 6 unit test di `V40DesktopPhase1Tests.cs`.
+
 ## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
 ### Ditambahkan
 - **Persistensi Penuh Desktop & Smart Single-Instance:** `TargetMonitorIndex`, `AmbienceMode`, `AmbienceVolume`, `AlwaysOnTop`, `ClickThrough`, `WindowPerch`, `HideInFullscreen`, dan `IdleAutoPause` kini tersimpan di `pet-state.json` (`SchemaVersion = 6`). Menjalankan `.exe` kedua langsung mengaktifkan jendela Focus Studio pertama lewat `EventWaitHandle` tanpa popup `MessageBox`.

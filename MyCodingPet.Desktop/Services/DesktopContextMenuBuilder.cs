@@ -17,6 +17,7 @@ namespace MyCodingPet.Desktop.Services
             Action onOpenDashboard,
             Action onFeed,
             Action onLaunchBall,
+            Action onWallClimb,
             Action onDance,
             Action onTrick,
             Action onToggleSleep,
@@ -47,6 +48,9 @@ namespace MyCodingPet.Desktop.Services
             var ballItem = new MenuItem { Header = "🎾 Lempar Bola di Desktop" };
             ballItem.Click += (_, _) => onLaunchBall();
 
+            var climbNowItem = new MenuItem { Header = "🧗 Panjat & Melayang!" };
+            climbNowItem.Click += (_, _) => onWallClimb();
+
             var danceItem = new MenuItem { Header = "💃 Dance!" };
             danceItem.Click += (_, _) => onDance();
 
@@ -59,6 +63,10 @@ namespace MyCodingPet.Desktop.Services
             var hatMenu = new MenuItem { Header = "🎩 Topi & Toko Koin" };
             hatMenu.SubmenuOpened += (_, _) => PopulateHatMenu(hatMenu, showBubble);
             PopulateHatMenu(hatMenu, showBubble);
+
+            var gliderMenu = new MenuItem { Header = "🪂 Glider & Toko Koin" };
+            gliderMenu.SubmenuOpened += (_, _) => PopulateGliderMenu(gliderMenu, showBubble);
+            PopulateGliderMenu(gliderMenu, showBubble);
 
             var switchMenu = new MenuItem { Header = "🔄 Ganti Pet Utama" };
             switchMenu.SubmenuOpened += (_, _) => PopulateSpeciesMenu(switchMenu);
@@ -138,6 +146,17 @@ namespace MyCodingPet.Desktop.Services
                 showBubble(DesktopPetStore.State.LowPowerMode ? "Mode Ringan: ON ⚡" : "Mode 60fps: ON ✨");
             };
 
+            var wallClimbToggle = new MenuItem
+            {
+                Header = "🧗 Panjat Tepi Layar & Melayang",
+                IsCheckable = true,
+            };
+            wallClimbToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopWallClimbEnabled = !s.DesktopWallClimbEnabled);
+                showBubble(DesktopPetStore.State.DesktopWallClimbEnabled ? "Panjat Layar: ON 🧗🪂" : "Panjat Layar: OFF");
+            };
+
             var perchToggle = new MenuItem
             {
                 Header = "🪟 Duduk di Jendela Aktif",
@@ -174,6 +193,7 @@ namespace MyCodingPet.Desktop.Services
                 ghostToggle.IsChecked = state.AutoGhostMode;
                 soundToggle.IsChecked = state.SoundEffectsEnabled;
                 lowPowerToggle.IsChecked = state.LowPowerMode;
+                wallClimbToggle.IsChecked = state.DesktopWallClimbEnabled;
                 perchToggle.IsChecked = state.DesktopWindowPerchEnabled;
                 fullscreenHideToggle.IsChecked = state.DesktopHideInFullscreen;
             };
@@ -184,11 +204,13 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(new Separator());
             menu.Items.Add(feedItem);
             menu.Items.Add(ballItem);
+            menu.Items.Add(climbNowItem);
             menu.Items.Add(danceItem);
             menu.Items.Add(trickItem);
             menu.Items.Add(sleepToggle);
             menu.Items.Add(new Separator());
             menu.Items.Add(hatMenu);
+            menu.Items.Add(gliderMenu);
             menu.Items.Add(switchMenu);
             menu.Items.Add(partyMenu);
             menu.Items.Add(themeMenu);
@@ -196,6 +218,7 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(monitorMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(clickThroughToggle);
+            menu.Items.Add(wallClimbToggle);
             menu.Items.Add(perchToggle);
             menu.Items.Add(fullscreenHideToggle);
             menu.Items.Add(shieldToggle);
@@ -455,6 +478,67 @@ namespace MyCodingPet.Desktop.Services
                         }
                     };
                     hatMenu.Items.Add(item);
+                }
+            }
+        }
+
+        private static void PopulateGliderMenu(MenuItem gliderMenu, Action<string> showBubble)
+        {
+            gliderMenu.Items.Clear();
+            var state = DesktopPetStore.State;
+            var current = (PetGlider)state.SelectedGlider;
+
+            var coinsHeader = new MenuItem
+            {
+                Header = $"🪙 Koin Kamu: {state.Coins} · 🪂 Glider",
+                IsEnabled = false,
+            };
+            gliderMenu.Items.Add(coinsHeader);
+            gliderMenu.Items.Add(new Separator());
+
+            foreach (var glider in PetGliderCatalog.All)
+            {
+                var g = glider;
+                var unlocked = PetGliderCatalog.IsUnlocked(g, state);
+                var label = PetGliderCatalog.Label(g);
+                var price = PetGliderCatalog.PriceCoins(g);
+
+                if (unlocked)
+                {
+                    var item = new MenuItem
+                    {
+                        Header = label,
+                        IsCheckable = true,
+                        IsChecked = g == current,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        DesktopPetStore.Mutate(s => s.SelectedGlider = (int)g);
+                        showBubble($"🪂 Glider: {label}");
+                    };
+                    gliderMenu.Items.Add(item);
+                }
+                else
+                {
+                    var canAfford = price > 0 && state.Coins >= price;
+                    var item = new MenuItem
+                    {
+                        Header = canAfford
+                            ? $"🛒 Beli {label} ({price} 🪙)"
+                            : $"🔒 {label} ({PetGliderCatalog.UnlockHint(g)} / {price} 🪙)",
+                        IsEnabled = canAfford,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        var bought = false;
+                        DesktopPetStore.Mutate(s => bought = PetGliderCatalog.TryBuyGlider(g, s));
+                        if (bought)
+                        {
+                            DesktopSoundService.PlayCoin();
+                            showBubble($"Terbeli & dipakai: {label}! 🪂🎉");
+                        }
+                    };
+                    gliderMenu.Items.Add(item);
                 }
             }
         }
