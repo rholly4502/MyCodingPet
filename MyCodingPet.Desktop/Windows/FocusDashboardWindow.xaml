@@ -246,17 +246,36 @@
                     ClipToBounds="True"
                     Margin="0,0,0,10">
                 <Grid>
-                    <!-- z-far: Ambient sky stars & atmospheric focus phase glow (0.2x parallax) -->
+                    <!-- z-far: Ambient sky stars, real-time dynamic sky wash & focus phase glow (0.2x parallax) -->
                     <Grid x:Name="ParallaxFarLayer" IsHitTestVisible="False">
                         <Grid.RenderTransform>
                             <TranslateTransform x:Name="ParallaxFarTransform" X="0" Y="0" />
                         </Grid.RenderTransform>
+                        <Border x:Name="DynamicSkyOverlay" Opacity="0" />
                         <Border x:Name="FocusAtmosphereOverlay" Opacity="0" />
                         <TextBlock Text="✦" FontSize="9" Foreground="#55FFFFFF" Margin="24,14,0,0" />
                         <TextBlock Text="✧" FontSize="8" Foreground="#44FFFFFF" HorizontalAlignment="Right" Margin="0,20,36,0" />
                         <TextBlock Text="⋆" FontSize="11" Foreground="#38FFFFFF" HorizontalAlignment="Center" Margin="34,10,0,0" />
                         <TextBlock Text="✧" FontSize="7" Foreground="#30FFFFFF" HorizontalAlignment="Left" Margin="112,26,0,0" />
                     </Grid>
+
+                    <!-- Subtle real-time sky & ambience weather pill -->
+                    <Border x:Name="StageWeatherBadge"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Margin="7,6,0,0"
+                            Padding="6,2"
+                            CornerRadius="8"
+                            Background="#8811111B"
+                            BorderBrush="#4445475A"
+                            BorderThickness="1"
+                            IsHitTestVisible="False"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="StageWeatherBadgeText"
+                                   Text="☀️ Siang"
+                                   FontSize="9"
+                                   Foreground="#CDD6F4" />
+                    </Border>
 
                     <!-- z-mid: Rolling hill silhouette, theme decor & cozy focus props (0.6x parallax) -->
                     <Grid x:Name="ParallaxMidLayer" IsHitTestVisible="False">
@@ -787,6 +806,11 @@
                         <Button x:Name="TypingRhythmButton" Content="⌨️ Ketik: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Anti-Keylogger: hanya ukur ritme input tanpa membaca tombol — pet semangat saat Flow!" Click="TypingRhythmButton_Click" />
                         <Button x:Name="AppContextButton" Content="🧠 App Mood: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Sesuaikan mood pet untuk IDE, Musik, &amp; tenang otomatis saat Meeting (Teams/Zoom/Meet)" Click="AppContextButton_Click" />
                         <Button x:Name="GitWatcherButton" Content="📂 +Repo Git (0)" Style="{StaticResource ActionButtonStyle}" ToolTip="Pilih folder repo Git lokal agar commit/push dari VS Code, Cursor, Rider, atau terminal dirayakan!" Click="GitWatcherButton_Click" />
+                    </UniformGrid>
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="DynamicSkyButton" Content="🌤 Langit: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Langit panggung dinamis sesuai jam (Fajar/Siang/Senja/Malam) + partikel hujan/perapian &amp; kunjungan dekorasi" Click="DynamicSkyButton_Click" />
+                        <Button x:Name="OpenRubberDuckButton" Content="🦆 AI Pet" Style="{StaticResource ActionButtonStyle}" ToolTip="Opt-in AI Rubber Duck Pet (Ollama / LM Studio / OpenAI-compatible) dengan sensor rahasia otomatis" Click="OpenRubberDuckButton_Click" />
+                        <Button x:Name="CheckUpdateButton" Content="🔄 Update" Style="{StaticResource ActionButtonStyle}" ToolTip="Periksa rilis terbaru MyCodingPet Desktop v4.0+ dari GitHub Releases secara on-demand" Click="CheckUpdateButton_Click" />
                     </UniformGrid>
                     <UniformGrid Columns="3" Margin="0,0,0,4">
                         <Button x:Name="FocusShieldButton" Content="🛡 Tenang: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Mode Fokus Tenang: redam partikel &amp; suara" Click="FocusShieldButton_Click" />

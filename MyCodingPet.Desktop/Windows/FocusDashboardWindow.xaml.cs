@@ -837,27 +837,35 @@ namespace MyCodingPet.Desktop.Windows
                         : 46.0;
 
                 var maxX = Math.Max(10.0, _stageWidth - PetSpriteContainer.Width - 10.0);
-                _petX += _dir * walkSpeed * dt;
-                if (_petX <= 10.0)
+                var visitedDecor = StepStageWeatherAndDecorVisit(now, dt, maxX, focusPhase);
+                if (!visitedDecor)
                 {
-                    _petX = 10.0;
-                    _dir = 1.0;
-                }
-                else if (_petX >= maxX)
-                {
-                    _petX = maxX;
-                    _dir = -1.0;
-                }
+                    _petX += _dir * walkSpeed * dt;
+                    if (_petX <= 10.0)
+                    {
+                        _petX = 10.0;
+                        _dir = 1.0;
+                    }
+                    else if (_petX >= maxX)
+                    {
+                        _petX = maxX;
+                        _dir = -1.0;
+                    }
 
-                PetBounceTransform.X = _petX;
-                _walkPhase += dt * (focusPhase == FocusPhase.Focusing ? 0.55 : 1.1);
-                var walkBob = focusPhase == FocusPhase.Focusing
-                    ? Math.Abs(Math.Sin(_walkPhase * 5.0)) * 1.6
-                    : Math.Abs(Math.Sin(_walkPhase * 8.0)) * 4.0;
-                PetBounceTransform.Y = -walkBob;
-                targetTilt = focusPhase == FocusPhase.Focusing ? 1.5 : 3.5;
-                _sprite.SetAirborneFactor(walkBob / 16.0);
-                _sprite.StepMotion(_walkPhase, dt, focusPhase == FocusPhase.Focusing ? 0.45 : 1.0, 1.3, airborne: false);
+                    PetBounceTransform.X = _petX;
+                    _walkPhase += dt * (focusPhase == FocusPhase.Focusing ? 0.55 : 1.1);
+                    var walkBob = focusPhase == FocusPhase.Focusing
+                        ? Math.Abs(Math.Sin(_walkPhase * 5.0)) * 1.6
+                        : Math.Abs(Math.Sin(_walkPhase * 8.0)) * 4.0;
+                    PetBounceTransform.Y = -walkBob;
+                    targetTilt = focusPhase == FocusPhase.Focusing ? 1.5 : 3.5;
+                    _sprite.SetAirborneFactor(walkBob / 16.0);
+                    _sprite.StepMotion(_walkPhase, dt, focusPhase == FocusPhase.Focusing ? 0.45 : 1.0, 1.3, airborne: false);
+                }
+                else
+                {
+                    targetTilt = _decorVisitWalking ? 3.2 : 0.0;
+                }
                 if (_trickRemaining <= 0) _sprite.AnimateRays(now * (focusPhase == FocusPhase.Focusing ? 18.0 : 40.0));
 
                 var restExpr = focusPhase == FocusPhase.Focusing
@@ -2370,6 +2378,9 @@ namespace MyCodingPet.Desktop.Windows
             var musicTag = aware.IsMusicPlaying ? $"🎧 {aware.NowPlayingSource}: {aware.NowPlayingTrack}" : "🎧 Musik: diam";
             var flowTag = aware.FlowLevel >= 2 ? $"⌨️ Flow Lv{aware.FlowLevel}" : aware.FlowLevel == 1 ? "⌨️ Mengetik" : "⌨️ Santai";
             AwarenessStatusText.Text = $"{musicTag} · {flowTag} · 📂 Git: {repoCount} repo";
+
+            DynamicSkyButton.Content = state.DesktopDynamicSkyEnabled ? "🌤 Langit: ON" : "🌤 Langit: OFF";
+            RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
 
             var nextGlider = PetGliderCatalog.NextLockedBuyableGlider(state);
             if (nextGlider.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextGlider.Value))

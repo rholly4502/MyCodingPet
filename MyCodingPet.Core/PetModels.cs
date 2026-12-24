@@ -587,7 +587,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 9;
+        public const int CurrentSchemaVersion = 10;
 
         public PetState()
         {
@@ -701,6 +701,11 @@ namespace MyCodingPet.Services
             DesktopWatchedGitRepos = null;
             TotalFlowCombos = 0;
             TotalMusicVibes = 0;
+
+            DesktopDynamicSkyEnabled = true;
+            AiEndpointUrl = "http://localhost:11434/v1/chat/completions";
+            AiModelName = "llama3.2";
+            AiApiKey = string.Empty;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -806,6 +811,12 @@ namespace MyCodingPet.Services
         [DataMember] public List<string>? DesktopWatchedGitRepos { get; set; }
         [DataMember] public int TotalFlowCombos { get; set; } = 0;
         [DataMember] public int TotalMusicVibes { get; set; } = 0;
+
+        // v4.0-M4: Interactive 2.5D Room Weather & Opt-in AI Rubber Duck
+        [DataMember] public bool DesktopDynamicSkyEnabled { get; set; } = true;
+        [DataMember] public string AiEndpointUrl { get; set; } = "http://localhost:11434/v1/chat/completions";
+        [DataMember] public string AiModelName { get; set; } = "llama3.2";
+        [DataMember] public string AiApiKey { get; set; } = string.Empty;
 
         public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
@@ -1258,6 +1269,13 @@ namespace MyCodingPet.Services
             if (TotalWindowParkours < 0) TotalWindowParkours = 0;
             if (TotalFlowCombos < 0) TotalFlowCombos = 0;
             if (TotalMusicVibes < 0) TotalMusicVibes = 0;
+            AiEndpointUrl = string.IsNullOrWhiteSpace(AiEndpointUrl)
+                ? "http://localhost:11434/v1/chat/completions"
+                : AiEndpointUrl!.Trim();
+            AiModelName = string.IsNullOrWhiteSpace(AiModelName)
+                ? "llama3.2"
+                : AiModelName!.Trim();
+            AiApiKey = (AiApiKey ?? string.Empty).Trim();
 
             if (DesktopWatchedGitRepos != null && DesktopWatchedGitRepos.Count > 0)
             {

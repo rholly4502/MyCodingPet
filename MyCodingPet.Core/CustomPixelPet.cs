@@ -22,6 +22,8 @@ namespace MyCodingPet.Services
         [DataMember] public string ShadowHex { get; set; } = "#585B70";
         [DataMember] public string EyeHex { get; set; } = "#1E1E2E";
         [DataMember] public string[] Rows { get; set; } = Array.Empty<string>();
+        [DataMember] public string[]? WalkRows { get; set; }
+        [DataMember] public string[]? GlideRows { get; set; }
         [DataMember] public string[]? Quips { get; set; }
     }
 

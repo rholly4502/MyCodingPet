@@ -1,16 +1,17 @@
 <Window x:Class="MyCodingPet.Desktop.Windows.PixelSkinStudioWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="MyCodingPet — Pixel Skin Studio (16×9)"
-        Width="490" Height="500"
-        MinWidth="450" MinHeight="460"
+        Title="MyCodingPet — Pixel Skin Studio v2 (16×9 Multi-Frame)"
+        Width="540" Height="590"
+        MinWidth="500" MinHeight="540"
         ResizeMode="CanMinimize"
         WindowStartupLocation="CenterOwner"
         Background="#1E1E2E"
         Foreground="#CDD6F4"
         FontFamily="Segoe UI"
         SnapsToDevicePixels="True"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
         <Style x:Key="StudioBtn" TargetType="Button">
@@ -18,10 +19,10 @@
             <Setter Property="Foreground" Value="#CDD6F4" />
             <Setter Property="BorderBrush" Value="#45475A" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="Padding" Value="7,4" />
             <Setter Property="Margin" Value="2" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="10.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -61,7 +62,7 @@
             <Setter Property="Background" Value="#181825" />
             <Setter Property="FontSize" Value="10.5" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="Padding" Value="6,4" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -94,21 +95,22 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Header + Live Preview -->
-        <Grid Grid.Row="0" Margin="0,0,0,10">
+        <Grid Grid.Row="0" Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="🎨 Pixel Skin Studio (16×9)"
+                <TextBlock Text="🎨 Pixel Skin Studio v2 (16×9 Multi-Frame)"
                            FontSize="15.5" FontWeight="Bold" Foreground="#F5E0DC" />
-                <TextBlock Text="Klik/drag kiri untuk menggambar · klik kanan untuk hapus. Tersimpan ke skins/ dan langsung sync ke VS!"
-                           FontSize="10.5" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,2,10,0" />
+                <TextBlock Text="Kuas / Bucket Fill / Simetri X / Undo-Redo (Ctrl+Z/Y) · Import PNG → 16×9 · Export .petpack!"
+                           FontSize="10" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,2,10,0" />
             </StackPanel>
             <Border Grid.Column="1" Background="#181825" BorderBrush="#45475A" BorderThickness="1" CornerRadius="10" Width="88" Height="82">
                 <ContentControl x:Name="PreviewHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -116,9 +118,9 @@
         </Grid>
 
         <!-- Name, Emoji & Template Row -->
-        <Grid Grid.Row="1" Margin="0,0,0,8">
+        <Grid Grid.Row="1" Margin="0,0,0,6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="52" />
+                <ColumnDefinition Width="50" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
@@ -127,23 +129,43 @@
             <TextBox x:Name="NameBox" Grid.Column="1" Text="MyPixelPet" MaxLength="20" FontSize="12" Padding="7,4" Margin="0,0,8,0"
                      Background="#181825" Foreground="#CDD6F4" BorderBrush="#45475A" BorderThickness="1" />
             <StackPanel Grid.Column="2" Orientation="Horizontal">
-                <Button Content="Slime" Style="{StaticResource StudioBtn}" Padding="7,4" Click="TemplateSlime_Click" />
-                <Button Content="Kitten" Style="{StaticResource StudioBtn}" Padding="7,4" Click="TemplateKitten_Click" />
-                <Button Content="Ghost" Style="{StaticResource StudioBtn}" Padding="7,4" Click="TemplateGhost_Click" />
-                <Button Content="Clear" Style="{StaticResource StudioBtn}" Padding="7,4" Click="TemplateClear_Click" />
+                <Button Content="Slime" Style="{StaticResource StudioBtn}" Click="TemplateSlime_Click" />
+                <Button Content="Kitten" Style="{StaticResource StudioBtn}" Click="TemplateKitten_Click" />
+                <Button Content="Ghost" Style="{StaticResource StudioBtn}" Click="TemplateGhost_Click" />
+                <Button Content="Clear" Style="{StaticResource StudioBtn}" Click="TemplateClear_Click" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Frame Tabs + Drawing Tools -->
+        <Grid Grid.Row="2" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Margin="0,0,6,0">
+                <RadioButton x:Name="FrameIdleRadio" GroupName="FrameTab" Content="Frame: Idle" IsChecked="True" Style="{StaticResource BrushRadio}" Checked="FrameTab_Checked" />
+                <RadioButton x:Name="FrameWalkRadio" GroupName="FrameTab" Content="Walk" Style="{StaticResource BrushRadio}" Checked="FrameTab_Checked" />
+                <RadioButton x:Name="FrameGlideRadio" GroupName="FrameTab" Content="Glide" Style="{StaticResource BrushRadio}" Checked="FrameTab_Checked" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="ToolModeButton" Content="✏️ Kuas" Style="{StaticResource StudioBtn}" ToolTip="Ganti antara Kuas gambar &amp; Bucket Fill (cat ember)" Click="ToolModeButton_Click" />
+                <Button x:Name="SymmetryButton" Content="🪞 Simetri: OFF" Style="{StaticResource StudioBtn}" ToolTip="Gambar cermin kiri-kanan otomatis" Click="SymmetryButton_Click" />
+                <Button Content="⇄ Flip" Style="{StaticResource StudioBtn}" ToolTip="Balik frame horizontal" Click="FlipHorizontal_Click" />
+                <Button Content="↩" Style="{StaticResource StudioBtn}" ToolTip="Undo (Ctrl+Z)" Click="Undo_Click" />
+                <Button Content="↪" Style="{StaticResource StudioBtn}" ToolTip="Redo (Ctrl+Y)" Click="Redo_Click" />
             </StackPanel>
         </Grid>
 
         <!-- Brush Selector -->
-        <UniformGrid Grid.Row="2" Columns="4" Margin="0,0,0,6">
+        <UniformGrid Grid.Row="3" Columns="4" Margin="0,0,0,6">
             <RadioButton x:Name="BrushH" GroupName="Brush" Content="H Highlight" Style="{StaticResource BrushRadio}" Checked="Brush_Checked" />
             <RadioButton x:Name="BrushX" GroupName="Brush" Content="X Body" IsChecked="True" Style="{StaticResource BrushRadio}" Checked="Brush_Checked" />
             <RadioButton x:Name="BrushS" GroupName="Brush" Content="S Shadow" Style="{StaticResource BrushRadio}" Checked="Brush_Checked" />
             <RadioButton x:Name="BrushDot" GroupName="Brush" Content=". Hapus" Style="{StaticResource BrushRadio}" Checked="Brush_Checked" />
         </UniformGrid>
 
-        <!-- Hex Colors + Quick Palette Presets -->
-        <StackPanel Grid.Row="3" Margin="0,0,0,8">
+        <!-- Hex Colors + Quick Palette + PNG / PetPack Import-Export -->
+        <StackPanel Grid.Row="4" Margin="0,0,0,8">
             <UniformGrid Columns="4">
                 <StackPanel Margin="2">
                     <TextBlock Text="Highlight (H)" FontSize="9.5" Foreground="#A6ADC8" />
@@ -163,26 +185,32 @@
                 </StackPanel>
             </UniformGrid>
             <UniformGrid Columns="4" Margin="0,3,0,0">
-                <Button Content="🧡 Terracotta" Style="{StaticResource StudioBtn}" FontSize="10" Padding="4,3" Click="PaletteTerracotta_Click" />
-                <Button Content="💚 Slime Mint" Style="{StaticResource StudioBtn}" FontSize="10" Padding="4,3" Click="PaletteMint_Click" />
-                <Button Content="💜 Lavender" Style="{StaticResource StudioBtn}" FontSize="10" Padding="4,3" Click="PaletteLavender_Click" />
-                <Button Content="💙 Sky Blue" Style="{StaticResource StudioBtn}" FontSize="10" Padding="4,3" Click="PaletteSky_Click" />
+                <Button Content="🧡 Terracotta" Style="{StaticResource StudioBtn}" FontSize="10" Click="PaletteTerracotta_Click" />
+                <Button Content="💚 Slime Mint" Style="{StaticResource StudioBtn}" FontSize="10" Click="PaletteMint_Click" />
+                <Button Content="💜 Lavender" Style="{StaticResource StudioBtn}" FontSize="10" Click="PaletteLavender_Click" />
+                <Button Content="💙 Sky Blue" Style="{StaticResource StudioBtn}" FontSize="10" Click="PaletteSky_Click" />
+            </UniformGrid>
+            <UniformGrid Columns="4" Margin="0,3,0,0">
+                <Button Content="🖼️ Import PNG" Style="{StaticResource StudioBtn}" FontSize="10" ToolTip="Konversi gambar PNG/JPG apa pun otomatis menjadi pixel-art 16×9 + palet warna!" Click="ImportPng_Click" />
+                <Button Content="📋 Copy Idle" Style="{StaticResource StudioBtn}" FontSize="10" ToolTip="Salin frame Idle ke frame Walk/Glide saat ini" Click="CopyIdleToCurrentFrame_Click" />
+                <Button Content="📤 Export .petpack" Style="{StaticResource StudioBtn}" FontSize="10" ToolTip="Ekspor skin + multi-frame ke file .petpack untuk dibagikan" Click="ExportPetPack_Click" />
+                <Button Content="📥 Import .petpack" Style="{StaticResource StudioBtn}" FontSize="10" ToolTip="Muat skin dari file .petpack atau .json" Click="ImportPetPack_Click" />
             </UniformGrid>
         </StackPanel>
 
         <!-- 16x9 Interactive Pixel Grid -->
-        <Border Grid.Row="4" Background="#11111B" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="8"
+        <Border Grid.Row="5" Background="#11111B" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="8"
                 MouseLeave="PixelGrid_MouseLeave">
             <UniformGrid x:Name="PixelGrid" Rows="9" Columns="16" />
         </Border>
 
         <!-- Footer -->
-        <Grid Grid.Row="5" Margin="0,10,0,0">
+        <Grid Grid.Row="6" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="StatusText" Text="Siap menggambar skin 16×9!" FontSize="10.5" Foreground="#A6ADC8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="StatusText" Text="Siap menggambar skin 16×9 v2!" FontSize="10.5" Foreground="#A6ADC8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button Content="Tutup" Style="{StaticResource StudioBtn}" Click="Close_Click" />
                 <Button Content="💾 Simpan &amp; Pakai" Style="{StaticResource PrimaryBtn}" Click="SaveAndUse_Click" />

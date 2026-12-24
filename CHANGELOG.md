@@ -2,7 +2,7 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
-## [Unreleased] — Desktop v4.0 Fase 1, 2 & 3 (Living Physics, Toybox & PC/Dev Awareness)
+## [4.0.0] — 2026-12-24 ("Living Desktop World" — Fase 1, 2, 3 & 4 Lengkap)
 ### Ditambahkan
 - **Roadmap Desktop v4.0 ([`docs/ROADMAP-v4.0-desktop.md`](docs/ROADMAP-v4.0-desktop.md)):** Blueprint pengembangan besar 4 fase khusus `MyCodingPet.Desktop`.
 - **Modularisasi Desktop Agent (`Agents/DesktopPetAgent.cs`, `Agents/DesktopPetAgent.Climbing.cs`, `Agents/DesktopPetAgent.Toybox.cs`, `Agents/DesktopPetAgent.Awareness.cs`, `Agents/DesktopFrameContext.cs`, `Agents/IDesktopPetHost.cs`):** Memisahkan logika agent dari `FloatingPetWindow.xaml.cs` ke modul terpisah yang bersih.
@@ -20,7 +20,14 @@ Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
   - **Typing Rhythm Anti-Keylogger (`⌨️`):** Ukur ritme input dari delta `GetLastInputInfo` vs posisi kursor tanpa global keyboard hook, memberi animasi bongo-bounce & hadiah *Flow Combo*.
   - **Standalone Multi-IDE Git Watcher (`📂`):** Pantau `.git/logs` hingga 8 repositori lokal agar commit & push dari VS Code, Cursor, Rider, atau terminal dirayakan langsung di Desktop.
   - **App-Context Mood (`🧠`):** Mood adaptif untuk IDE & Musik serta otomatis tenang saat meeting (Teams / Zoom / Google Meet).
-- **Skema v9, 8 Achievement Baru & Unit Tests:** Tambahan 8 achievement baru (total 22) serta unit test lengkap di `V40DesktopPhase1Tests.cs`, `V40DesktopPhase2Tests.cs`, & `V40DesktopPhase3Tests.cs`.
+- **Pixel Skin Studio v2 (`PixelSkinStudioWindow`, `PixelSkinStudioHelpers`):**
+  - Editor multi-frame (`Idle`, `Walk`, `Glide`), tool **Bucket Fill**, **Symmetry X**, **Flip Horizontal**, **Undo/Redo 30 langkah** (`Ctrl+Z`/`Ctrl+Y`), **Import PNG → auto pixel-art 16×9 + auto-palet**, serta ekspor/impor **`.petpack`**.
+- **Interactive 2.5D Room & Dynamic Sky/Weather (`FocusDashboardWindow.Phase4.cs`, `RoomWeatherAndUpdateLogic`):**
+  - Lapisan langit panggung dinamis mengikuti waktu lokal (`🌅 Subuh`, `☀️ Siang`, `🌇 Senja`, `🌙 Malam`), partikel hujan (`Soft Rain`) & perapian (`Cozy Fireplace`), serta kunjungan interaktif pet ke dekorasi terpasang (`🪴 Monstera`, `📚 Buku`, `🕯️ Lilin`, `🐠 Akuarium`, `🎸 Gitar`).
+- **Opt-in AI Rubber Duck Pet (`RubberDuckWindow`, `AiRubberDuckService`, `SecretRedactor`, `RubberDuckLogic`):**
+  - Chat debugging sesuai kepribadian spesies dengan dukungan **Ollama lokal**, **LM Studio**, maupun endpoint OpenAI-compatible, tombol tempel error dari clipboard, dan **sensor rahasia otomatis** (API key, GitHub PAT, Google key, Bearer/JWT, password DB/URI).
+- **GitHub Releases Update Checker (`DesktopUpdateService`):** Pemeriksaan rilis terbaru `rholly4502/MyCodingPet` secara on-demand langsung dari Focus Studio (`🔄 Update`) dengan pembuka halaman rilis aman.
+- **Skema v10, 8 Achievement Baru & Unit Tests:** Tambahan 8 achievement baru (total 22) serta unit test lengkap di `V40DesktopPhase1Tests.cs`, `V40DesktopPhase2Tests.cs`, `V40DesktopPhase3Tests.cs`, & `V40DesktopPhase4Tests.cs`.
 
 ## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
 ### Ditambahkan

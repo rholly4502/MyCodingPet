@@ -37,6 +37,9 @@ namespace MyCodingPet.Desktop.Services
             var openStudioItem = new MenuItem { Header = "🖥 Buka Focus Studio" };
             openStudioItem.Click += (_, _) => onOpenDashboard();
 
+            var rubberDuckItem = new MenuItem { Header = "🦆 Tanya Pet (AI Rubber Duck)" };
+            rubberDuckItem.Click += (_, _) => DesktopAppHost.OpenRubberDuck();
+
             var focusMenu = new MenuItem { Header = "🍅 Focus Pet" };
             focusMenu.SubmenuOpened += (_, _) => PopulateFocusMenu(focusMenu, showBubble);
             PopulateFocusMenu(focusMenu, showBubble);
@@ -293,6 +296,7 @@ namespace MyCodingPet.Desktop.Services
             };
 
             menu.Items.Add(openStudioItem);
+            menu.Items.Add(rubberDuckItem);
             menu.Items.Add(focusMenu);
             menu.Items.Add(ambienceMenu);
             menu.Items.Add(new Separator());

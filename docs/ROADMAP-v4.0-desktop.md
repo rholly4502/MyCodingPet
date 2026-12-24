@@ -9,7 +9,7 @@ Menjadikan MyCodingPet bukan sekadar pet yang berjalan di taskbar, melainkan **t
 
 ---
 
-## Fase 1 — Fondasi Modular & "Living Physics" (v4.0-M1) 🚧
+## Fase 1 — Fondasi Modular & "Living Physics" (v4.0-M1) ✅
 **Tujuan:** Memecah file monolit desktop menjadi engine agent yang modular dan menghadirkan animasi panjat tepi layar + melayang turun + kustomisasi glider.
 
 - [x] Pisahkan `DesktopPetAgent` dari `FloatingPetWindow.xaml.cs` ke modul terpisah (`Agents/DesktopPetAgent.cs` + `Agents/DesktopPetAgent.Climbing.cs`).
@@ -45,10 +45,10 @@ Menjadikan MyCodingPet bukan sekadar pet yang berjalan di taskbar, melainkan **t
 
 ---
 
-## Fase 4 — Ekosistem Kustomisasi, Sanctuary Interaktif & AI Companion (v4.0-M4)
+## Fase 4 — Ekosistem Kustomisasi, Sanctuary Interaktif & AI Companion (v4.0-M4) ✅
 **Tujuan:** Memberi alat kreasi yang kaya, ruang 2.5D yang hidup, dan asisten *rubber duck* opsional.
 
-- [ ] **Pixel Skin Studio v2:** Animasi multi-frame (`Idle`, `Walk`, `Climb`, `Glide`), tool *bucket fill / mirror / undo-redo*, **Import PNG → auto pixel-art 16×9**, dan format `.petpack`.
-- [ ] **Interactive 2.5D Room & Dynamic Weather:** Siklus warna langit Pagi/Sore/Malam otomatis, visual hujan saat *Soft Rain* aktif, dan interaksi pet langsung dengan dekorasi (`🐠 Akuarium`, `🕯️ Lilin`, `🎸 Gitar`, `🪴 Monstera`).
-- [ ] **AI Rubber Duck Pet (Opt-in):** Chat singkat dari bubble pet / baca error dari clipboard (dengan redaksi secret otomatis), mendukung **Ollama lokal** maupun API kustom sesuai kepribadian spesies.
-- [ ] **GitHub Releases Auto-Updater:** Pemeriksaan & unduhan versi Desktop terbaru secara otomatis.
+- [x] **Pixel Skin Studio v2:** Animasi multi-frame (`Idle`, `Walk`, `Glide`), tool *bucket fill / symmetry X / flip / undo-redo 30 langkah*, **Import PNG → auto pixel-art 16×9 + auto palet**, dan ekspor/impor format `.petpack`.
+- [x] **Interactive 2.5D Room & Dynamic Weather:** Siklus warna langit Subuh/Siang/Senja/Malam otomatis, visual partikel hujan (*Soft Rain*) & perapian (*Cozy Fireplace*), serta kunjungan interaktif pet ke dekorasi terpasang (`🐠 Akuarium`, `🕯️ Lilin`, `🎸 Gitar`, `🪴 Monstera`, `📚 Buku`).
+- [x] **AI Rubber Duck Pet (Opt-in):** Jendela chat `🦆 Tanya Pet` yang bisa membaca error dari clipboard dengan **sensor rahasia otomatis (`SecretRedactor`)**, mendukung **Ollama lokal**, **LM Studio**, maupun endpoint OpenAI-compatible sesuai kepribadian spesies.
+- [x] **GitHub Releases Update Checker:** Pemeriksaan versi rilis terbaru `rholly4502/MyCodingPet` on-demand dari Dashboard + tautan aman langsung ke halaman rilis.
