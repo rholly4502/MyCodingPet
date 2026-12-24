@@ -39,6 +39,14 @@ namespace MyCodingPet.Services
             new PetAchievement("focus_60min_day", "Hour of Flow", "⏳", "Kumpulkan 60 menit fokus dalam sehari", 50),
             new PetAchievement("focus_streak_3", "Focus Rhythm", "🔥", "3 hari focus streak berturut-turut", 45),
             new PetAchievement("focus_streak_7", "Zen Master", "🧘", "7 hari focus streak berturut-turut", 120),
+            new PetAchievement("sky_climber", "Sky Climber", "🧗", "Panjat tepi monitor 5 kali", 35),
+            new PetAchievement("glide_ace", "Paraglider Ace", "🪂", "Melayang turun dari puncak layar 10 kali", 60),
+            new PetAchievement("snack_catcher", "Mid-Air Foodie", "🍪", "Tangkap 5 camilan jatuh di udara", 40),
+            new PetAchievement("bounce_master", "Trampoline Star", "🎪", "Lompat di trampolin taskbar 5 kali", 45),
+            new PetAchievement("window_parkour", "Window Ninja", "🪟", "Panjat sisi jendela aplikasi 3 kali", 50),
+            new PetAchievement("music_lover", "Beat Buddy", "🎧", "Nikmati 5 sesi musik bareng pet", 40),
+            new PetAchievement("flow_sprinter", "Keyboard Flow", "⌨️", "Capai ritme ketik In The Zone 5 kali", 45),
+            new PetAchievement("multi_ide_shipper", "Desktop Shipper", "🚀", "Lakukan 10 commit/push (VS atau Git Watcher)", 65),
         };
 
         public static IReadOnlyList<PetAchievement> All => Items;
@@ -83,6 +91,14 @@ namespace MyCodingPet.Services
             "focus_60min_day" => s.DailyFocusMinutes >= 60,
             "focus_streak_3" => s.FocusStreakDays >= 3,
             "focus_streak_7" => s.FocusStreakDays >= 7,
+            "sky_climber" => s.TotalWallClimbs >= 5,
+            "glide_ace" => s.TotalGlides >= 10,
+            "snack_catcher" => s.TotalSnacksCaught >= 5,
+            "bounce_master" => s.TotalTrampolineBounces >= 5,
+            "window_parkour" => s.TotalWindowParkours >= 3,
+            "music_lover" => s.TotalMusicVibes >= 5,
+            "flow_sprinter" => s.TotalFlowCombos >= 5,
+            "multi_ide_shipper" => (s.TotalCommits + s.TotalPushes) >= 10,
             _ => false,
         };
     }

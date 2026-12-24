@@ -17,6 +17,54 @@
         <Canvas x:Name="ParticleCanvas"
                 IsHitTestVisible="False"
                 ClipToBounds="False" />
+
+        <!-- Taskbar Mini-Trampoline Prop (Phase 2 Toybox) -->
+        <Grid x:Name="DesktopTrampolinePad"
+              Width="88"
+              Height="22"
+              Visibility="Collapsed"
+              Cursor="Hand"
+              Panel.ZIndex="25"
+              ToolTip="🎪 Trampolin Taskbar — Pet yang lewat akan mental tinggi lalu melayang turun! (Klik untuk geser posisi)"
+              MouseLeftButtonDown="DesktopTrampolinePad_MouseLeftButtonDown">
+            <Grid.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform x:Name="TrampolineSquish" CenterX="44" CenterY="22" ScaleX="1" ScaleY="1" />
+                    <TranslateTransform x:Name="TrampolinePos" />
+                </TransformGroup>
+            </Grid.RenderTransform>
+            <!-- Frame legs -->
+            <Rectangle Width="6" Height="11" Fill="#45475A" RadiusX="2" RadiusY="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,0" />
+            <Rectangle Width="6" Height="11" Fill="#45475A" RadiusX="2" RadiusY="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,0" />
+            <Rectangle Width="5" Height="10" Fill="#585B70" RadiusX="2" RadiusY="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+            <!-- Bouncy mat -->
+            <Border Height="11" VerticalAlignment="Top" Margin="2,3,2,0"
+                    CornerRadius="6"
+                    Background="#94E2D5"
+                    BorderBrush="#313244"
+                    BorderThickness="2">
+                <Border Height="3" VerticalAlignment="Top" Margin="8,1,8,0" CornerRadius="1.5" Background="#E6FFF9" Opacity="0.7" />
+            </Border>
+            <!-- Cozy center star emblem -->
+            <TextBlock Text="✦" FontSize="8" Foreground="#1E1E2E" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,3,0,0" IsHitTestVisible="False" />
+        </Grid>
+
+        <!-- Cozy Micro-Event Critter (Butterfly / Firefly) -->
+        <TextBlock x:Name="DesktopCozyCritter"
+                   Text="🦋"
+                   FontSize="18"
+                   Visibility="Collapsed"
+                   IsHitTestVisible="False"
+                   Panel.ZIndex="145">
+            <TextBlock.RenderTransform>
+                <TransformGroup>
+                    <RotateTransform x:Name="CozyCritterRotate" CenterX="9" CenterY="9" />
+                    <TranslateTransform x:Name="CozyCritterPos" />
+                </TransformGroup>
+            </TextBlock.RenderTransform>
+        </TextBlock>
+
+        <!-- Desktop Tennis Ball -->
         <TextBlock x:Name="DesktopToyBall"
                    Text="🎾"
                    FontSize="22"
@@ -30,5 +78,34 @@
                 </TransformGroup>
             </TextBlock.RenderTransform>
         </TextBlock>
+
+        <!-- Falling Desktop Snack (Cookie / Fish / Coffee) -->
+        <TextBlock x:Name="DesktopSnackItem"
+                   Text="🍪"
+                   FontSize="24"
+                   Visibility="Collapsed"
+                   IsHitTestVisible="False"
+                   Panel.ZIndex="155">
+            <TextBlock.RenderTransform>
+                <TransformGroup>
+                    <RotateTransform x:Name="DesktopSnackRotate" CenterX="12" CenterY="12" />
+                    <TranslateTransform x:Name="DesktopSnackPos" />
+                </TransformGroup>
+            </TextBlock.RenderTransform>
+        </TextBlock>
+
+        <!-- Red Laser Pointer Dot -->
+        <Grid x:Name="DesktopLaserDot"
+              Width="24"
+              Height="24"
+              Visibility="Collapsed"
+              IsHitTestVisible="False"
+              Panel.ZIndex="180">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="DesktopLaserPos" />
+            </Grid.RenderTransform>
+            <Ellipse Width="22" Height="22" Fill="#55FF3B5C" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Ellipse Width="10" Height="10" Fill="#FFFF2E55" Stroke="#FFFFB3C1" StrokeThickness="1.2" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Grid>
     </Canvas>
 </Window>

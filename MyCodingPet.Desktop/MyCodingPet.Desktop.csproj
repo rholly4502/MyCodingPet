@@ -12,9 +12,9 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Product>MyCodingPet Desktop</Product>
     <Description>Standalone Windows Desktop Companion &amp; Focus Studio for MyCodingPet</Description>
-    <Version>3.2.0</Version>
-    <AssemblyVersion>3.2.0.0</AssemblyVersion>
-    <FileVersion>3.2.0.0</FileVersion>
+    <Version>4.0.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -32,6 +32,7 @@
     <Compile Include="..\MyCodingPet\Visuals\PetHatLayer.cs" Link="Visuals\%(Filename)%(Extension)" />
     <Compile Include="..\MyCodingPet\Visuals\PetParticleSystem.cs" Link="Visuals\%(Filename)%(Extension)" />
     <Compile Include="..\MyCodingPet\Visuals\PetSprite.cs" Link="Visuals\%(Filename)%(Extension)" />
+    <Compile Include="..\MyCodingPet\Visuals\PetSprite.ChibiRigs.cs" Link="Visuals\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,6 +2,46 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
+## [4.0.0] — 2026-12-24 ("Living Desktop World" — Fase 1, 2, 3 & 4 Lengkap)
+### Ditambahkan
+- **Roadmap Desktop v4.0 ([`docs/ROADMAP-v4.0-desktop.md`](docs/ROADMAP-v4.0-desktop.md)):** Blueprint pengembangan besar 4 fase khusus `MyCodingPet.Desktop`.
+- **Modularisasi Desktop Agent (`Agents/DesktopPetAgent.cs`, `Agents/DesktopPetAgent.Climbing.cs`, `Agents/DesktopPetAgent.Toybox.cs`, `Agents/DesktopPetAgent.Awareness.cs`, `Agents/DesktopFrameContext.cs`, `Agents/IDesktopPetHost.cs`):** Memisahkan logika agent dari `FloatingPetWindow.xaml.cs` ke modul terpisah yang bersih.
+- **Animasi Panjat Tepi Monitor, Ceiling Crawl & Melayang Turun (`WallClimbGlideMath`):**
+  - Pet dapat memanjat tepi kiri/kanan monitor secara otonom, lewat tombol/menu **`🧗 Panjat & Melayang!`**, atau dengan *drag & tempel* ke pinggir layar.
+  - Berhenti di puncak layar, variasi merangkak di tepi atas (**Ceiling Crawl**), lalu melompat & melayang turun pelan dengan ayunan sinusoidal dan pendaratan *spring squash*.
+- **Visual Glider & Toko Koin (`PetGliderLayer` & `PetGliderCatalog`):** Mode `Auto` (khas tiap spesies) + 5 glider (`🍃 Parasut Daun`, `☂️ Payung Cozy`, `🎈 Balon Pesta`, `🚀 Mini Jetpack`, `🪽 Sayap Bintang`).
+- **Window Parkour & Multi-Monitor Seamless Roaming (`DesktopToyAndParkourMath`):**
+  - Seluruh party (1–4 pet) dapat duduk di titlebar jendela aktif, memanjat sisi kiri/kanan jendela aplikasi, dan melayang turun halus pakai glider saat jendela digeser/ditutup.
+  - Deteksi layout monitor bersebelahan otomatis agar pet bisa berjalan menyebrang antar monitor pada setup 2+ monitor.
+- **Desktop Toybox & Event Cozy (`FloatingPetWindow.Toybox.cs`):**
+  - Submenu **`🧸 Mainan Desktop`**: **Laser Pointer (`🔴`)**, **Snack Drop Mid-Air Catch** (`🍪 Kukis`, `🐟 Ikan`, `☕ Kopi` dengan Espresso Zoomies), **Trampolin Taskbar (`🎪`)** yang melontarkan pet ke udara lalu melayang turun, plus **Edge Peek (`👀`)** & kupu-kupu/kunang-kunang (`🦋`/`✨`).
+- **PC & Developer Awareness (`DesktopAwarenessLogic`, `DesktopAwarenessService`, `DesktopGitWatcherService`):**
+  - **Music-Reactive Pet (`🎧`):** Deteksi lagu aktif di Spotify / YouTube Music / VLC / SoundCloud → pet otomatis memakai `🎧 Headphones`, menampilkan judul singkat, dan *head-bob* santai.
+  - **Typing Rhythm Anti-Keylogger (`⌨️`):** Ukur ritme input dari delta `GetLastInputInfo` vs posisi kursor tanpa global keyboard hook, memberi animasi bongo-bounce & hadiah *Flow Combo*.
+  - **Standalone Multi-IDE Git Watcher (`📂`):** Pantau `.git/logs` hingga 8 repositori lokal agar commit & push dari VS Code, Cursor, Rider, atau terminal dirayakan langsung di Desktop.
+  - **App-Context Mood (`🧠`):** Mood adaptif untuk IDE & Musik serta otomatis tenang saat meeting (Teams / Zoom / Google Meet).
+- **Pixel Skin Studio v2 (`PixelSkinStudioWindow`, `PixelSkinStudioHelpers`):**
+  - Editor multi-frame (`Idle`, `Walk`, `Glide`), tool **Bucket Fill**, **Symmetry X**, **Flip Horizontal**, **Undo/Redo 30 langkah** (`Ctrl+Z`/`Ctrl+Y`), **Import PNG → auto pixel-art 16×9 + auto-palet**, serta ekspor/impor **`.petpack`**.
+- **Interactive 2.5D Room & Dynamic Sky/Weather (`FocusDashboardWindow.Phase4.cs`, `RoomWeatherAndUpdateLogic`):**
+  - Lapisan langit panggung dinamis mengikuti waktu lokal (`🌅 Subuh`, `☀️ Siang`, `🌇 Senja`, `🌙 Malam`), partikel hujan (`Soft Rain`) & perapian (`Cozy Fireplace`), serta kunjungan interaktif pet ke dekorasi terpasang (`🪴 Monstera`, `📚 Buku`, `🕯️ Lilin`, `🐠 Akuarium`, `🎸 Gitar`).
+- **Opt-in AI Rubber Duck Pet (`RubberDuckWindow`, `AiRubberDuckService`, `SecretRedactor`, `RubberDuckLogic`):**
+  - Chat debugging sesuai kepribadian spesies dengan dukungan **Ollama lokal**, **LM Studio**, maupun endpoint OpenAI-compatible, tombol tempel error dari clipboard, dan **sensor rahasia otomatis** (API key, GitHub PAT, Google key, Bearer/JWT, password DB/URI).
+- **GitHub Releases Update Checker (`DesktopUpdateService`):** Pemeriksaan rilis terbaru `rholly4502/MyCodingPet` secara on-demand langsung dari Focus Studio (`🔄 Update`) dengan pembuka halaman rilis aman.
+- **Opt-in Desktop Weather & Wilayah Pilihan (`DesktopWeatherLogic`, `DesktopWeatherService`, `FloatingPetWindow.Weather.cs`):**
+  - **Default `OFF` (0 koneksi internet & 0 partikel cuaca)**, mendukung preset offline (`🎵 Ambience`, `🌧 Hujan`, `❄️ Salju`, `🌸 Sakura`, `🍃 Gugur`) serta mode **`🌍 Cuaca Kota`** dengan 12 wilayah pilihan (Jakarta, Bandung, Surabaya, Yogyakarta, Bali, Medan, Makassar, Semarang, Singapura, Tokyo, Seoul, London) tanpa GPS/auto-location dan cache 30 menit.
+  - Pet otomatis membawa **payung mini (`☂️`)** saat berjalan di tengah hujan, menimbulkan cipratan air saat mendarat, glider mendapat **wind-drift & wind-banking** saat berangin, serta bintang jatuh sesekali pada langit malam 2.5D.
+- **Animasi Smooth & Microdetails:**
+  - **Live Multi-Frame Custom Skin (`PetSprite.cs`):** Frame `Idle`, `Walk`, dan `Glide` dari Pixel Skin Studio v2 kini diputar hidup secara otomatis tanpa alokasi GC.
+  - **Interactive Edge Peek, Zoomies Pawprints & Late-Night Contagious Yawn:** Pet yang mengintip melirik ke kursor lalu kabur malu-malu saat kursor mendekat, jejak kaki `🐾` saat *Espresso Zoomies*, dan menguap berantai antar pet di larut malam.
+- **Performance Tuning & Efisiensi Daya:**
+  - **Adaptive FPS Cap + Auto Hemat Baterai (`🔋`):** Cap default halus ke **60 FPS** (mencegah pemborosan CPU/GPU di monitor 120Hz–240Hz), otomatis turun ke **30 FPS** saat *Quiet Focus* atau laptop mode baterai, dan **~7 FPS** saat semua pet tidur.
+  - **Off-UI Thread Awareness + Cache `hWnd` & DPI Matrix:** Scan `EnumWindows` & `Process` dipindahkan ke background thread dengan fast-path `O(1)` cached music handle, plus cache `TransformFromDevice` di `FloatingPetWindow` dan 64-slot zero-GC particle pool.
+- **Rombak Karakter 2.5D Vector Chibi, 3 Karakter Baru & Party Maks 6 (`PetSprite.ChibiRigs.cs`):**
+  - Rombak total visual **Mochi (`Cat`)**, **Kitsune (`Fox`)**, **Kuro**, **Volty** *(orisinal dengan jambul kilat)*, **Sprout** *(jubah 5 daun + kuncup bunga)*, serta polesan 2.5D **Byte (`Bot`)** & **Finny** dengan gradasi 2.5D, *specular gloss*, **mata vektor glossy berlapis** (*catchlight* + iris per spesies), kumis, ekor rubah lebat berujung putih, kalung lonceng Kuro, kilau masker/OLED, dll.
+  - Tambah **3 karakter baru:** **Boo (`👻 Ghost`)** yang melayang lembut, **Pebble (`🐧 Penguin`)** dengan syal merah & sirip mengepak, serta **Boba (`🐶 Shiba`)** dengan alis *maro* & bandana teal (total 11 karakter; spesies lama `Claude` dihapus dengan migrasi otomatis aman ke `Clawd`).
+  - Batas **Party maksimal naik dari 4 → 6 pet** sekaligus di desktop & menu!
+- **Skema v11, 8 Achievement Baru & Unit Tests:** Tambahan 8 achievement baru (total 22) serta unit test lengkap di `V40DesktopPhase1Tests.cs` hingga `V40DesktopPhase45PolishTests.cs`.
+
 ## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)
 ### Ditambahkan
 - **Persistensi Penuh Desktop & Smart Single-Instance:** `TargetMonitorIndex`, `AmbienceMode`, `AmbienceVolume`, `AlwaysOnTop`, `ClickThrough`, `WindowPerch`, `HideInFullscreen`, dan `IdleAutoPause` kini tersimpan di `pet-state.json` (`SchemaVersion = 6`). Menjalankan `.exe` kedua langsung mengaktifkan jendela Focus Studio pertama lewat `EventWaitHandle` tanpa popup `MessageBox`.

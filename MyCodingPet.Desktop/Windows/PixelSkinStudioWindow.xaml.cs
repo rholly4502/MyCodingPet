@@ -1,11 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using MyCodingPet.Desktop.Services;
 using MyCodingPet.Services;
 using MyCodingPet.Visuals;
@@ -14,15 +17,22 @@ namespace MyCodingPet.Desktop.Windows
 {
     public partial class PixelSkinStudioWindow : Window
     {
-        private const int GridRows = 9;
-        private const int GridCols = 16;
+        private const int GridRows = PixelSkinStudioHelpers.GridRows;
+        private const int GridCols = PixelSkinStudioHelpers.GridCols;
+        private const int MaxUndoSteps = 30;
 
-        private readonly char[,] _cells = new char[GridRows, GridCols];
+        // 3 animation frames: 0 = Idle, 1 = Walk, 2 = Glide
+        private readonly char[][,] _frames = new char[3][,];
+        private readonly Stack<char[,]> _undoStack = new Stack<char[,]>();
+        private readonly Stack<char[,]> _redoStack = new Stack<char[,]>();
         private readonly Border[,] _cellBorders = new Border[GridRows, GridCols];
         private readonly PetSprite _previewSprite = new PetSprite(72);
         private readonly Stopwatch _clock = Stopwatch.StartNew();
 
+        private int _activeFrameIndex;
         private char _activeBrush = 'X';
+        private bool _bucketFillMode;
+        private bool _symmetryXEnabled;
         private bool _isPainting;
         private bool _isErasing;
         private bool _suppressHexUpdate;
@@ -33,14 +43,21 @@ namespace MyCodingPet.Desktop.Windows
         private static readonly SolidColorBrush EmptyCellBrush = Freeze(Color.FromRgb(28, 28, 42));
         private static readonly SolidColorBrush GridBorderBrush = Freeze(Color.FromRgb(49, 50, 68));
 
+        private char[,] ActiveCells => _frames[_activeFrameIndex];
+
         public PixelSkinStudioWindow()
         {
+            for (var i = 0; i < _frames.Length; i++)
+            {
+                _frames[i] = new char[GridRows, GridCols];
+            }
+
             InitializeComponent();
             TryLoadWindowIcon();
 
             PreviewHost.Content = _previewSprite;
             BuildPixelGrid();
-            LoadTemplate(SlimeTemplate);
+            LoadTemplateToAllFrames(SlimeTemplate);
 
             Loaded += (_, _) => HookRendering();
             Closed += (_, _) => UnhookRendering();
@@ -79,7 +96,7 @@ namespace MyCodingPet.Desktop.Windows
             var dt = Math.Min(0.05, Math.Max(0.001, now - _lastFrameSec));
             _lastFrameSec = now;
             _walkPhase += dt * 1.1;
-            _previewSprite.StepMotion(_walkPhase, dt, 0.9, 1.4, airborne: false);
+            _previewSprite.StepMotion(_walkPhase, dt, 0.9, 1.4, airborne: _activeFrameIndex == 2);
         }
 
         private void BuildPixelGrid()
@@ -103,27 +120,38 @@ namespace MyCodingPet.Desktop.Windows
 
                     cell.MouseLeftButtonDown += (_, e) =>
                     {
-                        _isPainting = true;
-                        _isErasing = false;
-                        PaintCell(row, col, _activeBrush);
+                        PushUndoSnapshot();
+                        if (_bucketFillMode)
+                        {
+                            PixelSkinStudioHelpers.FloodFill(ActiveCells, row, col, _activeBrush);
+                            RepaintGridVisuals();
+                            RefreshPreview();
+                        }
+                        else
+                        {
+                            _isPainting = true;
+                            _isErasing = false;
+                            PaintCellWithSymmetry(row, col, _activeBrush);
+                        }
                         e.Handled = true;
                     };
                     cell.MouseRightButtonDown += (_, e) =>
                     {
+                        PushUndoSnapshot();
                         _isPainting = false;
                         _isErasing = true;
-                        PaintCell(row, col, '.');
+                        PaintCellWithSymmetry(row, col, '.');
                         e.Handled = true;
                     };
                     cell.MouseEnter += (_, e) =>
                     {
                         if (_isPainting && e.LeftButton == MouseButtonState.Pressed)
                         {
-                            PaintCell(row, col, _activeBrush);
+                            PaintCellWithSymmetry(row, col, _activeBrush);
                         }
                         else if (_isErasing && e.RightButton == MouseButtonState.Pressed)
                         {
-                            PaintCell(row, col, '.');
+                            PaintCellWithSymmetry(row, col, '.');
                         }
                     };
                     cell.MouseUp += (_, _) =>
@@ -138,12 +166,259 @@ namespace MyCodingPet.Desktop.Windows
             }
         }
 
-        private void PaintCell(int r, int c, char token)
+        private void PaintCellWithSymmetry(int r, int c, char token)
         {
-            if (_cells[r, c] == token) return;
-            _cells[r, c] = token;
+            var changed = SetCellDirect(r, c, token);
+            if (_symmetryXEnabled)
+            {
+                var mirrorCol = GridCols - 1 - c;
+                changed |= SetCellDirect(r, mirrorCol, token);
+            }
+            if (changed)
+            {
+                RefreshPreview();
+            }
+        }
+
+        private bool SetCellDirect(int r, int c, char token)
+        {
+            if (ActiveCells[r, c] == token) return false;
+            ActiveCells[r, c] = token;
             _cellBorders[r, c].Background = GetBrushForToken(token);
+            return true;
+        }
+
+        private void PushUndoSnapshot()
+        {
+            var copy = CloneGrid(ActiveCells);
+            _undoStack.Push(copy);
+            if (_undoStack.Count > MaxUndoSteps)
+            {
+                var arr = _undoStack.ToArray();
+                _undoStack.Clear();
+                for (var i = MaxUndoSteps - 1; i >= 0; i--)
+                {
+                    _undoStack.Push(arr[i]);
+                }
+            }
+            _redoStack.Clear();
+        }
+
+        private static char[,] CloneGrid(char[,] src)
+        {
+            var copy = new char[GridRows, GridCols];
+            Array.Copy(src, copy, src.Length);
+            return copy;
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control) return;
+            if (e.Key == Key.Z)
+            {
+                PerformUndo();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Y)
+            {
+                PerformRedo();
+                e.Handled = true;
+            }
+        }
+
+        private void PerformUndo()
+        {
+            if (_undoStack.Count == 0) return;
+            _redoStack.Push(CloneGrid(ActiveCells));
+            _frames[_activeFrameIndex] = _undoStack.Pop();
+            RepaintGridVisuals();
             RefreshPreview();
+            StatusText.Text = "↩ Undo berhasil.";
+        }
+
+        private void PerformRedo()
+        {
+            if (_redoStack.Count == 0) return;
+            _undoStack.Push(CloneGrid(ActiveCells));
+            _frames[_activeFrameIndex] = _redoStack.Pop();
+            RepaintGridVisuals();
+            RefreshPreview();
+            StatusText.Text = "↪ Redo berhasil.";
+        }
+
+        private void Undo_Click(object sender, RoutedEventArgs e) => PerformUndo();
+        private void Redo_Click(object sender, RoutedEventArgs e) => PerformRedo();
+
+        private void ToolModeButton_Click(object sender, RoutedEventArgs e)
+        {
+            _bucketFillMode = !_bucketFillMode;
+            ToolModeButton.Content = _bucketFillMode ? "🪣 Bucket Fill" : "✏️ Kuas";
+            StatusText.Text = _bucketFillMode
+                ? "🪣 Mode Bucket Fill aktif: klik area untuk mengisi warna seragam."
+                : "✏️ Mode Kuas aktif.";
+        }
+
+        private void SymmetryButton_Click(object sender, RoutedEventArgs e)
+        {
+            _symmetryXEnabled = !_symmetryXEnabled;
+            SymmetryButton.Content = _symmetryXEnabled ? "🪞 Simetri: ON" : "🪞 Simetri: OFF";
+            StatusText.Text = _symmetryXEnabled
+                ? "🪞 Simetri X aktif: menggambar kiri & kanan sekaligus!"
+                : "🪞 Simetri X dimatikan.";
+        }
+
+        private void FlipHorizontal_Click(object sender, RoutedEventArgs e)
+        {
+            PushUndoSnapshot();
+            PixelSkinStudioHelpers.MirrorHorizontal(ActiveCells);
+            RepaintGridVisuals();
+            RefreshPreview();
+            StatusText.Text = "⇄ Frame dibalik horizontal.";
+        }
+
+        private void FrameTab_Checked(object sender, RoutedEventArgs e)
+        {
+            if (_cellBorders[0, 0] == null) return;
+            var nextIdx = FrameWalkRadio?.IsChecked == true ? 1
+                : FrameGlideRadio?.IsChecked == true ? 2
+                : 0;
+            if (nextIdx == _activeFrameIndex) return;
+
+            _activeFrameIndex = nextIdx;
+            _undoStack.Clear();
+            _redoStack.Clear();
+            RepaintGridVisuals();
+            RefreshPreview();
+            var label = _activeFrameIndex == 0 ? "Idle" : _activeFrameIndex == 1 ? "Walk" : "Glide";
+            StatusText.Text = $"🎞 Sedang mengedit frame: {label}.";
+        }
+
+        private void CopyIdleToCurrentFrame_Click(object sender, RoutedEventArgs e)
+        {
+            if (_activeFrameIndex == 0)
+            {
+                StatusText.Text = "Pilih tab Walk atau Glide dulu untuk menyalin frame Idle.";
+                return;
+            }
+            PushUndoSnapshot();
+            _frames[_activeFrameIndex] = CloneGrid(_frames[0]);
+            RepaintGridVisuals();
+            RefreshPreview();
+            StatusText.Text = "📋 Frame Idle disalin ke frame saat ini!";
+        }
+
+        private void ImportPng_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Pilih Gambar PNG/JPG untuk Diubah Jadi Skin 16×9",
+                Filter = "Gambar (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp",
+            };
+            if (dlg.ShowDialog(this) != true) return;
+
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.UriSource = new Uri(dlg.FileName, UriKind.Absolute);
+                bmp.EndInit();
+                bmp.Freeze();
+
+                var converted = new FormatConvertedBitmap(bmp, PixelFormats.Bgra32, null, 0);
+                var w = converted.PixelWidth;
+                var h = converted.PixelHeight;
+                var stride = w * 4;
+                var pixels = new byte[h * stride];
+                converted.CopyPixels(pixels, stride, 0);
+
+                if (!PixelSkinStudioHelpers.QuantizeBgra32ToPixelSkin(
+                        pixels, w, h,
+                        out var rows,
+                        out var hiHex,
+                        out var bodyHex,
+                        out var shadowHex))
+                {
+                    StatusText.Text = "Gagal mengonversi gambar: pastikan objek terlihat jelas.";
+                    return;
+                }
+
+                PushUndoSnapshot();
+                ApplyRowsToGrid(_frames[_activeFrameIndex], rows);
+                SetPalette(hiHex, bodyHex, shadowHex, EyeHexBox?.Text ?? "#1E1E2E");
+                RepaintGridVisuals();
+                RefreshPreview();
+                StatusText.Text = $"🖼️ Gambar '{Path.GetFileName(dlg.FileName)}' dikonversi ke 16×9 + palet otomatis!";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Gagal membaca gambar: {ex.Message}";
+            }
+        }
+
+        private void ExportPetPack_Click(object sender, RoutedEventArgs e)
+        {
+            var def = BuildDefinition();
+            var json = PixelSkinStudioHelpers.SerializePetPack(def);
+            if (string.IsNullOrEmpty(json))
+            {
+                StatusText.Text = "Gagal ekspor: pastikan semua warna Hex berformat #RRGGBB.";
+                return;
+            }
+
+            var dlg = new SaveFileDialog
+            {
+                Title = "Export .petpack Skin",
+                FileName = def.Id + ".petpack",
+                Filter = "MyCodingPet Skin Pack (*.petpack)|*.petpack|JSON (*.json)|*.json",
+            };
+            if (dlg.ShowDialog(this) != true) return;
+
+            try
+            {
+                File.WriteAllText(dlg.FileName, json);
+                StatusText.Text = $"📤 .petpack diekspor: {Path.GetFileName(dlg.FileName)}!";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Gagal ekspor .petpack: {ex.Message}";
+            }
+        }
+
+        private void ImportPetPack_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Import .petpack / .json Skin",
+                Filter = "Skin Pack (*.petpack;*.json)|*.petpack;*.json",
+            };
+            if (dlg.ShowDialog(this) != true) return;
+
+            try
+            {
+                var json = File.ReadAllText(dlg.FileName);
+                var def = PixelSkinStudioHelpers.DeserializePetPack(json);
+                if (def == null)
+                {
+                    StatusText.Text = "File .petpack tidak valid atau rusak.";
+                    return;
+                }
+
+                PushUndoSnapshot();
+                NameBox.Text = def.Name;
+                EmojiBox.Text = string.IsNullOrWhiteSpace(def.Emoji) ? "🧩" : def.Emoji;
+                ApplyRowsToGrid(_frames[0], def.Rows);
+                ApplyRowsToGrid(_frames[1], def.WalkRows ?? def.Rows);
+                ApplyRowsToGrid(_frames[2], def.GlideRows ?? def.Rows);
+                SetPalette(def.HighlightHex, def.BodyHex, def.ShadowHex, def.EyeHex);
+                RepaintGridVisuals();
+                RefreshPreview();
+                StatusText.Text = $"📥 Skin '{def.Name}' dimuat dari .petpack!";
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Gagal impor .petpack: {ex.Message}";
+            }
         }
 
         private void PixelGrid_MouseLeave(object sender, MouseEventArgs e)
@@ -190,12 +465,22 @@ namespace MyCodingPet.Desktop.Windows
         private void PaletteLavender_Click(object sender, RoutedEventArgs e) => SetPalette("#E5C7FF", "#CBA6F7", "#8839EF", "#1E1E2E");
         private void PaletteSky_Click(object sender, RoutedEventArgs e) => SetPalette("#B4D7FF", "#89B4FA", "#4A72B8", "#1E1E2E");
 
-        private void TemplateSlime_Click(object sender, RoutedEventArgs e) => LoadTemplate(SlimeTemplate);
-        private void TemplateKitten_Click(object sender, RoutedEventArgs e) => LoadTemplate(KittenTemplate);
-        private void TemplateGhost_Click(object sender, RoutedEventArgs e) => LoadTemplate(GhostTemplate);
-        private void TemplateClear_Click(object sender, RoutedEventArgs e) => LoadTemplate(EmptyTemplate);
+        private void TemplateSlime_Click(object sender, RoutedEventArgs e) { PushUndoSnapshot(); ApplyRowsToGrid(ActiveCells, SlimeTemplate); RepaintGridVisuals(); RefreshPreview(); }
+        private void TemplateKitten_Click(object sender, RoutedEventArgs e) { PushUndoSnapshot(); ApplyRowsToGrid(ActiveCells, KittenTemplate); RepaintGridVisuals(); RefreshPreview(); }
+        private void TemplateGhost_Click(object sender, RoutedEventArgs e) { PushUndoSnapshot(); ApplyRowsToGrid(ActiveCells, GhostTemplate); RepaintGridVisuals(); RefreshPreview(); }
+        private void TemplateClear_Click(object sender, RoutedEventArgs e) { PushUndoSnapshot(); ApplyRowsToGrid(ActiveCells, EmptyTemplate); RepaintGridVisuals(); RefreshPreview(); }
 
-        private void LoadTemplate(string[] rows)
+        private void LoadTemplateToAllFrames(string[] rows)
+        {
+            for (var f = 0; f < _frames.Length; f++)
+            {
+                ApplyRowsToGrid(_frames[f], rows);
+            }
+            RepaintGridVisuals();
+            RefreshPreview();
+        }
+
+        private static void ApplyRowsToGrid(char[,] target, string[] rows)
         {
             for (var r = 0; r < GridRows; r++)
             {
@@ -203,20 +488,34 @@ namespace MyCodingPet.Desktop.Windows
                 for (var c = 0; c < GridCols; c++)
                 {
                     var ch = c < line.Length ? line[c] : '.';
-                    _cells[r, c] = (ch == 'H' || ch == 'X' || ch == 'S') ? ch : '.';
+                    target[r, c] = (ch == 'H' || ch == 'X' || ch == 'S') ? ch : '.';
                 }
             }
-            RepaintGridVisuals();
-            RefreshPreview();
         }
 
-        private void RepaintGridVisuals()
+        private static string[] ExtractRowsFromGrid(char[,] src)
         {
+            var rows = new string[GridRows];
+            var chars = new char[GridCols];
             for (var r = 0; r < GridRows; r++)
             {
                 for (var c = 0; c < GridCols; c++)
                 {
-                    _cellBorders[r, c].Background = GetBrushForToken(_cells[r, c]);
+                    chars[c] = src[r, c];
+                }
+                rows[r] = new string(chars);
+            }
+            return rows;
+        }
+
+        private void RepaintGridVisuals()
+        {
+            var grid = ActiveCells;
+            for (var r = 0; r < GridRows; r++)
+            {
+                for (var c = 0; c < GridCols; c++)
+                {
+                    _cellBorders[r, c].Background = GetBrushForToken(grid[r, c]);
                 }
             }
         }
@@ -232,23 +531,14 @@ namespace MyCodingPet.Desktop.Windows
             };
         }
 
-        private CustomPixelPetDefinition BuildDefinition()
+        private CustomPixelPetDefinition BuildDefinition(int? previewFrameOverride = null)
         {
             var rawName = (NameBox?.Text ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(rawName)) rawName = "MyPixelPet";
             var id = Regex.Replace(rawName.ToLowerInvariant(), @"[^a-z0-9]+", "-").Trim('-');
             if (string.IsNullOrEmpty(id)) id = "custom-pet";
 
-            var rows = new string[GridRows];
-            var chars = new char[GridCols];
-            for (var r = 0; r < GridRows; r++)
-            {
-                for (var c = 0; c < GridCols; c++)
-                {
-                    chars[c] = _cells[r, c];
-                }
-                rows[r] = new string(chars);
-            }
+            var primaryFrame = previewFrameOverride.HasValue ? _frames[previewFrameOverride.Value] : _frames[0];
 
             return new CustomPixelPetDefinition
             {
@@ -259,21 +549,22 @@ namespace MyCodingPet.Desktop.Windows
                 BodyHex = NormalizeHex(BodyHexBox?.Text, "#D97757"),
                 ShadowHex = NormalizeHex(ShadowHexBox?.Text, "#A8543A"),
                 EyeHex = NormalizeHex(EyeHexBox?.Text, "#1E1E2E"),
-                Rows = rows,
+                Rows = ExtractRowsFromGrid(primaryFrame),
+                WalkRows = ExtractRowsFromGrid(_frames[1]),
+                GlideRows = ExtractRowsFromGrid(_frames[2]),
                 Quips = new[]
                 {
                     $"Hai! Aku {rawName}, buatanmu sendiri! 🎨",
-                    "Keren banget kan pixel art 16×9 ini! ✨",
+                    "Keren banget kan pixel art 16×9 v2 ini! ✨",
                 },
             };
         }
 
         private void RefreshPreview()
         {
-            var def = BuildDefinition();
+            var def = BuildDefinition(_activeFrameIndex);
             if (CustomSkinLoader.IsValid(def))
             {
-                // Change preview id briefly so PetSprite redraws immediately
                 def.Id = "preview-" + _clock.ElapsedTicks;
                 _previewSprite.SetCustomSkin(def);
                 StatusText.Text = "Live preview aktif · siap disimpan.";

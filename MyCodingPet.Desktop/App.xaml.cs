@@ -17,7 +17,11 @@ namespace MyCodingPet.Desktop.Services
         private static Func<string>? _getMonitorLabel;
         private static Action? _cycleMonitor;
         private static Action? _launchDesktopBall;
+        private static Action? _triggerWallClimb;
+        private static Action? _toggleLaserPointer;
+        private static Action<DesktopSnackKind>? _dropDesktopSnack;
         private static Action? _openSkinStudio;
+        private static Action? _openRubberDuck;
 
         public static event EventHandler? MonitorChanged;
 
@@ -29,12 +33,20 @@ namespace MyCodingPet.Desktop.Services
             Func<string> getMonitorLabel,
             Action cycleMonitor,
             Action launchDesktopBall,
-            Action openSkinStudio)
+            Action triggerWallClimb,
+            Action toggleLaserPointer,
+            Action<DesktopSnackKind> dropDesktopSnack,
+            Action openSkinStudio,
+            Action openRubberDuck)
         {
             _getMonitorLabel = getMonitorLabel;
             _cycleMonitor = cycleMonitor;
             _launchDesktopBall = launchDesktopBall;
+            _triggerWallClimb = triggerWallClimb;
+            _toggleLaserPointer = toggleLaserPointer;
+            _dropDesktopSnack = dropDesktopSnack;
             _openSkinStudio = openSkinStudio;
+            _openRubberDuck = openRubberDuck;
         }
 
         internal static void Reset()
@@ -42,7 +54,11 @@ namespace MyCodingPet.Desktop.Services
             _getMonitorLabel = null;
             _cycleMonitor = null;
             _launchDesktopBall = null;
+            _triggerWallClimb = null;
+            _toggleLaserPointer = null;
+            _dropDesktopSnack = null;
             _openSkinStudio = null;
+            _openRubberDuck = null;
         }
 
         public static void NotifyMonitorChanged()
@@ -61,9 +77,29 @@ namespace MyCodingPet.Desktop.Services
             _launchDesktopBall?.Invoke();
         }
 
+        public static void TriggerWallClimb()
+        {
+            _triggerWallClimb?.Invoke();
+        }
+
+        public static void ToggleLaserPointer()
+        {
+            _toggleLaserPointer?.Invoke();
+        }
+
+        public static void DropDesktopSnack(DesktopSnackKind kind)
+        {
+            _dropDesktopSnack?.Invoke(kind);
+        }
+
         public static void OpenPixelSkinStudio()
         {
             _openSkinStudio?.Invoke();
+        }
+
+        public static void OpenRubberDuck()
+        {
+            _openRubberDuck?.Invoke();
         }
     }
 }
@@ -82,6 +118,7 @@ namespace MyCodingPet.Desktop
         private FloatingPetWindow? _floatingPet;
         private FocusDashboardWindow? _dashboard;
         private PixelSkinStudioWindow? _skinStudio;
+        private RubberDuckWindow? _rubberDuck;
         private TrayIconService? _trayIcon;
         private GlobalHotkeyService? _hotkeys;
         private DispatcherTimer? _fullscreenCheckTimer;
@@ -145,6 +182,8 @@ namespace MyCodingPet.Desktop
 
             DesktopPetStore.Initialize();
             FocusAmbienceService.Initialize();
+            DesktopAwarenessService.Initialize();
+            DesktopGitWatcherService.Initialize();
 
             _floatingPet = new FloatingPetWindow(ShowDashboard, ExitApp);
             _floatingPet.TargetMonitorChanged += OnFloatingMonitorChanged;
@@ -171,7 +210,53 @@ namespace MyCodingPet.Desktop
                     }
                     _floatingPet.LaunchDesktopBall();
                 },
-                openSkinStudio: OpenPixelSkinStudio);
+                triggerWallClimb: () =>
+                {
+                    if (_floatingPet == null || _isExiting) return;
+                    if (!DesktopPetStore.State.Enabled)
+                    {
+                        DesktopPetStore.Mutate(s => s.Enabled = true);
+                    }
+                    _userHidFloatingPet = false;
+                    _hiddenForFullscreen = false;
+                    if (!_floatingPet.IsVisible)
+                    {
+                        _floatingPet.Show();
+                    }
+                    _floatingPet.TriggerWallClimb();
+                },
+                toggleLaserPointer: () =>
+                {
+                    if (_floatingPet == null || _isExiting) return;
+                    if (!DesktopPetStore.State.Enabled)
+                    {
+                        DesktopPetStore.Mutate(s => s.Enabled = true);
+                    }
+                    _userHidFloatingPet = false;
+                    _hiddenForFullscreen = false;
+                    if (!_floatingPet.IsVisible)
+                    {
+                        _floatingPet.Show();
+                    }
+                    _floatingPet.ToggleLaserPointer();
+                },
+                dropDesktopSnack: kind =>
+                {
+                    if (_floatingPet == null || _isExiting) return;
+                    if (!DesktopPetStore.State.Enabled)
+                    {
+                        DesktopPetStore.Mutate(s => s.Enabled = true);
+                    }
+                    _userHidFloatingPet = false;
+                    _hiddenForFullscreen = false;
+                    if (!_floatingPet.IsVisible)
+                    {
+                        _floatingPet.Show();
+                    }
+                    _floatingPet.DropDesktopSnack(kind);
+                },
+                openSkinStudio: OpenPixelSkinStudio,
+                openRubberDuck: OpenRubberDuck);
 
             _dashboard = new FocusDashboardWindow(ToggleFloatingPet, IsFloatingPetVisible);
             _dashboard.Topmost = DesktopPetStore.State.DesktopAlwaysOnTop;
@@ -272,6 +357,25 @@ namespace MyCodingPet.Desktop
                 _skinStudio.Owner = _dashboard;
             }
             _skinStudio.Show();
+        }
+
+        private void OpenRubberDuck()
+        {
+            if (_isExiting) return;
+            if (_rubberDuck != null && _rubberDuck.IsLoaded)
+            {
+                if (!_rubberDuck.IsVisible) _rubberDuck.Show();
+                _rubberDuck.Activate();
+                return;
+            }
+
+            _rubberDuck = new RubberDuckWindow();
+            _rubberDuck.Closed += (_, _) => _rubberDuck = null;
+            if (_dashboard != null && _dashboard.IsVisible)
+            {
+                _rubberDuck.Owner = _dashboard;
+            }
+            _rubberDuck.Show();
         }
 
         private void ToggleFocusFromHotkey()
@@ -431,9 +535,23 @@ namespace MyCodingPet.Desktop
                 // Ignore skin studio close errors.
             }
 
+            try
+            {
+                if (_rubberDuck != null && _rubberDuck.IsLoaded)
+                {
+                    _rubberDuck.Close();
+                }
+            }
+            catch
+            {
+                // Ignore rubber duck window close errors.
+            }
+
             _hotkeys?.Dispose();
             _hotkeys = null;
 
+            DesktopGitWatcherService.Shutdown();
+            DesktopAwarenessService.Shutdown();
             FocusAmbienceService.Shutdown();
             DesktopAppHost.Reset();
 

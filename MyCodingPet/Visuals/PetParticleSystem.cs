@@ -36,7 +36,7 @@ namespace MyCodingPet.Visuals
             public double SwirlAmp;
         }
 
-        private const int MaxParticles = 48;
+        private const int MaxParticles = 64;
 
         private static readonly Dictionary<Color, SolidColorBrush> BrushCache = new Dictionary<Color, SolidColorBrush>();
 
@@ -379,6 +379,124 @@ namespace MyCodingPet.Visuals
                     lifetime: 0.6 + _rng.NextDouble() * 0.25,
                     rotSpeed: (_rng.NextDouble() - 0.5) * 200.0);
             }
+        }
+
+        public void EmitRainDrop(double x, double y, double windVx = -38.0)
+        {
+            Spawn(
+                "|",
+                Color.FromArgb(168, 137, 220, 235),
+                fontSize: 10.5 + _rng.NextDouble() * 2.5,
+                x: x,
+                y: y,
+                vx: windVx + (_rng.NextDouble() - 0.5) * 10.0,
+                vy: 230.0 + _rng.NextDouble() * 90.0,
+                gravity: 65.0,
+                lifetime: 1.05 + _rng.NextDouble() * 0.35,
+                rotSpeed: 0.0);
+        }
+
+        public void EmitSnowflake(double x, double y, double windVx = 10.0)
+        {
+            var glyph = _rng.Next(2) == 0 ? "❄" : "·";
+            Spawn(
+                glyph,
+                Color.FromArgb(205, 226, 236, 255),
+                fontSize: glyph == "❄" ? 9.5 + _rng.NextDouble() * 3.0 : 12.0,
+                x: x,
+                y: y,
+                vx: windVx + (_rng.NextDouble() - 0.5) * 14.0,
+                vy: 34.0 + _rng.NextDouble() * 22.0,
+                gravity: 2.0,
+                lifetime: 2.6 + _rng.NextDouble() * 1.1,
+                rotSpeed: (_rng.NextDouble() - 0.5) * 65.0,
+                swirlAmp: 8.5);
+        }
+
+        public void EmitSakuraPetal(double x, double y, double windVx = 22.0)
+        {
+            var glyph = _rng.Next(2) == 0 ? "🌸" : "❀";
+            var color = _rng.Next(2) == 0
+                ? Color.FromArgb(215, 245, 194, 231)
+                : Color.FromArgb(205, 243, 139, 168);
+            Spawn(
+                glyph,
+                color,
+                fontSize: 9.0 + _rng.NextDouble() * 3.0,
+                x: x,
+                y: y,
+                vx: windVx + (_rng.NextDouble() - 0.5) * 16.0,
+                vy: 38.0 + _rng.NextDouble() * 22.0,
+                gravity: 4.0,
+                lifetime: 2.5 + _rng.NextDouble() * 1.1,
+                rotSpeed: (_rng.NextDouble() - 0.5) * 115.0,
+                swirlAmp: 10.0);
+        }
+
+        public void EmitAutumnLeaf(double x, double y, double windVx = 26.0)
+        {
+            var glyph = _rng.Next(2) == 0 ? "🍂" : "🍁";
+            var color = _rng.Next(2) == 0
+                ? Color.FromArgb(220, 250, 179, 135)
+                : Color.FromArgb(215, 217, 119, 87);
+            Spawn(
+                glyph,
+                color,
+                fontSize: 9.5 + _rng.NextDouble() * 3.0,
+                x: x,
+                y: y,
+                vx: windVx + (_rng.NextDouble() - 0.5) * 18.0,
+                vy: 42.0 + _rng.NextDouble() * 24.0,
+                gravity: 6.0,
+                lifetime: 2.4 + _rng.NextDouble() * 1.0,
+                rotSpeed: (_rng.NextDouble() - 0.5) * 140.0,
+                swirlAmp: 9.0);
+        }
+
+        public void EmitWaterSplash(double x, double y, int count = 3)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                Spawn(
+                    "◦",
+                    Color.FromArgb(190, 137, 220, 235),
+                    fontSize: 7.5 + _rng.NextDouble() * 2.5,
+                    x: x + (_rng.NextDouble() - 0.5) * 14.0,
+                    y: y,
+                    vx: (_rng.NextDouble() - 0.5) * 52.0,
+                    vy: -(24.0 + _rng.NextDouble() * 24.0),
+                    gravity: 95.0,
+                    lifetime: 0.36 + _rng.NextDouble() * 0.16);
+            }
+        }
+
+        public void EmitPawPrint(double x, double y)
+        {
+            Spawn(
+                "🐾",
+                Color.FromArgb(125, 205, 214, 244),
+                fontSize: 8.5,
+                x: x,
+                y: y,
+                vx: 0.0,
+                vy: -2.0,
+                gravity: 0.0,
+                lifetime: 0.85);
+        }
+
+        public void EmitShootingStar(double x, double y)
+        {
+            Spawn(
+                "✦",
+                Color.FromArgb(235, 249, 226, 175),
+                fontSize: 10.5,
+                x: x,
+                y: y,
+                vx: -145.0,
+                vy: 48.0,
+                gravity: 4.0,
+                lifetime: 0.72,
+                rotSpeed: 220.0);
         }
 
         public void Update(double dt, double originX = 0, double originY = 0)

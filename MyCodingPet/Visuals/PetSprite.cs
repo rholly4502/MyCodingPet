@@ -37,7 +37,7 @@ namespace MyCodingPet.Visuals
     /// Features acted face transitions, smooth eye gaze, secondary follow-through springs, breathing,
     /// unlockable hats/accessories, and rich Clawd &amp; companion species rigs.
     /// </summary>
-    internal sealed class PetSprite : Grid
+    internal sealed partial class PetSprite : Grid
     {
         private static readonly double[] ClaudeRayLengths =
         {
@@ -201,9 +201,13 @@ namespace MyCodingPet.Visuals
         private readonly TextBlock _mouth;
         private readonly TextBlock _badge;
 
-        // Custom JSON pixel-art skin layer
+        // Custom JSON pixel-art skin layer (supports multi-frame Idle / Walk / Glide playback)
         private readonly Canvas _customSkinCanvas;
+        private Canvas? _customIdleLayer;
+        private Canvas? _customWalkLayer;
+        private Canvas? _customGlideLayer;
         private string _customSkinId = string.Empty;
+        private string _customSkinSignature = string.Empty;
         private Rectangle? _customLeftEye;
         private Rectangle? _customRightEye;
         private Color _customEyeBaseColor = ClawdEyeDark;
@@ -334,6 +338,7 @@ namespace MyCodingPet.Visuals
                 IsHitTestVisible = false,
             };
             _characterRig.Children.Add(_boltTail);
+            BuildChibiBackLayer();
 
             // Finny snorkel tube behind/beside body with follow-through pivot
             var snorkelFig = new PathFigure
@@ -688,6 +693,7 @@ namespace MyCodingPet.Visuals
                 },
             };
             _characterRig.Children.Add(_divingMask);
+            BuildChibiDetailLayer();
 
             // Claude & Clawd warm radial glow aura
             var center = size / 2.0;
@@ -984,6 +990,7 @@ namespace MyCodingPet.Visuals
                 IsHitTestVisible = false,
             };
             _faceGrid.Children.Add(_eyesPanel);
+            BuildGlossyEyesAndNose(eyePanelTransform);
             _faceGrid.Children.Add(_leftBlush);
             _faceGrid.Children.Add(_rightBlush);
             _faceGrid.Children.Add(_mouth);
@@ -1084,6 +1091,127 @@ namespace MyCodingPet.Visuals
                 : Visibility.Collapsed;
         }
 
+        private Canvas BuildCustomPixelLayer(
+            string[] rows,
+            int cols,
+            SolidColorBrush hlBrush,
+            SolidColorBrush bodyBrush,
+            SolidColorBrush shBrush,
+            bool bindLegTransforms)
+        {
+            var layer = new Canvas
+            {
+                Width = _size,
+                Height = _size,
+                IsHitTestVisible = false,
+            };
+
+            var legStartRow = rows.Length >= 9 ? 7 : Math.Max(1, rows.Length - 2);
+            var colCluster = new int[cols];
+            var clusterCount = 0;
+
+            if (bindLegTransforms)
+            {
+                var hasLegPixel = new bool[cols];
+                for (var r = legStartRow; r < rows.Length; r++)
+                {
+                    var legRow = rows[r];
+                    for (var c = 0; c < legRow.Length && c < cols; c++)
+                    {
+                        if (legRow[c] != '.')
+                        {
+                            hasLegPixel[c] = true;
+                        }
+                    }
+                }
+
+                for (var c = 0; c < cols; c++)
+                {
+                    if (hasLegPixel[c])
+                    {
+                        if (c == 0 || !hasLegPixel[c - 1])
+                        {
+                            clusterCount++;
+                        }
+                        colCluster[c] = clusterCount - 1;
+                    }
+                    else
+                    {
+                        colCluster[c] = -1;
+                    }
+                }
+            }
+
+            for (var r = 0; r < rows.Length; r++)
+            {
+                var row = rows[r];
+                for (var c = 0; c < row.Length; c++)
+                {
+                    var ch = row[c];
+                    if (ch == '.') continue;
+
+                    var fill = ch switch
+                    {
+                        'H' => hlBrush,
+                        'S' => shBrush,
+                        _ => bodyBrush,
+                    };
+
+                    var px = new Rectangle
+                    {
+                        Width = _customPixelSize + 0.35,
+                        Height = _customPixelSize + 0.35,
+                        Fill = fill,
+                        IsHitTestVisible = false,
+                    };
+
+                    if (bindLegTransforms && r >= legStartRow && c < cols)
+                    {
+                        var legSlot = clusterCount >= 2
+                            ? colCluster[c] % _customLegTransforms.Length
+                            : (c < cols / 2 ? 0 : 1);
+                        if (legSlot >= 0)
+                        {
+                            px.RenderTransform = _customLegTransforms[legSlot];
+                        }
+                    }
+
+                    Canvas.SetLeft(px, c * _customPixelSize);
+                    Canvas.SetTop(px, _customOffsetY + r * _customPixelSize);
+                    layer.Children.Add(px);
+                }
+            }
+
+            return layer;
+        }
+
+        private static bool HasDistinctFrameRows(string[]? candidate, string[] baseline)
+        {
+            if (candidate == null || candidate.Length != baseline.Length) return false;
+            var anyPixel = false;
+            var anyDiff = false;
+            for (var r = 0; r < candidate.Length; r++)
+            {
+                if (candidate[r] == null || candidate[r].Length != baseline[r].Length) return false;
+                if (!string.Equals(candidate[r], baseline[r], StringComparison.Ordinal))
+                {
+                    anyDiff = true;
+                }
+                if (!anyPixel && candidate[r].IndexOfAny(new[] { 'H', 'X', 'S' }) >= 0)
+                {
+                    anyPixel = true;
+                }
+            }
+            return anyPixel && anyDiff;
+        }
+
+        private static string ComputeCustomSkinSignature(CustomPixelPetDefinition skin)
+        {
+            var walkSig = skin.WalkRows != null ? string.Join("|", skin.WalkRows) : string.Empty;
+            var glideSig = skin.GlideRows != null ? string.Join("|", skin.GlideRows) : string.Empty;
+            return $"{skin.Id}:{skin.HighlightHex}:{skin.BodyHex}:{skin.ShadowHex}:{skin.EyeHex}:{string.Join("|", skin.Rows)}:{walkSig}:{glideSig}";
+        }
+
         public void SetCustomSkin(CustomPixelPetDefinition? skin)
         {
             if (skin == null || !CustomSkinLoader.IsValid(skin))
@@ -1091,8 +1219,12 @@ namespace MyCodingPet.Visuals
                 if (_customSkinId.Length > 0)
                 {
                     _customSkinId = string.Empty;
+                    _customSkinSignature = string.Empty;
                     _customSkinCanvas.Visibility = Visibility.Collapsed;
                     _customSkinCanvas.Children.Clear();
+                    _customIdleLayer = null;
+                    _customWalkLayer = null;
+                    _customGlideLayer = null;
                     _customLeftEye = null;
                     _customRightEye = null;
                     _appliedExpression = null;
@@ -1101,9 +1233,11 @@ namespace MyCodingPet.Visuals
                 return;
             }
 
-            if (!string.Equals(_customSkinId, skin.Id, StringComparison.Ordinal))
+            var signature = ComputeCustomSkinSignature(skin);
+            if (!string.Equals(_customSkinSignature, signature, StringComparison.Ordinal))
             {
                 _customSkinId = skin.Id;
+                _customSkinSignature = signature;
                 _customSkinCanvas.Children.Clear();
                 for (var i = 0; i < _customLegTransforms.Length; i++)
                 {
@@ -1120,77 +1254,29 @@ namespace MyCodingPet.Visuals
                 _customEyeBaseColor = (Color)ColorConverter.ConvertFromString(skin.EyeHex);
                 var eyeBrush = Frozen(_customEyeBaseColor);
 
-                // Detect bottom-row leg clusters (row >= 7 for standard 16x9 skins) for alternating walk transforms.
-                var legStartRow = skin.Rows.Length >= 9 ? 7 : Math.Max(1, skin.Rows.Length - 2);
-                var hasLegPixel = new bool[cols];
-                for (var r = legStartRow; r < skin.Rows.Length; r++)
+                _customIdleLayer = BuildCustomPixelLayer(skin.Rows, cols, hlBrush, bodyBrush, shBrush, bindLegTransforms: true);
+                _customSkinCanvas.Children.Add(_customIdleLayer);
+
+                if (HasDistinctFrameRows(skin.WalkRows, skin.Rows))
                 {
-                    var legRow = skin.Rows[r];
-                    for (var c = 0; c < legRow.Length && c < cols; c++)
-                    {
-                        if (legRow[c] != '.')
-                        {
-                            hasLegPixel[c] = true;
-                        }
-                    }
+                    _customWalkLayer = BuildCustomPixelLayer(skin.WalkRows!, cols, hlBrush, bodyBrush, shBrush, bindLegTransforms: false);
+                    _customWalkLayer.Visibility = Visibility.Collapsed;
+                    _customSkinCanvas.Children.Add(_customWalkLayer);
+                }
+                else
+                {
+                    _customWalkLayer = null;
                 }
 
-                var colCluster = new int[cols];
-                var clusterCount = 0;
-                for (var c = 0; c < cols; c++)
+                if (HasDistinctFrameRows(skin.GlideRows, skin.Rows))
                 {
-                    if (hasLegPixel[c])
-                    {
-                        if (c == 0 || !hasLegPixel[c - 1])
-                        {
-                            clusterCount++;
-                        }
-                        colCluster[c] = clusterCount - 1;
-                    }
-                    else
-                    {
-                        colCluster[c] = -1;
-                    }
+                    _customGlideLayer = BuildCustomPixelLayer(skin.GlideRows!, cols, hlBrush, bodyBrush, shBrush, bindLegTransforms: false);
+                    _customGlideLayer.Visibility = Visibility.Collapsed;
+                    _customSkinCanvas.Children.Add(_customGlideLayer);
                 }
-
-                for (var r = 0; r < skin.Rows.Length; r++)
+                else
                 {
-                    var row = skin.Rows[r];
-                    for (var c = 0; c < row.Length; c++)
-                    {
-                        var ch = row[c];
-                        if (ch == '.') continue;
-
-                        var fill = ch switch
-                        {
-                            'H' => hlBrush,
-                            'S' => shBrush,
-                            _ => bodyBrush,
-                        };
-
-                        var px = new Rectangle
-                        {
-                            Width = _customPixelSize + 0.35,
-                            Height = _customPixelSize + 0.35,
-                            Fill = fill,
-                            IsHitTestVisible = false,
-                        };
-
-                        if (r >= legStartRow && c < cols)
-                        {
-                            var legSlot = clusterCount >= 2
-                                ? colCluster[c] % _customLegTransforms.Length
-                                : (c < cols / 2 ? 0 : 1);
-                            if (legSlot >= 0)
-                            {
-                                px.RenderTransform = _customLegTransforms[legSlot];
-                            }
-                        }
-
-                        Canvas.SetLeft(px, c * _customPixelSize);
-                        Canvas.SetTop(px, _customOffsetY + r * _customPixelSize);
-                        _customSkinCanvas.Children.Add(px);
-                    }
+                    _customGlideLayer = null;
                 }
 
                 var eyeLeftCol = Math.Max(2, cols / 3 - 1);
@@ -1243,6 +1329,7 @@ namespace MyCodingPet.Visuals
             _divingMask.Visibility = Visibility.Collapsed;
             _snorkelGroup.Visibility = Visibility.Collapsed;
 
+            HideAllChibiDetails();
             _customSkinCanvas.Visibility = Visibility.Visible;
             _hatLayer.SetHat(_selectedHat, PetSpecies.ClaudeCode, _detectiveOverride);
             SetExpression(_expression);
@@ -1255,25 +1342,25 @@ namespace MyCodingPet.Visuals
             {
                 return;
             }
-            var isClaude = species == PetSpecies.Claude;
             var isClawd = species == PetSpecies.ClaudeCode;
             var isVolty = species == PetSpecies.Volty;
             var isBot = species == PetSpecies.Bot;
             var isSprout = species == PetSpecies.Sprout;
             var isFinny = species == PetSpecies.Finny;
-            var hasCurvedTail = species == PetSpecies.Cat || species == PetSpecies.Fox || species == PetSpecies.Kuro;
+            var isGhost = species == PetSpecies.Ghost;
+            var hasCurvedTail = species == PetSpecies.Cat || species == PetSpecies.Kuro;
 
-            _claudeGlow.Visibility = (isClaude || isClawd) ? Visibility.Visible : Visibility.Collapsed;
-            _claudeRays.Visibility = isClaude ? Visibility.Visible : Visibility.Collapsed;
-            _claudeDisc.Visibility = isClaude ? Visibility.Visible : Visibility.Collapsed;
+            _claudeGlow.Visibility = isClawd ? Visibility.Visible : Visibility.Collapsed;
+            _claudeRays.Visibility = Visibility.Collapsed;
+            _claudeDisc.Visibility = Visibility.Collapsed;
             _pixelCanvas.Visibility = isClawd ? Visibility.Visible : Visibility.Collapsed;
-            _body.Visibility = (isClaude || isClawd) ? Visibility.Collapsed : Visibility.Visible;
+            _body.Visibility = (isClawd || isGhost) ? Visibility.Collapsed : Visibility.Visible;
             _faceGrid.Visibility = isClawd ? Visibility.Collapsed : Visibility.Visible;
             _botVisor.Visibility = isBot ? Visibility.Visible : Visibility.Collapsed;
             _tail.Visibility = hasCurvedTail ? Visibility.Visible : Visibility.Collapsed;
             _boltTail.Visibility = isVolty ? Visibility.Visible : Visibility.Collapsed;
-            _leftFoot.Visibility = (isClaude || isClawd) ? Visibility.Collapsed : Visibility.Visible;
-            _rightFoot.Visibility = (isClaude || isClawd) ? Visibility.Collapsed : Visibility.Visible;
+            _leftFoot.Visibility = (isClawd || isGhost) ? Visibility.Collapsed : Visibility.Visible;
+            _rightFoot.Visibility = (isClawd || isGhost) ? Visibility.Collapsed : Visibility.Visible;
             _leftEarTip.Visibility = isVolty ? Visibility.Visible : Visibility.Collapsed;
             _rightEarTip.Visibility = isVolty ? Visibility.Visible : Visibility.Collapsed;
             _sproutStemGroup.Visibility = isSprout ? Visibility.Visible : Visibility.Collapsed;
@@ -1287,35 +1374,6 @@ namespace MyCodingPet.Visuals
                 _leftInnerEar.Visibility = Visibility.Collapsed;
                 _rightInnerEar.Visibility = Visibility.Collapsed;
                 _botAntennaGroup.Visibility = Visibility.Collapsed;
-            }
-            else if (isClaude)
-            {
-                _leftEar.Visibility = Visibility.Collapsed;
-                _rightEar.Visibility = Visibility.Collapsed;
-                _leftInnerEar.Visibility = Visibility.Collapsed;
-                _rightInnerEar.Visibility = Visibility.Collapsed;
-                _botAntennaGroup.Visibility = Visibility.Collapsed;
-
-                _faceGrid.Width = 0.42 * _size;
-                _faceGrid.Height = 0.42 * _size;
-                _faceGrid.VerticalAlignment = VerticalAlignment.Center;
-                _faceGrid.Margin = new Thickness(0);
-
-                _eyesPanel.Margin = new Thickness(0, 8 * _k, 0, 0);
-                _leftEye.FontSize = Math.Max(5.2, 7.5 * _k);
-                _rightEye.FontSize = Math.Max(5.2, 7.5 * _k);
-                _leftEye.Margin = new Thickness(0, 0, 7 * _k, 0);
-
-                _mouth.FontSize = Math.Max(5.5, 8.5 * _k);
-                _mouth.Margin = new Thickness(0, 0, 0, 4 * _k);
-
-                _leftBlush.Visibility = Visibility.Collapsed;
-                _rightBlush.Visibility = Visibility.Collapsed;
-
-                var creamBrush = Frozen(CreamFaceColor);
-                _leftEye.Foreground = creamBrush;
-                _rightEye.Foreground = creamBrush;
-                _mouth.Foreground = creamBrush;
             }
             else
             {
@@ -1371,15 +1429,21 @@ namespace MyCodingPet.Visuals
                 switch (species)
                 {
                     case PetSpecies.Cat:
-                        var catBrush = Frozen(Color.FromRgb(249, 226, 175));
+                        var catEarBrush = Frozen(Color.FromRgb(244, 210, 156));
+                        var catBorder = Frozen(Color.FromRgb(128, 92, 62));
                         var catPaw = Frozen(Color.FromRgb(242, 205, 148));
-                        _body.Background = catBrush;
-                        _body.CornerRadius = new CornerRadius(22 * _k);
-                        _leftEar.Fill = catBrush;
-                        _rightEar.Fill = catBrush;
-                        _tail.Stroke = catBrush;
+                        _body.Background = CatBodyBrush;
+                        _body.BorderBrush = catBorder;
+                        _body.CornerRadius = new CornerRadius(23 * _k);
+                        _leftEar.Fill = catEarBrush;
+                        _rightEar.Fill = catEarBrush;
+                        _leftEar.Stroke = catBorder;
+                        _rightEar.Stroke = catBorder;
+                        _tail.Stroke = catEarBrush;
                         _leftFoot.Fill = catPaw;
                         _rightFoot.Fill = catPaw;
+                        _leftFoot.Stroke = catBorder;
+                        _rightFoot.Stroke = catBorder;
                         _leftEar.Visibility = Visibility.Visible;
                         _rightEar.Visibility = Visibility.Visible;
                         _leftInnerEar.Visibility = Visibility.Visible;
@@ -1388,16 +1452,20 @@ namespace MyCodingPet.Visuals
                         break;
 
                     case PetSpecies.Fox:
-                        var foxBrush = Frozen(Color.FromRgb(250, 179, 135));
-                        var foxEarBrush = Frozen(Color.FromRgb(235, 111, 146));
-                        var foxPaw = Frozen(Color.FromRgb(232, 143, 101));
-                        _body.Background = foxBrush;
-                        _body.CornerRadius = new CornerRadius(20 * _k);
+                        var foxEarBrush = Frozen(Color.FromRgb(226, 114, 58));
+                        var foxBorder = Frozen(Color.FromRgb(118, 56, 30));
+                        var foxPaw = Frozen(Color.FromRgb(104, 58, 38));
+                        _body.Background = FoxBodyBrush;
+                        _body.BorderBrush = foxBorder;
+                        _body.CornerRadius = new CornerRadius(22 * _k);
                         _leftEar.Fill = foxEarBrush;
                         _rightEar.Fill = foxEarBrush;
-                        _tail.Stroke = foxBrush;
+                        _leftEar.Stroke = foxBorder;
+                        _rightEar.Stroke = foxBorder;
                         _leftFoot.Fill = foxPaw;
                         _rightFoot.Fill = foxPaw;
+                        _leftFoot.Stroke = foxBorder;
+                        _rightFoot.Stroke = foxBorder;
                         _leftEar.Visibility = Visibility.Visible;
                         _rightEar.Visibility = Visibility.Visible;
                         _leftInnerEar.Visibility = Visibility.Visible;
@@ -1406,10 +1474,9 @@ namespace MyCodingPet.Visuals
                         break;
 
                     case PetSpecies.Bot:
-                        var botBrush = Frozen(Color.FromRgb(137, 220, 235));
-                        var botFoot = Frozen(Color.FromRgb(116, 199, 236));
-                        _body.Background = botBrush;
-                        _body.CornerRadius = new CornerRadius(10 * _k);
+                        var botFoot = Frozen(Color.FromRgb(94, 178, 224));
+                        _body.Background = BotBodyBrush;
+                        _body.CornerRadius = new CornerRadius(12 * _k);
                         _leftFoot.Fill = botFoot;
                         _rightFoot.Fill = botFoot;
                         _leftEar.Visibility = Visibility.Collapsed;
@@ -1420,14 +1487,14 @@ namespace MyCodingPet.Visuals
                         break;
 
                     case PetSpecies.Volty:
-                        var voltyBrush = Frozen(Color.FromRgb(249, 217, 73));
+                        var voltyEarBrush = Frozen(Color.FromRgb(249, 214, 72));
                         var voltyBorder = Frozen(Color.FromRgb(139, 94, 52));
-                        var voltyPaw = Frozen(Color.FromRgb(232, 194, 58));
-                        _body.Background = voltyBrush;
+                        var voltyPaw = Frozen(Color.FromRgb(235, 192, 54));
+                        _body.Background = VoltyBodyBrush;
                         _body.BorderBrush = voltyBorder;
-                        _body.CornerRadius = new CornerRadius(22 * _k);
-                        _leftEar.Fill = voltyBrush;
-                        _rightEar.Fill = voltyBrush;
+                        _body.CornerRadius = new CornerRadius(23 * _k);
+                        _leftEar.Fill = voltyEarBrush;
+                        _rightEar.Fill = voltyEarBrush;
                         _leftEar.Stroke = voltyBorder;
                         _rightEar.Stroke = voltyBorder;
                         _leftFoot.Fill = voltyPaw;
@@ -1442,17 +1509,17 @@ namespace MyCodingPet.Visuals
                         break;
 
                     case PetSpecies.Kuro:
-                        var kuroBrush = Frozen(Color.FromRgb(69, 71, 90));
-                        var kuroBorder = Frozen(Color.FromRgb(108, 112, 134));
-                        var kuroPaw = Frozen(Color.FromRgb(88, 91, 112));
-                        _body.Background = kuroBrush;
+                        var kuroEarBrush = Frozen(Color.FromRgb(56, 58, 78));
+                        var kuroBorder = Frozen(Color.FromRgb(118, 122, 148));
+                        var kuroPaw = Frozen(Color.FromRgb(68, 70, 92));
+                        _body.Background = KuroBodyBrush;
                         _body.BorderBrush = kuroBorder;
-                        _body.CornerRadius = new CornerRadius(22 * _k);
-                        _leftEar.Fill = kuroBrush;
-                        _rightEar.Fill = kuroBrush;
+                        _body.CornerRadius = new CornerRadius(23 * _k);
+                        _leftEar.Fill = kuroEarBrush;
+                        _rightEar.Fill = kuroEarBrush;
                         _leftEar.Stroke = kuroBorder;
                         _rightEar.Stroke = kuroBorder;
-                        _tail.Stroke = kuroBrush;
+                        _tail.Stroke = kuroEarBrush;
                         _leftFoot.Fill = kuroPaw;
                         _rightFoot.Fill = kuroPaw;
                         _leftFoot.Stroke = kuroBorder;
@@ -1465,7 +1532,7 @@ namespace MyCodingPet.Visuals
                         break;
 
                     case PetSpecies.Sprout:
-                        var sproutBorder = Frozen(Color.FromRgb(77, 138, 74));
+                        var sproutBorder = Frozen(Color.FromRgb(64, 122, 62));
                         var sproutFoot = Frozen(Color.FromRgb(104, 176, 100));
                         _body.Width = 50 * _k;
                         _body.Height = 48 * _k;
@@ -1484,13 +1551,12 @@ namespace MyCodingPet.Visuals
                         break;
 
                     case PetSpecies.Finny:
-                        var suitBrush = Frozen(Color.FromRgb(59, 66, 97));
                         var finnyTrim = Frozen(Color.FromRgb(249, 217, 73));
                         _body.Width = 52 * _k;
                         _body.Height = 45 * _k;
-                        _body.Background = suitBrush;
+                        _body.Background = FinnyBodyBrush;
                         _body.BorderBrush = finnyTrim;
-                        _body.CornerRadius = new CornerRadius(20 * _k);
+                        _body.CornerRadius = new CornerRadius(21 * _k);
                         _leftFoot.Width = 14 * _k;
                         _leftFoot.Height = 7.5 * _k;
                         _rightFoot.Width = 14 * _k;
@@ -1505,9 +1571,63 @@ namespace MyCodingPet.Visuals
                         _rightInnerEar.Visibility = Visibility.Collapsed;
                         _botAntennaGroup.Visibility = Visibility.Collapsed;
                         break;
+
+                    case PetSpecies.Ghost:
+                        _leftEar.Visibility = Visibility.Collapsed;
+                        _rightEar.Visibility = Visibility.Collapsed;
+                        _leftInnerEar.Visibility = Visibility.Collapsed;
+                        _rightInnerEar.Visibility = Visibility.Collapsed;
+                        _botAntennaGroup.Visibility = Visibility.Collapsed;
+                        break;
+
+                    case PetSpecies.Penguin:
+                        var penguinFoot = Frozen(Color.FromRgb(250, 179, 80));
+                        var penguinBorder = Frozen(Color.FromRgb(32, 42, 68));
+                        _body.Width = 50 * _k;
+                        _body.Height = 47 * _k;
+                        _body.Background = PenguinBodyBrush;
+                        _body.BorderBrush = penguinBorder;
+                        _body.CornerRadius = new CornerRadius(24 * _k);
+                        _leftFoot.Width = 13 * _k;
+                        _leftFoot.Height = 7 * _k;
+                        _rightFoot.Width = 13 * _k;
+                        _rightFoot.Height = 7 * _k;
+                        _leftFoot.Fill = penguinFoot;
+                        _rightFoot.Fill = penguinFoot;
+                        _leftFoot.Stroke = penguinBorder;
+                        _rightFoot.Stroke = penguinBorder;
+                        _leftEar.Visibility = Visibility.Collapsed;
+                        _rightEar.Visibility = Visibility.Collapsed;
+                        _leftInnerEar.Visibility = Visibility.Collapsed;
+                        _rightInnerEar.Visibility = Visibility.Collapsed;
+                        _botAntennaGroup.Visibility = Visibility.Collapsed;
+                        break;
+
+                    case PetSpecies.Shiba:
+                        var shibaEar = Frozen(Color.FromRgb(226, 156, 82));
+                        var shibaBorder = Frozen(Color.FromRgb(126, 78, 36));
+                        var shibaPaw = Frozen(Color.FromRgb(255, 244, 224));
+                        _body.Background = ShibaBodyBrush;
+                        _body.BorderBrush = shibaBorder;
+                        _body.CornerRadius = new CornerRadius(22 * _k);
+                        _leftEar.Fill = shibaEar;
+                        _rightEar.Fill = shibaEar;
+                        _leftEar.Stroke = shibaBorder;
+                        _rightEar.Stroke = shibaBorder;
+                        _leftFoot.Fill = shibaPaw;
+                        _rightFoot.Fill = shibaPaw;
+                        _leftFoot.Stroke = shibaBorder;
+                        _rightFoot.Stroke = shibaBorder;
+                        _leftEar.Visibility = Visibility.Visible;
+                        _rightEar.Visibility = Visibility.Visible;
+                        _leftInnerEar.Visibility = Visibility.Visible;
+                        _rightInnerEar.Visibility = Visibility.Visible;
+                        _botAntennaGroup.Visibility = Visibility.Collapsed;
+                        break;
                 }
             }
 
+            ApplyChibiSpeciesStyle(species);
             SetHat(_selectedHat, _detectiveOverride);
             SetExpression(_expression);
         }
@@ -1643,6 +1763,7 @@ namespace MyCodingPet.Visuals
                     _ => Color.FromRgb(137, 180, 250),
                 };
                 _botAntennaTip.Fill = Frozen(ledColor);
+                _botChestLed.Fill = Frozen(ledColor);
             }
 
             switch (expression)
@@ -1748,6 +1869,12 @@ namespace MyCodingPet.Visuals
                     _mouth.Text = "ω";
                     break;
             }
+
+            if (_species == PetSpecies.Penguin && expression == PetExpression.Neutral)
+            {
+                _mouth.Text = string.Empty;
+            }
+            SyncGlossyEyesForExpression(expression);
         }
 
         private void ApplyClawdExpression(PetExpression expression)
@@ -1985,6 +2112,26 @@ namespace MyCodingPet.Visuals
 
             if (_customSkinId.Length > 0)
             {
+                var useGlideFrame = airborne && _customGlideLayer != null;
+                var useWalkFrame = !airborne && walkIntensity > 0.08 && _customWalkLayer != null &&
+                    Math.Sin(phaseSec * (11.0 + 3.0 * walkIntensity)) >= 0.0;
+
+                if (_customIdleLayer != null)
+                {
+                    var idleVis = (!useGlideFrame && !useWalkFrame) ? Visibility.Visible : Visibility.Collapsed;
+                    if (_customIdleLayer.Visibility != idleVis) _customIdleLayer.Visibility = idleVis;
+                }
+                if (_customWalkLayer != null)
+                {
+                    var walkVis = useWalkFrame ? Visibility.Visible : Visibility.Collapsed;
+                    if (_customWalkLayer.Visibility != walkVis) _customWalkLayer.Visibility = walkVis;
+                }
+                if (_customGlideLayer != null)
+                {
+                    var glideVis = useGlideFrame ? Visibility.Visible : Visibility.Collapsed;
+                    if (_customGlideLayer.Visibility != glideVis) _customGlideLayer.Visibility = glideVis;
+                }
+
                 if (airborne)
                 {
                     var airLift = -_customPixelSize * 0.6;
@@ -2069,17 +2216,13 @@ namespace MyCodingPet.Visuals
                 }
             }
 
-            if (_species == PetSpecies.Claude || _species == PetSpecies.ClaudeCode)
+            StepChibiMotion(phaseSec, walkIntensity, airborne, sleeping);
+
+            if (_species == PetSpecies.ClaudeCode)
             {
                 var pulse = 1.0 + Math.Sin(phaseSec * (2.6 + walkIntensity * 2.5)) * 0.075;
                 _claudePulse.ScaleX = pulse;
                 _claudePulse.ScaleY = pulse;
-                if (_species == PetSpecies.Claude)
-                {
-                    var rayScale = 1.0 + Math.Sin(phaseSec * 3.2) * 0.035;
-                    _claudeRaysScale.ScaleX = rayScale;
-                    _claudeRaysScale.ScaleY = rayScale;
-                }
             }
         }
 
@@ -2099,8 +2242,7 @@ namespace MyCodingPet.Visuals
 
         public void AnimateRays(double degrees)
         {
-            if (_species != PetSpecies.Claude) return;
-            _claudeRaysRotate.Angle = degrees % 360.0;
+            // Legacy starburst rays removed in v4.0 2.5D chibi overhaul
         }
     }
 }

@@ -1,0 +1,164 @@
+<Window x:Class="MyCodingPet.Desktop.Windows.RubberDuckWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MyCodingPet — AI Rubber Duck Companion"
+        Width="480" Height="540"
+        MinWidth="420" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E2E"
+        Foreground="#CDD6F4"
+        FontFamily="Segoe UI"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+        <Style x:Key="DuckBtn" TargetType="Button">
+            <Setter Property="Background" Value="#313244" />
+            <Setter Property="Foreground" Value="#CDD6F4" />
+            <Setter Property="BorderBrush" Value="#45475A" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#45475A" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#89B4FA" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryDuckBtn" TargetType="Button" BasedOn="{StaticResource DuckBtn}">
+            <Setter Property="Background" Value="#2D4A6E" />
+            <Setter Property="BorderBrush" Value="#89B4FA" />
+            <Setter Property="Foreground" Value="#F5E0DC" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+            <TextBlock x:Name="HeaderTitleText"
+                       Text="🦆 AI Rubber Duck — Tanya Pet"
+                       FontSize="15.5" FontWeight="Bold" Foreground="#F5E0DC" />
+            <TextBlock Text="Opt-in 100% · Token, password &amp; connection string otomatis disamarkan sebelum dikirim."
+                       FontSize="10" Foreground="#A6ADC8" TextWrapping="Wrap" Margin="0,2,0,0" />
+        </StackPanel>
+
+        <!-- Collapsible Endpoint Settings -->
+        <Expander Grid.Row="1" Header="⚙ Endpoint LLM (Ollama Lokal / LM Studio / Custom API)"
+                  Foreground="#89B4FA" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,8" IsExpanded="False">
+            <Border Background="#181825" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,4,0,0">
+                <StackPanel>
+                    <UniformGrid Columns="3" Margin="0,0,0,6">
+                        <Button Content="🦙 Ollama Lokal" Style="{StaticResource DuckBtn}" FontSize="10" Click="PresetOllama_Click" />
+                        <Button Content="💻 LM Studio" Style="{StaticResource DuckBtn}" FontSize="10" Click="PresetLmStudio_Click" />
+                        <Button Content="☁️ OpenAI API" Style="{StaticResource DuckBtn}" FontSize="10" Click="PresetOpenAi_Click" />
+                    </UniformGrid>
+                    <TextBlock Text="Endpoint URL (/v1/chat/completions):" FontSize="9.5" Foreground="#A6ADC8" />
+                    <TextBox x:Name="EndpointBox" FontSize="11" Padding="5,3" Margin="0,2,0,5"
+                             Background="#11111B" Foreground="#CDD6F4" BorderBrush="#45475A" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,4,0">
+                            <TextBlock Text="Model Name:" FontSize="9.5" Foreground="#A6ADC8" />
+                            <TextBox x:Name="ModelBox" FontSize="11" Padding="5,3" Margin="0,2,0,0"
+                                     Background="#11111B" Foreground="#CDD6F4" BorderBrush="#45475A" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="4,0,0,0">
+                            <TextBlock Text="API Key (kosongkan untuk lokal):" FontSize="9.5" Foreground="#A6ADC8" />
+                            <PasswordBox x:Name="ApiKeyBox" FontSize="11" Padding="5,3" Margin="0,2,0,0"
+                                         Background="#11111B" Foreground="#CDD6F4" BorderBrush="#45475A" />
+                        </StackPanel>
+                    </Grid>
+                    <Button Content="💾 Simpan Konfigurasi LLM" Style="{StaticResource DuckBtn}" Margin="0,6,0,0" Click="SaveConfig_Click" />
+                </StackPanel>
+            </Border>
+        </Expander>
+
+        <!-- Chat Transcript -->
+        <Border Grid.Row="2" Background="#11111B" BorderBrush="#45475A" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,8">
+            <TextBox x:Name="TranscriptBox"
+                     IsReadOnly="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     Background="Transparent"
+                     Foreground="#CDD6F4"
+                     BorderThickness="0"
+                     FontSize="11.5"
+                     Text="🦆 Halo! Aku siap bantu jelaskan stack trace, bug aneh, atau brainstorm solusi.&#x0a;Klik '📋 Tempel Error Clipboard' atau ketik pertanyaanmu di bawah!" />
+        </Border>
+
+        <!-- Prompt Input -->
+        <Grid Grid.Row="3" Margin="0,0,0,6">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <UniformGrid Columns="2" Margin="0,0,0,5">
+                <Button Content="📋 Tempel &amp; Redaksi Error Clipboard" Style="{StaticResource DuckBtn}" FontSize="10.5" Click="PasteClipboardError_Click" />
+                <Button Content="🧹 Bersihkan Chat" Style="{StaticResource DuckBtn}" FontSize="10.5" Click="ClearChat_Click" />
+            </UniformGrid>
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="PromptBox"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         Height="58"
+                         VerticalScrollBarVisibility="Auto"
+                         Padding="7,5"
+                         FontSize="11.5"
+                         Background="#181825"
+                         Foreground="#CDD6F4"
+                         BorderBrush="#45475A"
+                         PreviewKeyDown="PromptBox_PreviewKeyDown" />
+                <Button x:Name="SendButton"
+                        Grid.Column="1"
+                        Content="🦆 Kirim"
+                        Width="78"
+                        Margin="6,0,0,0"
+                        Style="{StaticResource PrimaryDuckBtn}"
+                        Click="SendButton_Click" />
+            </Grid>
+        </Grid>
+
+        <!-- Status Footer -->
+        <TextBlock x:Name="StatusText"
+                   Grid.Row="4"
+                   Text="Siap · Default: Ollama lokal (llama3.2) · Enter untuk kirim, Shift+Enter baris baru."
+                   FontSize="10"
+                   Foreground="#A6ADC8"
+                   TextTrimming="CharacterEllipsis" />
+    </Grid>
+</Window>

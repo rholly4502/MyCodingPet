@@ -17,6 +17,10 @@ namespace MyCodingPet.Desktop.Services
             Action onOpenDashboard,
             Action onFeed,
             Action onLaunchBall,
+            Action onWallClimb,
+            Func<bool> isLaserActive,
+            Action onToggleLaser,
+            Action<DesktopSnackKind> onDropSnack,
             Action onDance,
             Action onTrick,
             Action onToggleSleep,
@@ -33,6 +37,9 @@ namespace MyCodingPet.Desktop.Services
             var openStudioItem = new MenuItem { Header = "🖥 Buka Focus Studio" };
             openStudioItem.Click += (_, _) => onOpenDashboard();
 
+            var rubberDuckItem = new MenuItem { Header = "🦆 Tanya Pet (AI Rubber Duck)" };
+            rubberDuckItem.Click += (_, _) => DesktopAppHost.OpenRubberDuck();
+
             var focusMenu = new MenuItem { Header = "🍅 Focus Pet" };
             focusMenu.SubmenuOpened += (_, _) => PopulateFocusMenu(focusMenu, showBubble);
             PopulateFocusMenu(focusMenu, showBubble);
@@ -41,11 +48,48 @@ namespace MyCodingPet.Desktop.Services
             ambienceMenu.SubmenuOpened += (_, _) => PopulateAmbienceMenu(ambienceMenu, showBubble);
             PopulateAmbienceMenu(ambienceMenu, showBubble);
 
+            var weatherMenu = new MenuItem { Header = "🌦️ Cuaca Desktop (Opt-in)" };
+            weatherMenu.SubmenuOpened += (_, _) => PopulateWeatherMenu(weatherMenu, showBubble);
+            PopulateWeatherMenu(weatherMenu, showBubble);
+
             var feedItem = new MenuItem { Header = "🍖 Kasih Makan (+25 Hunger)" };
             feedItem.Click += (_, _) => onFeed();
 
-            var ballItem = new MenuItem { Header = "🎾 Lempar Bola di Desktop" };
+            var toyboxMenu = new MenuItem { Header = "🧸 Mainan Desktop" };
+            var ballItem = new MenuItem { Header = "🎾 Lempar Bola Tenis" };
             ballItem.Click += (_, _) => onLaunchBall();
+
+            var laserToggle = new MenuItem { Header = "🔴 Laser Pointer (Kejar Kursor)", IsCheckable = true };
+            laserToggle.Click += (_, _) => onToggleLaser();
+
+            var cookieItem = new MenuItem { Header = "🍪 Jatuhkan Kukis (+20 Hunger)" };
+            cookieItem.Click += (_, _) => onDropSnack(DesktopSnackKind.Cookie);
+
+            var fishItem = new MenuItem { Header = "🐟 Jatuhkan Ikan (+15 Hunger, +14 Mood)" };
+            fishItem.Click += (_, _) => onDropSnack(DesktopSnackKind.Fish);
+
+            var coffeeItem = new MenuItem { Header = "☕ Jatuhkan Kopi (+18 Energy, Zoomies!)" };
+            coffeeItem.Click += (_, _) => onDropSnack(DesktopSnackKind.Coffee);
+
+            var trampolineToggle = new MenuItem { Header = "🎪 Trampolin Taskbar", IsCheckable = true };
+            trampolineToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopTrampolineEnabled = !s.DesktopTrampolineEnabled);
+                showBubble(DesktopPetStore.State.DesktopTrampolineEnabled ? "Trampolin Taskbar: ON 🎪" : "Trampolin Taskbar: OFF");
+            };
+
+            var climbNowItem = new MenuItem { Header = "🧗 Panjat & Melayang!" };
+            climbNowItem.Click += (_, _) => onWallClimb();
+
+            toyboxMenu.Items.Add(ballItem);
+            toyboxMenu.Items.Add(laserToggle);
+            toyboxMenu.Items.Add(new Separator());
+            toyboxMenu.Items.Add(cookieItem);
+            toyboxMenu.Items.Add(fishItem);
+            toyboxMenu.Items.Add(coffeeItem);
+            toyboxMenu.Items.Add(new Separator());
+            toyboxMenu.Items.Add(trampolineToggle);
+            toyboxMenu.Items.Add(climbNowItem);
 
             var danceItem = new MenuItem { Header = "💃 Dance!" };
             danceItem.Click += (_, _) => onDance();
@@ -60,11 +104,15 @@ namespace MyCodingPet.Desktop.Services
             hatMenu.SubmenuOpened += (_, _) => PopulateHatMenu(hatMenu, showBubble);
             PopulateHatMenu(hatMenu, showBubble);
 
+            var gliderMenu = new MenuItem { Header = "🪂 Glider & Toko Koin" };
+            gliderMenu.SubmenuOpened += (_, _) => PopulateGliderMenu(gliderMenu, showBubble);
+            PopulateGliderMenu(gliderMenu, showBubble);
+
             var switchMenu = new MenuItem { Header = "🔄 Ganti Pet Utama" };
             switchMenu.SubmenuOpened += (_, _) => PopulateSpeciesMenu(switchMenu);
             PopulateSpeciesMenu(switchMenu);
 
-            var partyMenu = new MenuItem { Header = "👥 Anggota Party (1–4)" };
+            var partyMenu = new MenuItem { Header = "👥 Anggota Party (1–6)" };
             partyMenu.SubmenuOpened += (_, _) => PopulatePartyMenu(partyMenu);
             PopulatePartyMenu(partyMenu);
 
@@ -138,15 +186,48 @@ namespace MyCodingPet.Desktop.Services
                 showBubble(DesktopPetStore.State.LowPowerMode ? "Mode Ringan: ON ⚡" : "Mode 60fps: ON ✨");
             };
 
+            var wallClimbToggle = new MenuItem
+            {
+                Header = "🧗 Panjat Tepi Layar & Melayang",
+                IsCheckable = true,
+            };
+            wallClimbToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopWallClimbEnabled = !s.DesktopWallClimbEnabled);
+                showBubble(DesktopPetStore.State.DesktopWallClimbEnabled ? "Panjat Layar: ON 🧗🪂" : "Panjat Layar: OFF");
+            };
+
             var perchToggle = new MenuItem
             {
-                Header = "🪟 Duduk di Jendela Aktif",
+                Header = "🪟 Parkour & Duduk di Jendela Aktif",
                 IsCheckable = true,
             };
             perchToggle.Click += (_, _) =>
             {
                 DesktopPetStore.Mutate(s => s.DesktopWindowPerchEnabled = !s.DesktopWindowPerchEnabled);
-                showBubble(DesktopPetStore.State.DesktopWindowPerchEnabled ? "Window Perch: ON 🪟" : "Window Perch: OFF");
+                showBubble(DesktopPetStore.State.DesktopWindowPerchEnabled ? "Window Parkour: ON 🪟" : "Window Parkour: OFF");
+            };
+
+            var autoMonitorToggle = new MenuItem
+            {
+                Header = "🖥 Auto-Pindah Monitor Bersebelahan",
+                IsCheckable = true,
+            };
+            autoMonitorToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAutoMultiMonitorRoaming = !s.DesktopAutoMultiMonitorRoaming);
+                showBubble(DesktopPetStore.State.DesktopAutoMultiMonitorRoaming ? "Auto-Monitor Roaming: ON 🖥" : "Auto-Monitor Roaming: OFF");
+            };
+
+            var cozyEventsToggle = new MenuItem
+            {
+                Header = "🦋 Event Cozy (Ngintip & Kupu-Kupu)",
+                IsCheckable = true,
+            };
+            cozyEventsToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopCozyEventsEnabled = !s.DesktopCozyEventsEnabled);
+                showBubble(DesktopPetStore.State.DesktopCozyEventsEnabled ? "Event Cozy: ON 🦋" : "Event Cozy: OFF");
             };
 
             var fullscreenHideToggle = new MenuItem
@@ -160,6 +241,38 @@ namespace MyCodingPet.Desktop.Services
                 showBubble(DesktopPetStore.State.DesktopHideInFullscreen ? "Auto-Hide Fullscreen: ON 🎬" : "Auto-Hide Fullscreen: OFF");
             };
 
+            var awarenessMenu = new MenuItem { Header = "🧠 PC & Dev Awareness" };
+            var musicToggle = new MenuItem { Header = "🎧 Reaksi Musik (Spotify/YouTube)", IsCheckable = true };
+            musicToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopMusicReactiveEnabled = !s.DesktopMusicReactiveEnabled);
+                showBubble(DesktopPetStore.State.DesktopMusicReactiveEnabled ? "Reaksi Musik: ON 🎧" : "Reaksi Musik: OFF");
+            };
+
+            var typingToggle = new MenuItem { Header = "⌨️ Ritme Ketik (Anti-Keylogger)", IsCheckable = true };
+            typingToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopTypingRhythmEnabled = !s.DesktopTypingRhythmEnabled);
+                showBubble(DesktopPetStore.State.DesktopTypingRhythmEnabled ? "Ritme Ketik: ON ⌨️" : "Ritme Ketik: OFF");
+            };
+
+            var appContextToggle = new MenuItem { Header = "🧠 Mood Konteks Aplikasi (IDE/Meeting)", IsCheckable = true };
+            appContextToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAppContextEnabled = !s.DesktopAppContextEnabled);
+                showBubble(DesktopPetStore.State.DesktopAppContextEnabled ? "Konteks Aplikasi: ON 🧠" : "Konteks Aplikasi: OFF");
+            };
+
+            var gitWatcherMenu = new MenuItem { Header = "📂 Pantau Repo Git (Multi-IDE)" };
+            gitWatcherMenu.SubmenuOpened += (_, _) => PopulateGitWatcherMenu(gitWatcherMenu, showBubble);
+            PopulateGitWatcherMenu(gitWatcherMenu, showBubble);
+
+            awarenessMenu.Items.Add(musicToggle);
+            awarenessMenu.Items.Add(typingToggle);
+            awarenessMenu.Items.Add(appContextToggle);
+            awarenessMenu.Items.Add(new Separator());
+            awarenessMenu.Items.Add(gitWatcherMenu);
+
             var hideItem = new MenuItem { Header = "🙈 Sembunyikan Pet" };
             hideItem.Click += (_, _) => onHideOverlay();
 
@@ -169,26 +282,38 @@ namespace MyCodingPet.Desktop.Services
             menu.Opened += (_, _) =>
             {
                 var state = DesktopPetStore.State;
+                laserToggle.IsChecked = isLaserActive();
+                trampolineToggle.IsChecked = state.DesktopTrampolineEnabled;
+                musicToggle.IsChecked = state.DesktopMusicReactiveEnabled;
+                typingToggle.IsChecked = state.DesktopTypingRhythmEnabled;
+                appContextToggle.IsChecked = state.DesktopAppContextEnabled;
                 clickThroughToggle.IsChecked = isClickThrough();
                 shieldToggle.IsChecked = state.FocusShieldEnabled;
                 ghostToggle.IsChecked = state.AutoGhostMode;
                 soundToggle.IsChecked = state.SoundEffectsEnabled;
                 lowPowerToggle.IsChecked = state.LowPowerMode;
+                wallClimbToggle.IsChecked = state.DesktopWallClimbEnabled;
                 perchToggle.IsChecked = state.DesktopWindowPerchEnabled;
+                autoMonitorToggle.IsChecked = state.DesktopAutoMultiMonitorRoaming;
+                cozyEventsToggle.IsChecked = state.DesktopCozyEventsEnabled;
                 fullscreenHideToggle.IsChecked = state.DesktopHideInFullscreen;
             };
 
             menu.Items.Add(openStudioItem);
+            menu.Items.Add(rubberDuckItem);
             menu.Items.Add(focusMenu);
             menu.Items.Add(ambienceMenu);
+            menu.Items.Add(weatherMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(feedItem);
-            menu.Items.Add(ballItem);
+            menu.Items.Add(toyboxMenu);
+            menu.Items.Add(awarenessMenu);
             menu.Items.Add(danceItem);
             menu.Items.Add(trickItem);
             menu.Items.Add(sleepToggle);
             menu.Items.Add(new Separator());
             menu.Items.Add(hatMenu);
+            menu.Items.Add(gliderMenu);
             menu.Items.Add(switchMenu);
             menu.Items.Add(partyMenu);
             menu.Items.Add(themeMenu);
@@ -196,7 +321,10 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(monitorMenu);
             menu.Items.Add(new Separator());
             menu.Items.Add(clickThroughToggle);
+            menu.Items.Add(wallClimbToggle);
             menu.Items.Add(perchToggle);
+            menu.Items.Add(autoMonitorToggle);
+            menu.Items.Add(cozyEventsToggle);
             menu.Items.Add(fullscreenHideToggle);
             menu.Items.Add(shieldToggle);
             menu.Items.Add(ghostToggle);
@@ -207,6 +335,90 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(exitItem);
 
             return menu;
+        }
+
+        private static void PopulateWeatherMenu(MenuItem weatherMenu, Action<string> showBubble)
+        {
+            weatherMenu.Items.Clear();
+            var state = DesktopPetStore.State;
+            var currentMode = (DesktopWeatherMode)state.DesktopWeatherMode;
+            var currentCity = DesktopWeatherLogic.GetCityById(state.DesktopWeatherCityId);
+
+            var modes = new (DesktopWeatherMode Mode, string Label)[]
+            {
+                (DesktopWeatherMode.Off, "🌤 OFF (Default — 0 koneksi)"),
+                (DesktopWeatherMode.AutoAmbience, "🎵 Ikut Focus Ambience (Offline)"),
+                (DesktopWeatherMode.Rain, "🌧 Hujan + Payung Mini (Offline)"),
+                (DesktopWeatherMode.Snow, "❄️ Salju Lembut (Offline)"),
+                (DesktopWeatherMode.Sakura, "🌸 Kelopak Sakura (Offline)"),
+                (DesktopWeatherMode.Autumn, "🍃 Daun Musim Gugur (Offline)"),
+                (DesktopWeatherMode.LiveCity, $"🌍 Cuaca Kota ({currentCity.DisplayName} · cache 30m)"),
+            };
+
+            for (var i = 0; i < modes.Length; i++)
+            {
+                var entry = modes[i];
+                var item = new MenuItem
+                {
+                    Header = entry.Label,
+                    IsCheckable = true,
+                    IsChecked = currentMode == entry.Mode,
+                };
+                item.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.DesktopWeatherMode = (int)entry.Mode);
+                    if (entry.Mode == DesktopWeatherMode.LiveCity)
+                    {
+                        DesktopWeatherService.ForceRefreshLiveCity();
+                        showBubble($"🌍 Cuaca Kota ON: {currentCity.DisplayName} (tanpa GPS, cache 30m)");
+                    }
+                    else
+                    {
+                        showBubble($"🌦️ Cuaca Desktop: {DesktopWeatherLogic.ModeEmoji(entry.Mode)} {DesktopWeatherLogic.ModeShortLabel(entry.Mode)}");
+                    }
+                };
+                weatherMenu.Items.Add(item);
+            }
+
+            weatherMenu.Items.Add(new Separator());
+
+            var cityMenu = new MenuItem { Header = $"📍 Pilih Wilayah ({currentCity.DisplayName})" };
+            for (var i = 0; i < DesktopWeatherLogic.CuratedCities.Length; i++)
+            {
+                var city = DesktopWeatherLogic.CuratedCities[i];
+                var cityItem = new MenuItem
+                {
+                    Header = city.DisplayName,
+                    IsCheckable = true,
+                    IsChecked = string.Equals(city.Id, currentCity.Id, StringComparison.OrdinalIgnoreCase),
+                };
+                cityItem.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.DesktopWeatherCityId = city.Id);
+                    if ((DesktopWeatherMode)DesktopPetStore.State.DesktopWeatherMode == DesktopWeatherMode.LiveCity)
+                    {
+                        DesktopWeatherService.ForceRefreshLiveCity();
+                    }
+                    showBubble($"📍 Wilayah cuaca diset ke {city.DisplayName}!");
+                };
+                cityMenu.Items.Add(cityItem);
+            }
+            weatherMenu.Items.Add(cityMenu);
+
+            var batteryToggle = new MenuItem
+            {
+                Header = "🔋 Auto Hemat Baterai (30 FPS saat cabut charger)",
+                IsCheckable = true,
+                IsChecked = state.DesktopAutoBatterySaver,
+            };
+            batteryToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopAutoBatterySaver = !s.DesktopAutoBatterySaver);
+                showBubble(DesktopPetStore.State.DesktopAutoBatterySaver
+                    ? "🔋 Auto Hemat Baterai: ON (otomatis 30 FPS saat mode baterai)"
+                    : "🔋 Auto Hemat Baterai: OFF");
+            };
+            weatherMenu.Items.Add(batteryToggle);
         }
 
         private static void PopulateAmbienceMenu(MenuItem ambienceMenu, Action<string> showBubble)
@@ -459,6 +671,67 @@ namespace MyCodingPet.Desktop.Services
             }
         }
 
+        private static void PopulateGliderMenu(MenuItem gliderMenu, Action<string> showBubble)
+        {
+            gliderMenu.Items.Clear();
+            var state = DesktopPetStore.State;
+            var current = (PetGlider)state.SelectedGlider;
+
+            var coinsHeader = new MenuItem
+            {
+                Header = $"🪙 Koin Kamu: {state.Coins} · 🪂 Glider",
+                IsEnabled = false,
+            };
+            gliderMenu.Items.Add(coinsHeader);
+            gliderMenu.Items.Add(new Separator());
+
+            foreach (var glider in PetGliderCatalog.All)
+            {
+                var g = glider;
+                var unlocked = PetGliderCatalog.IsUnlocked(g, state);
+                var label = PetGliderCatalog.Label(g);
+                var price = PetGliderCatalog.PriceCoins(g);
+
+                if (unlocked)
+                {
+                    var item = new MenuItem
+                    {
+                        Header = label,
+                        IsCheckable = true,
+                        IsChecked = g == current,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        DesktopPetStore.Mutate(s => s.SelectedGlider = (int)g);
+                        showBubble($"🪂 Glider: {label}");
+                    };
+                    gliderMenu.Items.Add(item);
+                }
+                else
+                {
+                    var canAfford = price > 0 && state.Coins >= price;
+                    var item = new MenuItem
+                    {
+                        Header = canAfford
+                            ? $"🛒 Beli {label} ({price} 🪙)"
+                            : $"🔒 {label} ({PetGliderCatalog.UnlockHint(g)} / {price} 🪙)",
+                        IsEnabled = canAfford,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        var bought = false;
+                        DesktopPetStore.Mutate(s => bought = PetGliderCatalog.TryBuyGlider(g, s));
+                        if (bought)
+                        {
+                            DesktopSoundService.PlayCoin();
+                            showBubble($"Terbeli & dipakai: {label}! 🪂🎉");
+                        }
+                    };
+                    gliderMenu.Items.Add(item);
+                }
+            }
+        }
+
         private static void PopulateSpeciesMenu(MenuItem switchMenu)
         {
             switchMenu.Items.Clear();
@@ -570,6 +843,71 @@ namespace MyCodingPet.Desktop.Services
                     showBubble($"Ukuran Pet: {PetNames.EditorSizeLabel(size)}");
                 };
                 sizeMenu.Items.Add(item);
+            }
+        }
+
+        private static void PopulateGitWatcherMenu(MenuItem gitMenu, Action<string> showBubble)
+        {
+            gitMenu.Items.Clear();
+
+            var addItem = new MenuItem { Header = "➕ Tambah Folder Repo Git..." };
+            addItem.Click += (_, _) =>
+            {
+                using var dlg = new System.Windows.Forms.FolderBrowserDialog
+                {
+                    Description = "Pilih folder repositori Git untuk dipantau commit & push:",
+                    UseDescriptionForTitle = true,
+                    ShowNewFolderButton = false,
+                };
+                if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath))
+                {
+                    return;
+                }
+                if (!DesktopGitWatcherService.TryResolveGitLogsDir(dlg.SelectedPath, out _, out var repoName))
+                {
+                    showBubble("Folder itu belum memiliki .git/logs 😅");
+                    return;
+                }
+                if (DesktopPetStore.AddWatchedGitRepo(dlg.SelectedPath))
+                {
+                    DesktopSoundService.PlayPat();
+                    showBubble($"📂 Memantau repo '{repoName}'! 🚀");
+                }
+                else
+                {
+                    showBubble($"📂 '{repoName}' sudah dipantau.");
+                }
+            };
+            gitMenu.Items.Add(addItem);
+
+            var repos = DesktopPetStore.State.DesktopWatchedGitRepos;
+            if (repos != null && repos.Count > 0)
+            {
+                gitMenu.Items.Add(new Separator());
+                for (var i = 0; i < repos.Count; i++)
+                {
+                    var repoPath = repos[i];
+                    var name = System.IO.Path.GetFileName(repoPath);
+                    if (string.IsNullOrEmpty(name)) name = repoPath;
+                    var item = new MenuItem
+                    {
+                        Header = $"🗑 Hapus: {name}",
+                        ToolTip = repoPath,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        if (DesktopPetStore.RemoveWatchedGitRepo(repoPath))
+                        {
+                            showBubble($"📂 Berhenti memantau '{name}'.");
+                        }
+                    };
+                    gitMenu.Items.Add(item);
+                }
+            }
+            else
+            {
+                gitMenu.Items.Add(new Separator());
+                gitMenu.Items.Add(new MenuItem { Header = "(Belum ada repo dipantau)", IsEnabled = false });
             }
         }
     }

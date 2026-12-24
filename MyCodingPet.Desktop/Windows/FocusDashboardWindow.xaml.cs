@@ -411,17 +411,18 @@ namespace MyCodingPet.Desktop.Windows
 
         private double GetTargetThrottleSeconds()
         {
-            if (_isNapping && !_particles.HasActiveParticles && !_ballActive && _trickRemaining <= 0 && _speechPopRemaining <= 0)
-            {
-                return 0.16;
-            }
+            var state = DesktopPetStore.State;
+            var sleeping = _isNapping && !_ballActive && _trickRemaining <= 0 && _speechPopRemaining <= 0;
+            var onBattery = state.DesktopAutoBatterySaver && DesktopAwarenessService.IsRunningOnBattery;
+            var isQuietOrCalm = state.FocusShieldEnabled || DesktopPetStore.IsQuietFocus;
 
-            if (DesktopPetStore.State.LowPowerMode)
-            {
-                return 0.038;
-            }
-
-            return 0.0;
+            return DesktopWeatherLogic.ComputeAdaptiveFrameIntervalSeconds(
+                allSleeping: sleeping,
+                hasActiveParticles: _particles.HasActiveParticles,
+                reducedMotion: !SystemParameters.ClientAreaAnimation,
+                lowPowerMode: state.LowPowerMode,
+                isQuietOrCalm: isQuietOrCalm,
+                onBattery: onBattery);
         }
 
         private void PetStage_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -682,15 +683,7 @@ namespace MyCodingPet.Desktop.Windows
                 _trickRemaining = Math.Max(0.0, _trickRemaining - dt);
                 var p = 1.0 - (_trickRemaining / _trickDuration);
                 var eased = PetMotionMath.EaseInOutQuad(p);
-                if (DesktopPetStore.State.Species == (int)PetSpecies.Claude)
-                {
-                    _sprite.AnimateRays(eased * 720.0);
-                    PetTrickRotate.Angle = 0;
-                }
-                else
-                {
-                    PetTrickRotate.Angle = eased * 360.0 * _dir;
-                }
+                PetTrickRotate.Angle = eased * 360.0 * _dir;
                 if (_trickRemaining == 0)
                 {
                     PetTrickRotate.Angle = 0;
@@ -757,11 +750,7 @@ namespace MyCodingPet.Desktop.Windows
 
                     case StageDanceStyle.SpinHop:
                         lift = Math.Abs(Math.Sin(beat * 0.7)) * 13.0;
-                        if (DesktopPetStore.State.Species == (int)PetSpecies.Claude)
-                        {
-                            _sprite.AnimateRays(now * 320.0);
-                        }
-                        else if (_trickRemaining <= 0)
+                        if (_trickRemaining <= 0)
                         {
                             PetTrickRotate.Angle = Math.Sin(beat * 0.35) * 24.0;
                         }
@@ -837,27 +826,35 @@ namespace MyCodingPet.Desktop.Windows
                         : 46.0;
 
                 var maxX = Math.Max(10.0, _stageWidth - PetSpriteContainer.Width - 10.0);
-                _petX += _dir * walkSpeed * dt;
-                if (_petX <= 10.0)
+                var visitedDecor = StepStageWeatherAndDecorVisit(now, dt, maxX, focusPhase);
+                if (!visitedDecor)
                 {
-                    _petX = 10.0;
-                    _dir = 1.0;
-                }
-                else if (_petX >= maxX)
-                {
-                    _petX = maxX;
-                    _dir = -1.0;
-                }
+                    _petX += _dir * walkSpeed * dt;
+                    if (_petX <= 10.0)
+                    {
+                        _petX = 10.0;
+                        _dir = 1.0;
+                    }
+                    else if (_petX >= maxX)
+                    {
+                        _petX = maxX;
+                        _dir = -1.0;
+                    }
 
-                PetBounceTransform.X = _petX;
-                _walkPhase += dt * (focusPhase == FocusPhase.Focusing ? 0.55 : 1.1);
-                var walkBob = focusPhase == FocusPhase.Focusing
-                    ? Math.Abs(Math.Sin(_walkPhase * 5.0)) * 1.6
-                    : Math.Abs(Math.Sin(_walkPhase * 8.0)) * 4.0;
-                PetBounceTransform.Y = -walkBob;
-                targetTilt = focusPhase == FocusPhase.Focusing ? 1.5 : 3.5;
-                _sprite.SetAirborneFactor(walkBob / 16.0);
-                _sprite.StepMotion(_walkPhase, dt, focusPhase == FocusPhase.Focusing ? 0.45 : 1.0, 1.3, airborne: false);
+                    PetBounceTransform.X = _petX;
+                    _walkPhase += dt * (focusPhase == FocusPhase.Focusing ? 0.55 : 1.1);
+                    var walkBob = focusPhase == FocusPhase.Focusing
+                        ? Math.Abs(Math.Sin(_walkPhase * 5.0)) * 1.6
+                        : Math.Abs(Math.Sin(_walkPhase * 8.0)) * 4.0;
+                    PetBounceTransform.Y = -walkBob;
+                    targetTilt = focusPhase == FocusPhase.Focusing ? 1.5 : 3.5;
+                    _sprite.SetAirborneFactor(walkBob / 16.0);
+                    _sprite.StepMotion(_walkPhase, dt, focusPhase == FocusPhase.Focusing ? 0.45 : 1.0, 1.3, airborne: false);
+                }
+                else
+                {
+                    targetTilt = _decorVisitWalking ? 3.2 : 0.0;
+                }
                 if (_trickRemaining <= 0) _sprite.AnimateRays(now * (focusPhase == FocusPhase.Focusing ? 18.0 : 40.0));
 
                 var restExpr = focusPhase == FocusPhase.Focusing
@@ -1088,13 +1085,17 @@ namespace MyCodingPet.Desktop.Windows
                 }
                 else
                 {
-                    _trickDuration = sp == PetSpecies.Claude ? 0.72 : 0.55;
+                    _trickDuration = 0.55;
                     _trickRemaining = _trickDuration;
                     _particles.EmitSparkles(_petX + 38, 80, 8);
                     TriggerReaction("✨", Color.FromRgb(249, 226, 175), PetExpression.Excited, 1.5);
-                    SetSpeech(sp == PetSpecies.Claude
-                        ? "Supernova Spin!! ✳✨"
-                        : "Ta-da! Trik spesial buat kamu! ✨");
+                    SetSpeech(sp switch
+                    {
+                        PetSpecies.Ghost => "Booo!! Putaran arwah melayang 360°!! 👻✨",
+                        PetSpecies.Penguin => "Kwek! Seluncur & flip es mulus!! 🐧❄️",
+                        PetSpecies.Shiba => "Woof! Backflip Boba si Shiba!! 🐶✨",
+                        _ => "Ta-da! Trik spesial buat kamu! ✨",
+                    });
                 }
                 return;
             }
@@ -1213,7 +1214,9 @@ namespace MyCodingPet.Desktop.Windows
         private void SelectCat_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Cat, PetNames.DefaultName(PetSpecies.Cat));
         private void SelectFox_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Fox, PetNames.DefaultName(PetSpecies.Fox));
         private void SelectBot_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Bot, PetNames.DefaultName(PetSpecies.Bot));
-        private void SelectClaude_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Claude, PetNames.DefaultName(PetSpecies.Claude));
+        private void SelectGhost_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Ghost, PetNames.DefaultName(PetSpecies.Ghost));
+        private void SelectPenguin_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Penguin, PetNames.DefaultName(PetSpecies.Penguin));
+        private void SelectShiba_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Shiba, PetNames.DefaultName(PetSpecies.Shiba));
         private void SelectClawd_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.ClaudeCode, PetNames.DefaultName(PetSpecies.ClaudeCode));
         private void SelectVolty_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Volty, PetNames.DefaultName(PetSpecies.Volty));
         private void SelectKuro_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Kuro, PetNames.DefaultName(PetSpecies.Kuro));
@@ -1257,7 +1260,9 @@ namespace MyCodingPet.Desktop.Windows
             TriggerReaction("✨", Color.FromRgb(137, 180, 250), PetExpression.Happy, 1.3);
             SetSpeech(species switch
             {
-                PetSpecies.Claude => "Halo! Aku Claude, partner fokus barumu ✳",
+                PetSpecies.Ghost => "Booo~ aku Boo, siap melayang jaga bug bareng kamu! 👻",
+                PetSpecies.Penguin => "Kwek! Aku Pebble, tetap adem & fokus di desktop 🐧❄️",
+                PetSpecies.Shiba => "Woof! Aku Boba si Shiba, ayo semangat ngoding! 🐶✨",
                 PetSpecies.ClaudeCode => "Beep boop! Aku Clawd 👾",
                 PetSpecies.Volty => "Volty siap nyetrum bug! ⚡",
                 PetSpecies.Kuro => "Meow~ Aku Kuro 🐈",
@@ -1272,7 +1277,7 @@ namespace MyCodingPet.Desktop.Windows
             if (sender is FrameworkElement fe &&
                 fe.Tag is string tagStr &&
                 int.TryParse(tagStr, out var spInt) &&
-                spInt >= 0 && spInt <= (int)PetSpecies.Finny)
+                Enum.IsDefined(typeof(PetSpecies), spInt))
             {
                 e.Handled = true;
                 TogglePartyMemberFromUi((PetSpecies)spInt);
@@ -1289,7 +1294,7 @@ namespace MyCodingPet.Desktop.Windows
 
             DesktopPetStore.Mutate(s => s.TogglePartyMember(species));
             var count = DesktopPetStore.State.GetActiveParty().Count;
-            SetSpeech($"Party diupdate ({count}/4 pet) — {PetNames.DefaultName(species)} diatur!");
+            SetSpeech($"Party diupdate ({count}/{PetState.MaxPartySize} pet) — {PetNames.DefaultName(species)} diatur!");
         }
 
         private void PowerButton_Click(object sender, RoutedEventArgs e)
@@ -1304,7 +1309,7 @@ namespace MyCodingPet.Desktop.Windows
         {
             DesktopPetStore.Mutate(s =>
             {
-                var next = (s.PartySize % 4) + 1;
+                var next = (s.PartySize % PetState.MaxPartySize) + 1;
                 s.PartySize = next;
                 if (s.PartyMembers != null && next > s.PartyMembers.Count)
                 {
@@ -1329,7 +1334,7 @@ namespace MyCodingPet.Desktop.Windows
             _editingParty = !_editingParty;
             RefreshUi();
             SetSpeech(_editingParty
-                ? "Mode Pilih Party aktif! Klik karakter mana saja di atas (maks 4) lalu klik Selesai."
+                ? $"Mode Pilih Party aktif! Klik karakter mana saja di atas (maks {PetState.MaxPartySize}) lalu klik Selesai."
                 : $"Party tersimpan ({DesktopPetStore.State.GetActiveParty().Count} pet)!");
         }
 
@@ -1597,6 +1602,140 @@ namespace MyCodingPet.Desktop.Windows
             var pct = (int)Math.Round(e.NewValue);
             AmbienceVolumeText.Text = $"{pct}%";
             FocusAmbienceService.SetVolumePercent(pct);
+        }
+
+        private int _nextSnackKindIndex;
+
+        private void WallClimbNowButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopAppHost.TriggerWallClimb();
+            SetSpeech("🧗 Pet meluncur ke tepi monitor untuk memanjat lalu melayang turun! 🪂");
+        }
+
+        private void LaserPointerButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopAppHost.ToggleLaserPointer();
+            SetSpeech("🔴 Laser Pointer di-toggle! Gerakkan kursor biar party mengejarnya (Esc untuk matikan).");
+        }
+
+        private void DropSnackButton_Click(object sender, RoutedEventArgs e)
+        {
+            var kind = (DesktopSnackKind)(_nextSnackKindIndex % 3);
+            _nextSnackKindIndex++;
+            DesktopAppHost.DropDesktopSnack(kind);
+            SetSpeech($"Jatuhkan {DesktopToyAndParkourMath.SnackLabel(kind)}!");
+        }
+
+        private void TrampolineToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopTrampolineEnabled = !s.DesktopTrampolineEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopTrampolineEnabled
+                ? "🎪 Trampolin Taskbar ON! Pet yang lewat akan mental tinggi lalu melayang turun!"
+                : "🎪 Trampolin Taskbar OFF.");
+        }
+
+        private void AutoMonitorToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopAutoMultiMonitorRoaming = !s.DesktopAutoMultiMonitorRoaming);
+            SetSpeech(DesktopPetStore.State.DesktopAutoMultiMonitorRoaming
+                ? "🖥 Auto-Monitor ON: pet bisa menyebrang otomatis antar monitor bersebelahan!"
+                : "🖥 Auto-Monitor OFF: pet tetap di monitor pilihanmu.");
+        }
+
+        private void CozyEventsToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopCozyEventsEnabled = !s.DesktopCozyEventsEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopCozyEventsEnabled
+                ? "🦋 Event Cozy ON: pet sesekali ngintip di tepi layar & ada kupu-kupu/kunang-kunang!"
+                : "🦋 Event Cozy OFF.");
+        }
+
+        private void MusicReactiveButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopMusicReactiveEnabled = !s.DesktopMusicReactiveEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopMusicReactiveEnabled
+                ? "🎧 Reaksi Musik ON: pet pakai headphones & head-bob saat kamu putar lagu!"
+                : "🎧 Reaksi Musik OFF.");
+        }
+
+        private void TypingRhythmButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopTypingRhythmEnabled = !s.DesktopTypingRhythmEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopTypingRhythmEnabled
+                ? "⌨️ Ritme Ketik ON (Anti-Keylogger): pet ikut semangat saat kamu ngebut ngetik!"
+                : "⌨️ Ritme Ketik OFF.");
+        }
+
+        private void AppContextButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopAppContextEnabled = !s.DesktopAppContextEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopAppContextEnabled
+                ? "🧠 App Mood ON: pet menyesuaikan gaya untuk IDE, Musik, dan tenang saat Meeting."
+                : "🧠 App Mood OFF.");
+        }
+
+        private void GitWatcherButton_Click(object sender, RoutedEventArgs e)
+        {
+            using var dlg = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "Pilih folder repositori Git (yang punya .git) untuk dipantau oleh MyCodingPet Desktop:",
+                UseDescriptionForTitle = true,
+                ShowNewFolderButton = false,
+            };
+
+            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrWhiteSpace(dlg.SelectedPath))
+            {
+                return;
+            }
+
+            if (!DesktopGitWatcherService.TryResolveGitLogsDir(dlg.SelectedPath, out _, out var repoName))
+            {
+                SetSpeech("Folder itu belum memiliki .git/logs (lakukan minimal 1 commit dulu atau pilih root repo Git).");
+                return;
+            }
+
+            if (DesktopPetStore.AddWatchedGitRepo(dlg.SelectedPath))
+            {
+                DesktopSoundService.PlayPat();
+                SetSpeech($"📂 Git Watcher aktif untuk repo '{repoName}'! Commit & push akan dirayakan otomatis 🚀");
+            }
+            else
+            {
+                SetSpeech($"📂 Repo '{repoName}' sudah dipantau oleh Git Watcher.");
+            }
+        }
+
+        private void WallClimbToggleButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.Mutate(s => s.DesktopWallClimbEnabled = !s.DesktopWallClimbEnabled);
+            SetSpeech(DesktopPetStore.State.DesktopWallClimbEnabled
+                ? "🧗 Panjat Layar ON: pet bisa memanjat tepi kiri/kanan monitor lalu melayang turun!"
+                : "🧗 Panjat Layar OFF: pet tetap berjalan santai di bawah.");
+        }
+
+        private void GliderShopButton_Click(object sender, RoutedEventArgs e)
+        {
+            var state = DesktopPetStore.State;
+            var nextLocked = PetGliderCatalog.NextLockedBuyableGlider(state);
+            if (nextLocked.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextLocked.Value))
+            {
+                if (DesktopPetStore.TryBuyOrSelectGlider(nextLocked.Value, out var buyMsg))
+                {
+                    DesktopSoundService.PlayCoin();
+                    _particles.EmitSparkles(_petX + 38, 72, 6);
+                }
+                SetSpeech(buyMsg);
+                return;
+            }
+
+            var current = (PetGlider)state.SelectedGlider;
+            var nextUnlocked = PetGliderCatalog.NextUnlockedGlider(current, state);
+            DesktopPetStore.TryBuyOrSelectGlider(nextUnlocked, out var msg);
+            if (nextLocked.HasValue)
+            {
+                msg += $" (Buka berikutnya: {PetGliderCatalog.Emoji(nextLocked.Value)} {PetGliderCatalog.UnlockHint(nextLocked.Value)} / {PetGliderCatalog.PriceCoins(nextLocked.Value)}🪙)";
+            }
+            SetSpeech(msg);
         }
 
         private void WindowPerchButton_Click(object sender, RoutedEventArgs e)
@@ -2222,6 +2361,40 @@ namespace MyCodingPet.Desktop.Windows
             DecorAquariumProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.MiniAquarium, state) ? Visibility.Visible : Visibility.Collapsed;
             DecorGuitarProp.Visibility = RoomDecorCatalog.IsEquipped(RoomDecor.CornerGuitar, state) ? Visibility.Visible : Visibility.Collapsed;
 
+            WallClimbToggleButton.Content = state.DesktopWallClimbEnabled ? "🧗 Panjat: ON" : "🧗 Panjat: OFF";
+            TrampolineToggleButton.Content = state.DesktopTrampolineEnabled ? "🎪 Trampolin: ON" : "🎪 Trampolin: OFF";
+            AutoMonitorToggleButton.Content = state.DesktopAutoMultiMonitorRoaming ? "🖥 Auto-Mon: ON" : "🖥 Auto-Mon: OFF";
+            CozyEventsToggleButton.Content = state.DesktopCozyEventsEnabled ? "🦋 Cozy: ON" : "🦋 Cozy: OFF";
+            MusicReactiveButton.Content = state.DesktopMusicReactiveEnabled ? "🎧 Musik: ON" : "🎧 Musik: OFF";
+            TypingRhythmButton.Content = state.DesktopTypingRhythmEnabled ? "⌨️ Ketik: ON" : "⌨️ Ketik: OFF";
+            AppContextButton.Content = state.DesktopAppContextEnabled ? "🧠 App Mood: ON" : "🧠 App Mood: OFF";
+            var repoCount = state.DesktopWatchedGitRepos?.Count ?? 0;
+            GitWatcherButton.Content = $"📂 +Repo Git ({repoCount})";
+
+            var aware = DesktopAwarenessService.Current;
+            var musicTag = aware.IsMusicPlaying ? $"🎧 {aware.NowPlayingSource}: {aware.NowPlayingTrack}" : "🎧 Musik: diam";
+            var flowTag = aware.FlowLevel >= 2 ? $"⌨️ Flow Lv{aware.FlowLevel}" : aware.FlowLevel == 1 ? "⌨️ Mengetik" : "⌨️ Santai";
+            AwarenessStatusText.Text = $"{musicTag} · {flowTag} · 📂 Git: {repoCount} repo";
+
+            DynamicSkyButton.Content = state.DesktopDynamicSkyEnabled ? "🌤 Langit: ON" : "🌤 Langit: OFF";
+            var weatherMode = (DesktopWeatherMode)state.DesktopWeatherMode;
+            var weatherCity = DesktopWeatherLogic.GetCityById(state.DesktopWeatherCityId);
+            WeatherModeButton.Content = $"{DesktopWeatherLogic.ModeEmoji(weatherMode)} Cuaca: {DesktopWeatherLogic.ModeShortLabel(weatherMode)}";
+            WeatherCityButton.Content = $"📍 {weatherCity.DisplayName.Split(',')[0]}";
+            BatterySaverButton.Content = state.DesktopAutoBatterySaver ? "🔋 Baterai: ON" : "🔋 Baterai: OFF";
+            RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
+
+            var nextGlider = PetGliderCatalog.NextLockedBuyableGlider(state);
+            if (nextGlider.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextGlider.Value))
+            {
+                GliderShopButton.Content = $"🪂 Beli {PetGliderCatalog.Emoji(nextGlider.Value)} ({PetGliderCatalog.PriceCoins(nextGlider.Value)}🪙)";
+            }
+            else
+            {
+                var curGlider = (PetGlider)state.SelectedGlider;
+                GliderShopButton.Content = $"🪂 {PetGliderCatalog.Emoji(curGlider)} Glider";
+            }
+
             WindowPerchButton.Content = state.DesktopWindowPerchEnabled ? "🪟 Window: ON" : "🪟 Window: OFF";
             FullscreenHideButton.Content = state.DesktopHideInFullscreen ? "🎬 Fullscr: ON" : "🎬 Fullscr: OFF";
             IdlePauseButton.Content = state.AutoPauseIdleMinutes > 0 ? $"💤 Idle: {state.AutoPauseIdleMinutes}m" : "💤 Idle: OFF";
@@ -2240,12 +2413,14 @@ namespace MyCodingPet.Desktop.Windows
             UpdateChip(CatChip, PetSpecies.Cat, "Mochi", species, activeParty, ChipActiveBorder);
             UpdateChip(FoxChip, PetSpecies.Fox, "Fox", species, activeParty, ChipActiveBorder);
             UpdateChip(BotChip, PetSpecies.Bot, "Bot", species, activeParty, ChipActiveBorder);
-            UpdateChip(ClaudeChip, PetSpecies.Claude, "Claude", species, activeParty, ClaudeActiveBorder);
             UpdateChip(ClawdChip, PetSpecies.ClaudeCode, "Clawd", species, activeParty, ClaudeActiveBorder);
             UpdateChip(VoltyChip, PetSpecies.Volty, "Volty", species, activeParty, VoltyActiveBorder);
             UpdateChip(KuroChip, PetSpecies.Kuro, "Kuro", species, activeParty, ChipActiveBorder);
             UpdateChip(SproutChip, PetSpecies.Sprout, "Sprout", species, activeParty, SproutActiveBorder);
             UpdateChip(FinnyChip, PetSpecies.Finny, "Finny", species, activeParty, FinnyActiveBorder);
+            UpdateChip(GhostChip, PetSpecies.Ghost, "Boo", species, activeParty, ChipActiveBorder);
+            UpdateChip(PenguinChip, PetSpecies.Penguin, "Pebble", species, activeParty, FinnyActiveBorder);
+            UpdateChip(ShibaChip, PetSpecies.Shiba, "Boba", species, activeParty, VoltyActiveBorder);
         }
 
         private void ApplyTheme(CozyTheme theme)
