@@ -17,11 +17,23 @@ namespace MyCodingPet.Services
                     "Diff bersih bikin hati tenang~ ⚡",
                     "Jangan lupa jalankan unit test setelah edit ya! 🧪",
                 },
-                PetSpecies.Claude => new[]
+                PetSpecies.Ghost => new[]
                 {
-                    "Pelan-pelan pikirkan arsitekturnya, pasti ketemu ✳",
-                    "Fungsi kecil & jelas selalu menang jangka panjang ✨",
-                    "Secangkir teh hangat sambil baca stack trace? ☕",
+                    "Booo~ jangan takut, aku cuma hantu penjaga bug! 👻",
+                    "Melayang santai sambil cari memory leak~ ✨",
+                    "Kode yang bersih bikin aku makin bercahaya! 🌙",
+                },
+                PetSpecies.Penguin => new[]
+                {
+                    "Waddle waddle~ tetap adem & santai pas debugging! 🐧",
+                    "Es batu dingin + fokus hangat = commit lancar ❄️",
+                    "Ayo meluncur selesaikan fitur hari ini! ✨",
+                },
+                PetSpecies.Shiba => new[]
+                {
+                    "Woof! Semangat terus ya, kamu pasti bisa! 🐶",
+                    "Much clean, very refactor, wow! ✨",
+                    "Habis build hijau, lempar bola dong! 🎾",
                 },
                 PetSpecies.Bot => new[]
                 {
@@ -75,6 +87,9 @@ namespace MyCodingPet.Services
             var pool = species switch
             {
                 PetSpecies.ClaudeCode => new[] { "Token speed maksimal! 👾⚡", "Refactor mulus! ✨" },
+                PetSpecies.Ghost => new[] { "Spooky fast coding!! 👻✨", "Bug langsung kabur! 🌙" },
+                PetSpecies.Penguin => new[] { "Meluncur mulus di atas es! 🐧❄️", "Dingin & presisi! ✨" },
+                PetSpecies.Shiba => new[] { "Such speed, very flow! 🐶🚀", "Good boy coding! ✨" },
                 PetSpecies.Bot => new[] { "Turbo mode: ENGAGED! 🤖🚀", "Throughput optimal! ⚙" },
                 PetSpecies.Finny => new[] { "Menyelam super dalam! 🤿🐟", "Tangkapan bug bersih! 🌊" },
                 PetSpecies.Sprout => new[] { "Panen kode bersih! 🌱✨", "Kebun kode mekar! ✿" },
@@ -91,6 +106,9 @@ namespace MyCodingPet.Services
             PetSpecies.Bot => "Baterai nutrisi rendah... butuh 🍖 Feed! 🤖",
             PetSpecies.Kuro => "Perutku bunyi... cepat kasih makan 🍖",
             PetSpecies.Finny => "Lapar nih habis menyelam... kasih ikan/🍖 dong 🤿",
+            PetSpecies.Penguin => "Kwek~ butuh ikan segar nih! 🐟🐧",
+            PetSpecies.Ghost => "Energi arwah menipis... kasih camilan dong 👻🍪",
+            PetSpecies.Shiba => "Woof... perut Boba keroncongan nih 🍖🐶",
             _ => "Perutku bunyi nih... kasih makan dong 🍖",
         };
 
@@ -98,6 +116,8 @@ namespace MyCodingPet.Services
         {
             PetSpecies.Volty => "Muatan listrik tinggal dikit... butuh 💤 Nap ⚡",
             PetSpecies.Kuro => "Ngantuk berat... aku tidur sebentar ya 💤",
+            PetSpecies.Ghost => "Waktunya melayang tidur siang sebentar~ 👻💤",
+            PetSpecies.Penguin => "Siripku pegal... istirahat di atas es dulu ya 🐧💤",
             _ => "Energi menipis... klik 💤 Nap buat isi tenaga yuk!",
         };
     }

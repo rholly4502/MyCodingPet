@@ -36,6 +36,10 @@ Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 - **Performance Tuning & Efisiensi Daya:**
   - **Adaptive FPS Cap + Auto Hemat Baterai (`🔋`):** Cap default halus ke **60 FPS** (mencegah pemborosan CPU/GPU di monitor 120Hz–240Hz), otomatis turun ke **30 FPS** saat *Quiet Focus* atau laptop mode baterai, dan **~7 FPS** saat semua pet tidur.
   - **Off-UI Thread Awareness + Cache `hWnd` & DPI Matrix:** Scan `EnumWindows` & `Process` dipindahkan ke background thread dengan fast-path `O(1)` cached music handle, plus cache `TransformFromDevice` di `FloatingPetWindow` dan 64-slot zero-GC particle pool.
+- **Rombak Karakter 2.5D Vector Chibi, 3 Karakter Baru & Party Maks 6 (`PetSprite.ChibiRigs.cs`):**
+  - Rombak total visual **Mochi (`Cat`)**, **Kitsune (`Fox`)**, **Kuro**, **Volty** *(orisinal dengan jambul kilat)*, **Sprout** *(jubah 5 daun + kuncup bunga)*, serta polesan 2.5D **Byte (`Bot`)** & **Finny** dengan gradasi 2.5D, *specular gloss*, **mata vektor glossy berlapis** (*catchlight* + iris per spesies), kumis, ekor rubah lebat berujung putih, kalung lonceng Kuro, kilau masker/OLED, dll.
+  - Tambah **3 karakter baru:** **Boo (`👻 Ghost`)** yang melayang lembut, **Pebble (`🐧 Penguin`)** dengan syal merah & sirip mengepak, serta **Boba (`🐶 Shiba`)** dengan alis *maro* & bandana teal (total 11 karakter; spesies lama `Claude` dihapus dengan migrasi otomatis aman ke `Clawd`).
+  - Batas **Party maksimal naik dari 4 → 6 pet** sekaligus di desktop & menu!
 - **Skema v11, 8 Achievement Baru & Unit Tests:** Tambahan 8 achievement baru (total 22) serta unit test lengkap di `V40DesktopPhase1Tests.cs` hingga `V40DesktopPhase45PolishTests.cs`.
 
 ## [3.2.0] — 2026-12-21 (Desktop Polish, Live Focus Sync, Window-Perching, Skin Studio & Decor Shop)

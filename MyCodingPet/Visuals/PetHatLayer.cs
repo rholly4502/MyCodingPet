@@ -72,9 +72,9 @@ namespace MyCodingPet.Visuals
             {
                 yOff = species == PetSpecies.ClaudeCode
                     ? 11.5 * _k
-                    : species == PetSpecies.Claude
-                        ? (effective == PetHat.CoolShades ? 3.0 : 3.5) * _k
-                        : 0.0;
+                    : species == PetSpecies.Ghost
+                        ? -3.5 * _k
+                        : -1.5 * _k;
             }
             Margin = new Thickness(0, yOff, 0, 0);
         }

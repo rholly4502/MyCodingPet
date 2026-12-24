@@ -10,12 +10,15 @@ namespace MyCodingPet.Services
         Cat = 0,
         Fox = 1,
         Bot = 2,
-        Claude = 3,
+        // Legacy value 3 (Claude starburst) removed in v4.0 redesign; migrated cleanly to ClaudeCode (4)
         ClaudeCode = 4,
         Volty = 5,
         Kuro = 6,
         Sprout = 7,
         Finny = 8,
+        Ghost = 9,
+        Penguin = 10,
+        Shiba = 11,
     }
 
     public enum CozyTheme
@@ -66,12 +69,14 @@ namespace MyCodingPet.Services
             PetSpecies.Cat => "Mochi",
             PetSpecies.Fox => "Kitsune",
             PetSpecies.Bot => "Byte",
-            PetSpecies.Claude => "Claude",
             PetSpecies.ClaudeCode => "Clawd",
             PetSpecies.Volty => "Volty",
             PetSpecies.Kuro => "Kuro",
             PetSpecies.Sprout => "Sprout",
             PetSpecies.Finny => "Finny",
+            PetSpecies.Ghost => "Boo",
+            PetSpecies.Penguin => "Pebble",
+            PetSpecies.Shiba => "Boba",
             _ => "Pet",
         };
 
@@ -80,12 +85,14 @@ namespace MyCodingPet.Services
             PetSpecies.Cat => "🐱",
             PetSpecies.Fox => "🦊",
             PetSpecies.Bot => "🤖",
-            PetSpecies.Claude => "✳",
             PetSpecies.ClaudeCode => "👾",
             PetSpecies.Volty => "⚡",
             PetSpecies.Kuro => "🐈",
             PetSpecies.Sprout => "🌱",
             PetSpecies.Finny => "🤿",
+            PetSpecies.Ghost => "👻",
+            PetSpecies.Penguin => "🐧",
+            PetSpecies.Shiba => "🐶",
             _ => "🐾",
         };
 
@@ -267,15 +274,17 @@ namespace MyCodingPet.Services
 
         public static PetSpecies[] DefaultCompanions(PetSpecies leader) => leader switch
         {
-            PetSpecies.ClaudeCode => new[] { PetSpecies.Claude, PetSpecies.Cat, PetSpecies.Finny },
-            PetSpecies.Claude => new[] { PetSpecies.ClaudeCode, PetSpecies.Fox, PetSpecies.Sprout },
-            PetSpecies.Volty => new[] { PetSpecies.ClaudeCode, PetSpecies.Cat, PetSpecies.Kuro },
-            PetSpecies.Kuro => new[] { PetSpecies.Cat, PetSpecies.Sprout, PetSpecies.Volty },
-            PetSpecies.Sprout => new[] { PetSpecies.Cat, PetSpecies.Finny, PetSpecies.ClaudeCode },
-            PetSpecies.Finny => new[] { PetSpecies.Sprout, PetSpecies.ClaudeCode, PetSpecies.Fox },
-            PetSpecies.Fox => new[] { PetSpecies.Cat, PetSpecies.Sprout, PetSpecies.ClaudeCode },
-            PetSpecies.Bot => new[] { PetSpecies.ClaudeCode, PetSpecies.Volty, PetSpecies.Finny },
-            _ => new[] { PetSpecies.ClaudeCode, PetSpecies.Sprout, PetSpecies.Finny },
+            PetSpecies.ClaudeCode => new[] { PetSpecies.Cat, PetSpecies.Ghost, PetSpecies.Penguin, PetSpecies.Shiba, PetSpecies.Finny },
+            PetSpecies.Volty => new[] { PetSpecies.ClaudeCode, PetSpecies.Cat, PetSpecies.Kuro, PetSpecies.Ghost, PetSpecies.Shiba },
+            PetSpecies.Kuro => new[] { PetSpecies.Cat, PetSpecies.Ghost, PetSpecies.Sprout, PetSpecies.Volty, PetSpecies.Penguin },
+            PetSpecies.Sprout => new[] { PetSpecies.Cat, PetSpecies.Finny, PetSpecies.Penguin, PetSpecies.Shiba, PetSpecies.ClaudeCode },
+            PetSpecies.Finny => new[] { PetSpecies.Penguin, PetSpecies.Sprout, PetSpecies.ClaudeCode, PetSpecies.Fox, PetSpecies.Ghost },
+            PetSpecies.Fox => new[] { PetSpecies.Cat, PetSpecies.Shiba, PetSpecies.Sprout, PetSpecies.ClaudeCode, PetSpecies.Ghost },
+            PetSpecies.Bot => new[] { PetSpecies.ClaudeCode, PetSpecies.Volty, PetSpecies.Finny, PetSpecies.Penguin, PetSpecies.Ghost },
+            PetSpecies.Ghost => new[] { PetSpecies.Kuro, PetSpecies.Cat, PetSpecies.ClaudeCode, PetSpecies.Penguin, PetSpecies.Shiba },
+            PetSpecies.Penguin => new[] { PetSpecies.Finny, PetSpecies.Cat, PetSpecies.Sprout, PetSpecies.Shiba, PetSpecies.Ghost },
+            PetSpecies.Shiba => new[] { PetSpecies.Cat, PetSpecies.Fox, PetSpecies.Penguin, PetSpecies.Volty, PetSpecies.Ghost },
+            _ => new[] { PetSpecies.ClaudeCode, PetSpecies.Ghost, PetSpecies.Penguin, PetSpecies.Shiba, PetSpecies.Sprout },
         };
     }
 
@@ -566,8 +575,10 @@ namespace MyCodingPet.Services
                 PetSpecies.Finny => PetGlider.PartyBalloons,
                 PetSpecies.Bot => PetGlider.MiniJetpack,
                 PetSpecies.Volty => PetGlider.MiniJetpack,
-                PetSpecies.Claude => PetGlider.StarWings,
                 PetSpecies.ClaudeCode => PetGlider.StarWings,
+                PetSpecies.Ghost => PetGlider.StarWings,
+                PetSpecies.Penguin => PetGlider.PartyBalloons,
+                PetSpecies.Shiba => PetGlider.LeafParachute,
                 PetSpecies.Fox => PetGlider.LeafParachute,
                 PetSpecies.Kuro => PetGlider.CozyUmbrella,
                 _ => PetGlider.CozyUmbrella,
@@ -588,6 +599,7 @@ namespace MyCodingPet.Services
     public sealed class PetState
     {
         public const int CurrentSchemaVersion = 11;
+        public const int MaxPartySize = 6;
 
         public PetState()
         {
@@ -969,17 +981,20 @@ namespace MyCodingPet.Services
 
         public List<PetSpecies> GetActiveParty(int maxOverride = 0)
         {
-            var list = new List<PetSpecies>(4);
-            var leader = (PetSpecies)Species;
+            var list = new List<PetSpecies>(MaxPartySize);
+            var leader = Enum.IsDefined(typeof(PetSpecies), Species)
+                ? (PetSpecies)Species
+                : (Species == 3 ? PetSpecies.ClaudeCode : PetSpecies.Cat);
             list.Add(leader);
 
             if (PartyMembers != null && PartyMembers.Count > 0)
             {
                 foreach (var raw in PartyMembers)
                 {
-                    if (Enum.IsDefined(typeof(PetSpecies), raw))
+                    var normalized = raw == 3 ? (int)PetSpecies.ClaudeCode : raw;
+                    if (Enum.IsDefined(typeof(PetSpecies), normalized))
                     {
-                        var sp = (PetSpecies)raw;
+                        var sp = (PetSpecies)normalized;
                         if (!list.Contains(sp))
                         {
                             list.Add(sp);
@@ -998,7 +1013,9 @@ namespace MyCodingPet.Services
                 }
             }
 
-            var cap = maxOverride > 0 ? Math.Min(4, maxOverride) : Math.Max(1, Math.Min(4, PartySize));
+            var cap = maxOverride > 0
+                ? Math.Min(MaxPartySize, maxOverride)
+                : Math.Max(1, Math.Min(MaxPartySize, PartySize));
             while (list.Count > cap)
             {
                 list.RemoveAt(list.Count - 1);
@@ -1028,7 +1045,7 @@ namespace MyCodingPet.Services
             }
             else
             {
-                if (active.Count >= 4)
+                if (active.Count >= MaxPartySize)
                 {
                     active.RemoveAt(active.Count - 1);
                 }
@@ -1041,7 +1058,7 @@ namespace MyCodingPet.Services
                 ids.Add((int)sp);
             }
             PartyMembers = ids;
-            PartySize = Math.Max(1, Math.Min(4, ids.Count));
+            PartySize = Math.Max(1, Math.Min(MaxPartySize, ids.Count));
             return true;
         }
 
@@ -1150,15 +1167,37 @@ namespace MyCodingPet.Services
             Hunger = Math.Max(0, Math.Min(100, Hunger));
             Happiness = Math.Max(0, Math.Min(100, Happiness));
             Energy = Math.Max(0, Math.Min(100, Energy));
-            PartySize = Math.Max(1, Math.Min(4, PartySize));
+            PartySize = Math.Max(1, Math.Min(MaxPartySize, PartySize));
 
             if (!Enum.IsDefined(typeof(CozyTheme), Theme))
             {
                 Theme = (int)CozyTheme.Meadow;
             }
+            if (Species == 3)
+            {
+                Species = (int)PetSpecies.ClaudeCode;
+                if (!CustomNameSet)
+                {
+                    Name = PetNames.DefaultName(PetSpecies.ClaudeCode);
+                }
+            }
             if (!Enum.IsDefined(typeof(PetSpecies), Species))
             {
                 Species = (int)PetSpecies.Cat;
+            }
+            if (PartyMembers != null && PartyMembers.Count > 0)
+            {
+                var cleanParty = new List<int>(MaxPartySize);
+                foreach (var raw in PartyMembers)
+                {
+                    var norm = raw == 3 ? (int)PetSpecies.ClaudeCode : raw;
+                    if (Enum.IsDefined(typeof(PetSpecies), norm) && !cleanParty.Contains(norm))
+                    {
+                        cleanParty.Add(norm);
+                        if (cleanParty.Count >= MaxPartySize) break;
+                    }
+                }
+                PartyMembers = cleanParty;
             }
             if (!Enum.IsDefined(typeof(EditorPetSize), EditorSize))
             {
@@ -1206,13 +1245,14 @@ namespace MyCodingPet.Services
 
             if (PartyMembers != null && PartyMembers.Count > 0)
             {
-                var cleaned = new List<int>(4) { Species };
-                foreach (var m in PartyMembers)
+                var cleaned = new List<int>(MaxPartySize) { Species };
+                foreach (var raw in PartyMembers)
                 {
+                    var m = raw == 3 ? (int)PetSpecies.ClaudeCode : raw;
                     if (Enum.IsDefined(typeof(PetSpecies), m) && !cleaned.Contains(m))
                     {
                         cleaned.Add(m);
-                        if (cleaned.Count >= 4) break;
+                        if (cleaned.Count >= MaxPartySize) break;
                     }
                 }
                 PartyMembers = cleaned;

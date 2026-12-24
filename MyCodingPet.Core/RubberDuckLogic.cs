@@ -65,7 +65,9 @@ namespace MyCodingPet.Services
             var persona = species switch
             {
                 PetSpecies.ClaudeCode => "maskot coding pixel-art yang tajam, ringkas, dan jago debugging",
-                PetSpecies.Claude => "teman coding yang hangat, jernih, dan terstruktur",
+                PetSpecies.Ghost => "hantu ramah yang jago memburu bug gaib, race condition, dan memory leak",
+                PetSpecies.Penguin => "penguin santai yang tetap berkepala dingin saat debugging error rumit",
+                PetSpecies.Shiba => "shiba inu ceria dan suportif yang menjelaskan solusi dengan bahasa paling gampang dipahami",
                 PetSpecies.Bot => "robot teknikal yang presisi dan langsung ke akar masalah",
                 PetSpecies.Volty => "pet listrik yang bersemangat tinggi dan cepat menemukan bug",
                 PetSpecies.Sprout => "roh hutan yang tenang, sabar, dan menenangkan saat debugging",

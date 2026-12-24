@@ -924,15 +924,7 @@ namespace MyCodingPet.Desktop.Agents
                 _trickRemaining = Math.Max(0.0, _trickRemaining - dt);
                 var progress = 1.0 - (_trickRemaining / _trickDuration);
                 var eased = PetMotionMath.EaseInOutQuad(progress);
-                if (Species == PetSpecies.Claude)
-                {
-                    _sprite.AnimateRays(eased * 720.0);
-                    _trickRotate.Angle = 0;
-                }
-                else
-                {
-                    _trickRotate.Angle = eased * 360.0 * _dir;
-                }
+                _trickRotate.Angle = eased * 360.0 * _dir;
                 if (_trickRemaining == 0)
                 {
                     _trickRotate.Angle = 0;
@@ -1449,11 +1441,7 @@ namespace MyCodingPet.Desktop.Agents
 
                 case DanceStyle.SpinHop:
                     _hop.Y = -Math.Abs(Math.Sin(beat * 0.7)) * 11.0;
-                    if (Species == PetSpecies.Claude)
-                    {
-                        _sprite.AnimateRays((now + _phaseSeed) * 320.0);
-                    }
-                    else if (_trickRemaining <= 0)
+                    if (_trickRemaining <= 0)
                     {
                         _trickRotate.Angle = Math.Sin(beat * 0.35) * 24.0;
                     }
@@ -1830,11 +1818,25 @@ namespace MyCodingPet.Desktop.Agents
 
             switch (Species)
             {
-                case PetSpecies.Claude:
-                    _trickDuration = 0.72;
+                case PetSpecies.Ghost:
+                    _trickDuration = 0.62;
                     _trickRemaining = _trickDuration;
-                    if (particlesAllowed) _particles.EmitSparkles(CenterX, _ry, 7);
-                    ShowBubble("Supernova Spin! ✳");
+                    if (particlesAllowed) _particles.EmitSparkles(CenterX, _ry, 8);
+                    ShowBubble("Booo!! Putaran arwah melayang! 👻✨");
+                    break;
+
+                case PetSpecies.Penguin:
+                    _trickDuration = 0.56;
+                    _trickRemaining = _trickDuration;
+                    if (particlesAllowed) _particles.EmitSnowflake(CenterX, _ry, 8.0);
+                    ShowBubble("Kwek! Flip es super mulus! 🐧❄️");
+                    break;
+
+                case PetSpecies.Shiba:
+                    _trickDuration = 0.54;
+                    _trickRemaining = _trickDuration;
+                    if (particlesAllowed) _particles.EmitHearts(CenterX, _ry, 5);
+                    ShowBubble("Woof! Backflip Boba si Shiba! 🐶✨");
                     break;
 
                 case PetSpecies.ClaudeCode:

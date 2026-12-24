@@ -112,7 +112,7 @@ namespace MyCodingPet.Desktop.Services
             switchMenu.SubmenuOpened += (_, _) => PopulateSpeciesMenu(switchMenu);
             PopulateSpeciesMenu(switchMenu);
 
-            var partyMenu = new MenuItem { Header = "👥 Anggota Party (1–4)" };
+            var partyMenu = new MenuItem { Header = "👥 Anggota Party (1–6)" };
             partyMenu.SubmenuOpened += (_, _) => PopulatePartyMenu(partyMenu);
             PopulatePartyMenu(partyMenu);
 

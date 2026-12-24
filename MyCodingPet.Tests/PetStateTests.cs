@@ -96,11 +96,17 @@ namespace MyCodingPet.Tests
             Assert.Equal(PetSpecies.Cat, party[0]);
             Assert.Contains(PetSpecies.Volty, party);
 
-            // Adding a 5th replaces the last slot while keeping max 4
+            // Can expand up to MaxPartySize (6), and adding a 7th replaces the last slot
             Assert.True(state.TogglePartyMember(PetSpecies.Kuro));
+            Assert.True(state.TogglePartyMember(PetSpecies.Fox));
             party = state.GetActiveParty();
-            Assert.Equal(4, party.Count);
+            Assert.Equal(PetState.MaxPartySize, party.Count);
             Assert.Contains(PetSpecies.Kuro, party);
+
+            Assert.True(state.TogglePartyMember(PetSpecies.Bot));
+            party = state.GetActiveParty();
+            Assert.Equal(PetState.MaxPartySize, party.Count);
+            Assert.Contains(PetSpecies.Bot, party);
 
             // Invalid enum IDs in PartyMembers are stripped on ClampStats
             state.PartyMembers!.Add(999);

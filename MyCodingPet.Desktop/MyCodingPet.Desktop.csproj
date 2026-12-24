@@ -32,6 +32,7 @@
     <Compile Include="..\MyCodingPet\Visuals\PetHatLayer.cs" Link="Visuals\%(Filename)%(Extension)" />
     <Compile Include="..\MyCodingPet\Visuals\PetParticleSystem.cs" Link="Visuals\%(Filename)%(Extension)" />
     <Compile Include="..\MyCodingPet\Visuals\PetSprite.cs" Link="Visuals\%(Filename)%(Extension)" />
+    <Compile Include="..\MyCodingPet\Visuals\PetSprite.ChibiRigs.cs" Link="Visuals\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

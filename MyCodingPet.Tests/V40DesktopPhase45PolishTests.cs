@@ -99,5 +99,38 @@ namespace MyCodingPet.Tests
             Assert.Equal(0.04, lowPower25);
             Assert.True(sleepIdle > lowPower25);
         }
+
+        [Fact]
+        public void PetState_SupportsSixPetPartyAndMigratesRemovedClaudeToClawd()
+        {
+            var path = Path.Combine(_tempDir, "legacy-claude.json");
+            File.WriteAllText(path, "{\"SchemaVersion\":10,\"Species\":3,\"PartySize\":6,\"PartyMembers\":[3,0,9,10,11,5,6]}");
+            var state = new PetStateStorage(path).Load();
+
+            // Legacy Species 3 (removed Claude starburst) migrates safely to ClaudeCode (Clawd)
+            Assert.Equal((int)PetSpecies.ClaudeCode, state.Species);
+            Assert.Equal(6, PetState.MaxPartySize);
+            Assert.Equal(6, state.PartySize);
+
+            var party = state.GetActiveParty();
+            Assert.Equal(6, party.Count);
+            Assert.Equal(PetSpecies.ClaudeCode, party[0]);
+            Assert.Contains(PetSpecies.Ghost, party);
+            Assert.Contains(PetSpecies.Penguin, party);
+            Assert.Contains(PetSpecies.Shiba, party);
+
+            // New species names, emojis, gliders & quips are all configured
+            var rng = new Random(42);
+            Assert.Equal("Boo", PetNames.DefaultName(PetSpecies.Ghost));
+            Assert.Equal("Pebble", PetNames.DefaultName(PetSpecies.Penguin));
+            Assert.Equal("Boba", PetNames.DefaultName(PetSpecies.Shiba));
+            Assert.Equal("👻", PetNames.Emoji(PetSpecies.Ghost));
+            Assert.Equal("🐧", PetNames.Emoji(PetSpecies.Penguin));
+            Assert.Equal("🐶", PetNames.Emoji(PetSpecies.Shiba));
+            Assert.Equal(PetGlider.StarWings, PetGliderCatalog.ResolveEffectiveGlider(PetGlider.Auto, PetSpecies.Ghost));
+            Assert.False(string.IsNullOrWhiteSpace(PetQuipCatalog.IdleQuip(PetSpecies.Ghost, rng)));
+            Assert.False(string.IsNullOrWhiteSpace(PetQuipCatalog.IdleQuip(PetSpecies.Penguin, rng)));
+            Assert.False(string.IsNullOrWhiteSpace(PetQuipCatalog.IdleQuip(PetSpecies.Shiba, rng)));
+        }
     }
 }

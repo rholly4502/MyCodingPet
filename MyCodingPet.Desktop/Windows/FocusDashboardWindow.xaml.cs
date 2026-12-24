@@ -683,15 +683,7 @@ namespace MyCodingPet.Desktop.Windows
                 _trickRemaining = Math.Max(0.0, _trickRemaining - dt);
                 var p = 1.0 - (_trickRemaining / _trickDuration);
                 var eased = PetMotionMath.EaseInOutQuad(p);
-                if (DesktopPetStore.State.Species == (int)PetSpecies.Claude)
-                {
-                    _sprite.AnimateRays(eased * 720.0);
-                    PetTrickRotate.Angle = 0;
-                }
-                else
-                {
-                    PetTrickRotate.Angle = eased * 360.0 * _dir;
-                }
+                PetTrickRotate.Angle = eased * 360.0 * _dir;
                 if (_trickRemaining == 0)
                 {
                     PetTrickRotate.Angle = 0;
@@ -758,11 +750,7 @@ namespace MyCodingPet.Desktop.Windows
 
                     case StageDanceStyle.SpinHop:
                         lift = Math.Abs(Math.Sin(beat * 0.7)) * 13.0;
-                        if (DesktopPetStore.State.Species == (int)PetSpecies.Claude)
-                        {
-                            _sprite.AnimateRays(now * 320.0);
-                        }
-                        else if (_trickRemaining <= 0)
+                        if (_trickRemaining <= 0)
                         {
                             PetTrickRotate.Angle = Math.Sin(beat * 0.35) * 24.0;
                         }
@@ -1097,13 +1085,17 @@ namespace MyCodingPet.Desktop.Windows
                 }
                 else
                 {
-                    _trickDuration = sp == PetSpecies.Claude ? 0.72 : 0.55;
+                    _trickDuration = 0.55;
                     _trickRemaining = _trickDuration;
                     _particles.EmitSparkles(_petX + 38, 80, 8);
                     TriggerReaction("✨", Color.FromRgb(249, 226, 175), PetExpression.Excited, 1.5);
-                    SetSpeech(sp == PetSpecies.Claude
-                        ? "Supernova Spin!! ✳✨"
-                        : "Ta-da! Trik spesial buat kamu! ✨");
+                    SetSpeech(sp switch
+                    {
+                        PetSpecies.Ghost => "Booo!! Putaran arwah melayang 360°!! 👻✨",
+                        PetSpecies.Penguin => "Kwek! Seluncur & flip es mulus!! 🐧❄️",
+                        PetSpecies.Shiba => "Woof! Backflip Boba si Shiba!! 🐶✨",
+                        _ => "Ta-da! Trik spesial buat kamu! ✨",
+                    });
                 }
                 return;
             }
@@ -1222,7 +1214,9 @@ namespace MyCodingPet.Desktop.Windows
         private void SelectCat_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Cat, PetNames.DefaultName(PetSpecies.Cat));
         private void SelectFox_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Fox, PetNames.DefaultName(PetSpecies.Fox));
         private void SelectBot_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Bot, PetNames.DefaultName(PetSpecies.Bot));
-        private void SelectClaude_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Claude, PetNames.DefaultName(PetSpecies.Claude));
+        private void SelectGhost_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Ghost, PetNames.DefaultName(PetSpecies.Ghost));
+        private void SelectPenguin_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Penguin, PetNames.DefaultName(PetSpecies.Penguin));
+        private void SelectShiba_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Shiba, PetNames.DefaultName(PetSpecies.Shiba));
         private void SelectClawd_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.ClaudeCode, PetNames.DefaultName(PetSpecies.ClaudeCode));
         private void SelectVolty_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Volty, PetNames.DefaultName(PetSpecies.Volty));
         private void SelectKuro_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Kuro, PetNames.DefaultName(PetSpecies.Kuro));
@@ -1266,7 +1260,9 @@ namespace MyCodingPet.Desktop.Windows
             TriggerReaction("✨", Color.FromRgb(137, 180, 250), PetExpression.Happy, 1.3);
             SetSpeech(species switch
             {
-                PetSpecies.Claude => "Halo! Aku Claude, partner fokus barumu ✳",
+                PetSpecies.Ghost => "Booo~ aku Boo, siap melayang jaga bug bareng kamu! 👻",
+                PetSpecies.Penguin => "Kwek! Aku Pebble, tetap adem & fokus di desktop 🐧❄️",
+                PetSpecies.Shiba => "Woof! Aku Boba si Shiba, ayo semangat ngoding! 🐶✨",
                 PetSpecies.ClaudeCode => "Beep boop! Aku Clawd 👾",
                 PetSpecies.Volty => "Volty siap nyetrum bug! ⚡",
                 PetSpecies.Kuro => "Meow~ Aku Kuro 🐈",
@@ -1281,7 +1277,7 @@ namespace MyCodingPet.Desktop.Windows
             if (sender is FrameworkElement fe &&
                 fe.Tag is string tagStr &&
                 int.TryParse(tagStr, out var spInt) &&
-                spInt >= 0 && spInt <= (int)PetSpecies.Finny)
+                Enum.IsDefined(typeof(PetSpecies), spInt))
             {
                 e.Handled = true;
                 TogglePartyMemberFromUi((PetSpecies)spInt);
@@ -1298,7 +1294,7 @@ namespace MyCodingPet.Desktop.Windows
 
             DesktopPetStore.Mutate(s => s.TogglePartyMember(species));
             var count = DesktopPetStore.State.GetActiveParty().Count;
-            SetSpeech($"Party diupdate ({count}/4 pet) — {PetNames.DefaultName(species)} diatur!");
+            SetSpeech($"Party diupdate ({count}/{PetState.MaxPartySize} pet) — {PetNames.DefaultName(species)} diatur!");
         }
 
         private void PowerButton_Click(object sender, RoutedEventArgs e)
@@ -1313,7 +1309,7 @@ namespace MyCodingPet.Desktop.Windows
         {
             DesktopPetStore.Mutate(s =>
             {
-                var next = (s.PartySize % 4) + 1;
+                var next = (s.PartySize % PetState.MaxPartySize) + 1;
                 s.PartySize = next;
                 if (s.PartyMembers != null && next > s.PartyMembers.Count)
                 {
@@ -1338,7 +1334,7 @@ namespace MyCodingPet.Desktop.Windows
             _editingParty = !_editingParty;
             RefreshUi();
             SetSpeech(_editingParty
-                ? "Mode Pilih Party aktif! Klik karakter mana saja di atas (maks 4) lalu klik Selesai."
+                ? $"Mode Pilih Party aktif! Klik karakter mana saja di atas (maks {PetState.MaxPartySize}) lalu klik Selesai."
                 : $"Party tersimpan ({DesktopPetStore.State.GetActiveParty().Count} pet)!");
         }
 
@@ -2417,12 +2413,14 @@ namespace MyCodingPet.Desktop.Windows
             UpdateChip(CatChip, PetSpecies.Cat, "Mochi", species, activeParty, ChipActiveBorder);
             UpdateChip(FoxChip, PetSpecies.Fox, "Fox", species, activeParty, ChipActiveBorder);
             UpdateChip(BotChip, PetSpecies.Bot, "Bot", species, activeParty, ChipActiveBorder);
-            UpdateChip(ClaudeChip, PetSpecies.Claude, "Claude", species, activeParty, ClaudeActiveBorder);
             UpdateChip(ClawdChip, PetSpecies.ClaudeCode, "Clawd", species, activeParty, ClaudeActiveBorder);
             UpdateChip(VoltyChip, PetSpecies.Volty, "Volty", species, activeParty, VoltyActiveBorder);
             UpdateChip(KuroChip, PetSpecies.Kuro, "Kuro", species, activeParty, ChipActiveBorder);
             UpdateChip(SproutChip, PetSpecies.Sprout, "Sprout", species, activeParty, SproutActiveBorder);
             UpdateChip(FinnyChip, PetSpecies.Finny, "Finny", species, activeParty, FinnyActiveBorder);
+            UpdateChip(GhostChip, PetSpecies.Ghost, "Boo", species, activeParty, ChipActiveBorder);
+            UpdateChip(PenguinChip, PetSpecies.Penguin, "Pebble", species, activeParty, FinnyActiveBorder);
+            UpdateChip(ShibaChip, PetSpecies.Shiba, "Boba", species, activeParty, VoltyActiveBorder);
         }
 
         private void ApplyTheme(CozyTheme theme)
