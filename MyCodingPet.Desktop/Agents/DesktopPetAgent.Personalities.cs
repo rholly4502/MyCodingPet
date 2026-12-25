@@ -31,6 +31,8 @@ namespace MyCodingPet.Desktop.Agents
         private double _boxCenterX;
 
         private bool _nightGlowApplied;
+        private double _nextNightCheckSec = -1.0;
+        private bool _cachedIsNight;
         private double _lastCpuReactSec = -999.0;
 
         public bool IsStacking => _stackHost != null;
@@ -53,8 +55,9 @@ namespace MyCodingPet.Desktop.Agents
                 _gliderLayer.SetDeployed(true, eff);
             }
 
-            var isNight = RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night;
-            var glowOn = state.DesktopNightGlowEnabled && isNight && !state.LowPowerMode;
+            _cachedIsNight = RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night;
+            _nextNightCheckSec = _clock.Elapsed.TotalSeconds + 30.0;
+            var glowOn = state.DesktopNightGlowEnabled && _cachedIsNight && !state.LowPowerMode;
             _nightGlowApplied = glowOn;
             _sprite.SetNightGlow(glowOn);
         }
@@ -140,14 +143,20 @@ namespace MyCodingPet.Desktop.Agents
             ShowBubble($"CPU {cpuPercent:0}%! Compile berat nih, semangat PC! 💦");
         }
 
-        private void StepV41PersonalitiesAndChoreography(in DesktopFrameContext ctx, ref double hopOffset, ref double tiltOffset)
+        private bool StepV41PersonalitiesAndChoreography(in DesktopFrameContext ctx, ref double hopOffset, ref double tiltOffset)
         {
             var now = ctx.Now;
             var dt = ctx.Dt;
             var state = DesktopPetStore.State;
 
-            // Keep night glow synced without expensive lookups every frame
-            var isNight = RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night;
+            // Cache time-of-day check every 30s instead of hitting DateTime.Now every frame
+            if (now >= _nextNightCheckSec)
+            {
+                _nextNightCheckSec = now + 30.0;
+                _cachedIsNight = RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night;
+            }
+            var isNight = _cachedIsNight;
+
             var shouldGlow = state.DesktopNightGlowEnabled && isNight && !state.LowPowerMode;
             if (shouldGlow != _nightGlowApplied)
             {
@@ -164,18 +173,17 @@ namespace MyCodingPet.Desktop.Agents
                     _fallVy = -140.0;
                     _fallVx = (_rng.NextDouble() - 0.5) * 90.0;
                     _mode = Mode.Falling;
+                    return false;
                 }
-                else
-                {
-                    _rx = _stackHost._rx + (_stackHost.Size - Size) * 0.5;
-                    _ry = _stackHost._ry - Size * 0.62;
-                    _dir = _stackHost._dir;
-                    _sprite.SetAirborneFactor(0.35);
-                    return;
-                }
+
+                _rx = _stackHost._rx + (_stackHost.Size - Size) * 0.5;
+                _ry = _stackHost._ry - Size * 0.62;
+                _dir = _stackHost._dir;
+                _sprite.SetAirborneFactor(0.35);
+                return true;
             }
 
-            // Cardboard box peek-a-boo
+            // Cardboard box peek-a-boo (raised so head & eyes peek cleanly above flaps)
             if (_inCardboardBox)
             {
                 if (now >= _boxUntilSec || !state.DesktopCardboardBoxEnabled || _dragActive)
@@ -183,14 +191,14 @@ namespace MyCodingPet.Desktop.Agents
                     _inCardboardBox = false;
                     _smallHopRemaining = 0.28;
                     _ry = ctx.FloorY - Size;
+                    return false;
                 }
-                else
-                {
-                    _rx = _boxCenterX - Size * 0.5;
-                    var peek = Math.Sin(now * 2.6 + _phaseSeed) * 4.5;
-                    _ry = ctx.FloorY - Size * 0.62 + peek;
-                    return;
-                }
+
+                _rx = _boxCenterX - Size * 0.5;
+                var peek = Math.Sin(now * 2.6 + _phaseSeed) * 4.5;
+                _ry = ctx.FloorY - Size * 0.78 + peek;
+                _sprite.SetAirborneFactor(0.0);
+                return true;
             }
 
             // Party choreography (Conga Parade & Nap Huddle)
@@ -202,14 +210,17 @@ namespace MyCodingPet.Desktop.Agents
                     var speed = _partyIsConga ? 82.0 : 52.0;
                     _dir = dx >= 0 ? 1.0 : -1.0;
                     _rx = PetMotionMath.Clamp(_rx + _dir * speed * dt, EdgeMargin, Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin));
+                    _ry = ctx.FloorY - Size;
                     hopOffset -= Math.Abs(Math.Sin(now * 9.5 + _phaseSeed)) * 3.5;
                     tiltOffset += _dir * 4.5;
+                    return true;
                 }
                 else if (_partyIsHuddle)
                 {
                     _mode = Mode.Sleeping;
                     _sprite.SetExpression(PetExpression.Sleepy);
                     _partyIsHuddle = false;
+                    return false;
                 }
             }
             else if (now >= _partyMoveUntilSec)
@@ -245,17 +256,22 @@ namespace MyCodingPet.Desktop.Agents
             {
                 case PetQuirkKind.BellySlide:
                     _rx = PetMotionMath.Clamp(_rx + _dir * 128.0 * dt, EdgeMargin, Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin));
+                    _ry = ctx.FloorY - Size;
                     tiltOffset += _dir * 14.0;
                     if (_rng.NextDouble() < 0.25)
                     {
                         _particles.EmitSparkles(CenterX, ctx.FloorY - 4.0, 1);
                     }
-                    break;
+                    return true;
+
+                case PetQuirkKind.CatLoaf:
+                    _ry = ctx.FloorY - Size;
+                    return true;
 
                 case PetQuirkKind.GhostPhase:
                     var ph = 0.28 + 0.72 * Math.Abs(Math.Cos((_quirkUntilSec - now) * 1.4));
                     _sprite.SetGhostPhaseAlpha(ph);
-                    break;
+                    return false;
 
                 case PetQuirkKind.ShibaHappySpin:
                     _trickRotate.Angle = ((_quirkUntilSec - now) * 720.0) % 360.0;
@@ -281,6 +297,8 @@ namespace MyCodingPet.Desktop.Agents
                     hopOffset -= Math.Abs(Math.Sin(now * 11.0)) * 5.0;
                     break;
             }
+
+            return false;
         }
 
         private void ActivateQuirk(PetQuirkKind quirk, bool isNight, double now)

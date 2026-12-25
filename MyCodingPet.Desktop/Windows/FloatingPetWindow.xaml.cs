@@ -535,6 +535,11 @@ namespace MyCodingPet.Desktop.Windows
                 return;
             }
 
+            if (IsClickThrough != DesktopPetStore.State.DesktopClickThrough)
+            {
+                SetClickThrough(DesktopPetStore.State.DesktopClickThrough);
+            }
+
             SyncAgents();
             for (var i = 0; i < _agents.Count; i++)
             {
@@ -645,6 +650,7 @@ namespace MyCodingPet.Desktop.Windows
             {
                 ClearDesktopBall();
                 ClearToyboxItems();
+                ClearV41ToyboxVisuals();
                 _particles.Clear();
                 if (_tempAltClickThrough)
                 {
@@ -788,7 +794,7 @@ namespace MyCodingPet.Desktop.Windows
 
         private double GetTargetThrottleSeconds()
         {
-            var allSleeping = !_ballActive && !_laserActive && !_snackActive && !_critterActive && _agents.Count > 0;
+            var allSleeping = !_ballActive && !_laserActive && !_snackActive && !_critterActive && _soapBubbles.Count == 0 && !_congaActive && _agents.Count > 0;
             for (var i = 0; i < _agents.Count && allSleeping; i++)
             {
                 if (!_agents[i].IsSleeping)

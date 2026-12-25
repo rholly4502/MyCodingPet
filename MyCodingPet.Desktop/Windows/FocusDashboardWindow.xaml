@@ -641,7 +641,7 @@
                         <Button x:Name="ShibaChip" Tag="11" Content="🐶 Boba" Style="{StaticResource SpeciesChipStyle}" Click="SelectShiba_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                     </UniformGrid>
                     <UniformGrid Columns="2">
-                        <Button x:Name="HatButton" Content="🎩 Topi (1/6)" Style="{StaticResource ActionButtonStyle}" Click="HatButton_Click" />
+                        <Button x:Name="HatButton" Content="🎩 Topi (1/10)" Style="{StaticResource ActionButtonStyle}" Click="HatButton_Click" />
                         <Button x:Name="ThemeButton" Content="🎨 🌾 Meadow" Style="{StaticResource ActionButtonStyle}" Click="ThemeButton_Click" />
                         <Button x:Name="PartyButton" Content="👥 Party: 3" Style="{StaticResource ActionButtonStyle}" Click="PartyButton_Click" />
                         <Button x:Name="PickPartyButton" Content="✨ Pilih Party" Style="{StaticResource ActionButtonStyle}" Click="PickPartyButton_Click" />
@@ -857,7 +857,16 @@
                     </Grid>
                     <Border Background="#181825" CornerRadius="8" Padding="6,5" Margin="0,0,0,5">
                         <StackPanel>
-                            <TextBlock Text="⏰ Pengingat Pet (Sticky Reminder)" FontSize="10" FontWeight="SemiBold" Foreground="#F9E2AF" Margin="0,0,0,4" />
+                            <DockPanel Margin="0,0,0,4">
+                                <Button Content="🗑"
+                                        DockPanel.Dock="Right"
+                                        Style="{StaticResource ActionButtonStyle}"
+                                        Padding="6,1"
+                                        Margin="4,0,0,0"
+                                        ToolTip="Hapus semua pengingat aktif"
+                                        Click="ClearRemindersButton_Click" />
+                                <TextBlock Text="⏰ Pengingat Pet (Sticky Reminder)" FontSize="10" FontWeight="SemiBold" Foreground="#F9E2AF" VerticalAlignment="Center" />
+                            </DockPanel>
                             <Grid Margin="0,0,0,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

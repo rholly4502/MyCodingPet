@@ -47,6 +47,16 @@ namespace MyCodingPet.Desktop.Services
         public static double LastCpuPercent { get; private set; }
         public static double LastRamPercent { get; private set; }
 
+        public static void ResetBaseline()
+        {
+            _hasBaseline = false;
+            _prevIdle = 0UL;
+            _prevKernel = 0UL;
+            _prevUser = 0UL;
+            LastCpuPercent = 0.0;
+            LastRamPercent = 0.0;
+        }
+
         public static (double CpuPercent, double RamPercent) Sample()
         {
             try

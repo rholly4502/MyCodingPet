@@ -153,5 +153,12 @@ namespace MyCodingPet.Desktop.Windows
             RefreshV41Controls();
             SetSpeech($"⏰ Pengingat disimpan: \"{msg}\" ({minutes} menit dari sekarang)!");
         }
+
+        private void ClearRemindersButton_Click(object sender, RoutedEventArgs e)
+        {
+            DesktopPetStore.ClearAllReminders();
+            RefreshV41Controls();
+            SetSpeech("🗑 Semua pengingat aktif dibersihkan.");
+        }
     }
 }

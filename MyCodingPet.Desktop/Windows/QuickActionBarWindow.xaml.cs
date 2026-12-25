@@ -24,11 +24,31 @@ namespace MyCodingPet.Desktop.Windows
             var pt = System.Windows.Forms.Cursor.Position;
             var screen = System.Windows.Forms.Screen.FromPoint(pt).WorkingArea;
 
+            double scaleX = 1.0;
+            double scaleY = 1.0;
+            try
+            {
+                var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+                if (dpi.DpiScaleX > 0.1) scaleX = dpi.DpiScaleX;
+                if (dpi.DpiScaleY > 0.1) scaleY = dpi.DpiScaleY;
+            }
+            catch
+            {
+                // Fallback to 1.0 DPI scale if visual not yet attached.
+            }
+
+            var cursorX = pt.X / scaleX;
+            var cursorY = pt.Y / scaleY;
+            var areaLeft = screen.Left / scaleX;
+            var areaTop = screen.Top / scaleY;
+            var areaRight = screen.Right / scaleX;
+            var areaBottom = screen.Bottom / scaleY;
+
             var targetW = ActualWidth > 20 ? ActualWidth : 480;
             var targetH = ActualHeight > 20 ? ActualHeight : 96;
 
-            Left = Math.Max(screen.Left + 8, Math.Min(screen.Right - targetW - 8, pt.X - targetW * 0.5));
-            Top = Math.Max(screen.Top + 8, Math.Min(screen.Bottom - targetH - 8, pt.Y - targetH - 12));
+            Left = Math.Max(areaLeft + 8, Math.Min(areaRight - targetW - 8, cursorX - targetW * 0.5));
+            Top = Math.Max(areaTop + 8, Math.Min(areaBottom - targetH - 8, cursorY - targetH - 12));
 
             var sp = (PetSpecies)DesktopPetStore.State.Species;
             var name = string.IsNullOrWhiteSpace(DesktopPetStore.State.Name)

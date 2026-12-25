@@ -1317,14 +1317,28 @@ namespace MyCodingPet.Desktop.Services
         public static bool RecordBubblePop()
         {
             var leveled = false;
+            System.Collections.Generic.List<PetAchievement>? unlocked = null;
             Mutate(s =>
             {
                 s.TotalBubblesPopped++;
                 s.Coins += V41FeaturesLogic.BubblePopRewardCoins;
                 s.Happiness = Math.Min(100, s.Happiness + 1);
                 leveled = s.AddXp(V41FeaturesLogic.BubblePopRewardXp);
+                unlocked = PetAchievementCatalog.EvaluateAndUnlock(s, Clock.Now);
             });
+            if (unlocked != null)
+            {
+                for (var i = 0; i < unlocked.Count; i++)
+                {
+                    MilestoneAnnounced?.Invoke(null, $"🏆 Achievement: {unlocked[i].Emoji} {unlocked[i].Title} (+{unlocked[i].CoinReward} 🪙)");
+                }
+            }
             return leveled;
+        }
+
+        public static void ClearAllReminders()
+        {
+            Mutate(s => s.PetReminders = null);
         }
 
         public static PetReminderEntry AddReminder(int delayMinutes, string message)

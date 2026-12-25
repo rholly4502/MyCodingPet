@@ -140,5 +140,24 @@ namespace MyCodingPet.Tests
             Assert.True(V41FeaturesLogic.IsBubbleHit(108.0, 105.0, 100.0, 100.0, 10.0));
             Assert.False(V41FeaturesLogic.IsBubbleHit(140.0, 140.0, 100.0, 100.0, 10.0));
         }
+
+        [Fact]
+        public void PetAchievements_V41AchievementsAndDynamicHatCount_UnlockCorrectly()
+        {
+            Assert.Equal(10, PetNames.TotalUnlockableHats);
+
+            var state = new PetState
+            {
+                Level = 10,
+                CodingStreakDays = 7,
+                PartySize = PetState.MaxPartySize,
+                TotalBubblesPopped = 15,
+            };
+
+            var unlocked = PetAchievementCatalog.EvaluateAndUnlock(state, new DateTime(2026, 12, 25, 14, 0, 0));
+            Assert.Contains(unlocked, a => a.Id == "bubble_popper");
+            Assert.Contains(unlocked, a => a.Id == "full_squad");
+            Assert.Contains(unlocked, a => a.Id == "hat_collector");
+        }
     }
 }

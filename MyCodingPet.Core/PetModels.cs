@@ -282,6 +282,8 @@ namespace MyCodingPet.Services
             return PetHat.None;
         }
 
+        public static int TotalUnlockableHats => Math.Max(0, AllHats.Length - 1);
+
         public static int CountUnlockedHats(PetState state)
         {
             var count = 0;
@@ -1273,7 +1275,7 @@ namespace MyCodingPet.Services
             if (Species == 3)
             {
                 Species = (int)PetSpecies.ClaudeCode;
-                if (!CustomNameSet)
+                if (!CustomNameSet && (string.IsNullOrWhiteSpace(Name) || string.Equals(Name, "Claude", StringComparison.OrdinalIgnoreCase)))
                 {
                     Name = PetNames.DefaultName(PetSpecies.ClaudeCode);
                 }

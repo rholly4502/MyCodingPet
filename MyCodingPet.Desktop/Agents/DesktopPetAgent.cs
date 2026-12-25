@@ -181,6 +181,7 @@ namespace MyCodingPet.Desktop.Agents
         public double Size { get; }
         public double CenterX => _rx + Size * 0.5;
         public double Top => _ry;
+        public double FacingDir => _dir;
         public bool IsDragging => _mode == Mode.Dragging;
         public bool IsSleeping => _mode == Mode.Sleeping;
         public bool IsClimbingOrGliding =>
@@ -931,9 +932,13 @@ namespace MyCodingPet.Desktop.Agents
             var awarenessTilt = 0.0;
 
             StepAwarenessVisuals(in ctx, ref hopOffset, ref awarenessTilt);
-            StepV41PersonalitiesAndChoreography(in ctx, ref hopOffset, ref awarenessTilt);
+            var v41Handled = StepV41PersonalitiesAndChoreography(in ctx, ref hopOffset, ref awarenessTilt);
 
-            if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
+            if (v41Handled && !ctx.SnackActive && !ctx.LaserActive && !ctx.BallActive)
+            {
+                // Position/motion handled cleanly by Piggyback Stack, Cardboard Box, Conga/Huddle, Belly Slide, or Cat Loaf
+            }
+            else if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
             {
                 targetTilt = StepSnackChase(in ctx, hopOffset);
             }

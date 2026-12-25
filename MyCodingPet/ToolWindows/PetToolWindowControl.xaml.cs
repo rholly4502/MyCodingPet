@@ -1217,9 +1217,10 @@ namespace MyCodingPet.ToolWindows
             _particles.EmitSparkles(_petX + 38, 60, 4);
 
             var unlocked = PetNames.CountUnlockedHats(PetStore.State);
+            var totalHats = PetNames.TotalUnlockableHats;
             SetSpeech(next == PetHat.None
-                ? $"Topi dilepas ({unlocked}/6 terbuka)."
-                : $"Pakai {PetNames.HatLabel(next)}! ({unlocked}/6 terbuka — naik Level/Streak buat buka lainnya!)");
+                ? $"Topi dilepas ({unlocked}/{totalHats} terbuka)."
+                : $"Pakai {PetNames.HatLabel(next)}! ({unlocked}/{totalHats} terbuka — naik Level/Streak buat buka lainnya!)");
         }
 
         private void SelectCat_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Cat, PetNames.DefaultName(PetSpecies.Cat));
@@ -2060,9 +2061,10 @@ namespace MyCodingPet.ToolWindows
 
             var hat = (PetHat)state.SelectedHat;
             var unlockedCount = PetNames.CountUnlockedHats(state);
+            var totalHatsCount = PetNames.TotalUnlockableHats;
             HatButton.Content = hat == PetHat.None
-                ? $"🎩 Topi ({unlockedCount}/6)"
-                : $"{PetNames.HatEmoji(hat)} ({unlockedCount}/6)";
+                ? $"🎩 Topi ({unlockedCount}/{totalHatsCount})"
+                : $"{PetNames.HatEmoji(hat)} ({unlockedCount}/{totalHatsCount})";
 
             ErrorReactButton.Content = state.ReactToErrors ? "🐛 Error: ON" : "🐛 Error: OFF";
             LowPowerButton.Content = state.LowPowerMode ? "⚡ Ringan: ON" : "⚡ Ringan: OFF";

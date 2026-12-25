@@ -1208,9 +1208,10 @@ namespace MyCodingPet.Desktop.Windows
             _particles.EmitSparkles(_petX + 38, 70, 4);
 
             var unlocked = PetNames.CountUnlockedHats(DesktopPetStore.State);
+            var totalHats = PetNames.TotalUnlockableHats;
             SetSpeech(next == PetHat.None
-                ? $"Topi dilepas ({unlocked}/6 terbuka)."
-                : $"Pakai {PetNames.HatLabel(next)}! ({unlocked}/6 terbuka — naik Level/Streak buat buka lainnya!)");
+                ? $"Topi dilepas ({unlocked}/{totalHats} terbuka)."
+                : $"Pakai {PetNames.HatLabel(next)}! ({unlocked}/{totalHats} terbuka — naik Level/Streak buat buka lainnya!)");
         }
 
         private void SelectCat_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Cat, PetNames.DefaultName(PetSpecies.Cat));
@@ -2285,9 +2286,10 @@ namespace MyCodingPet.Desktop.Windows
 
             var hat = (PetHat)state.SelectedHat;
             var unlockedCount = PetNames.CountUnlockedHats(state);
+            var totalHatsCount = PetNames.TotalUnlockableHats;
             HatButton.Content = hat == PetHat.None
-                ? $"🎩 Topi ({unlockedCount}/6)"
-                : $"{PetNames.HatEmoji(hat)} ({unlockedCount}/6)";
+                ? $"🎩 Topi ({unlockedCount}/{totalHatsCount})"
+                : $"{PetNames.HatEmoji(hat)} ({unlockedCount}/{totalHatsCount})";
 
             RefreshDesktopButtons();
             FocusShieldButton.Content = state.FocusShieldEnabled ? "🛡 Tenang: ON" : "🛡 Tenang: OFF";

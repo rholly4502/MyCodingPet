@@ -153,6 +153,22 @@ namespace MyCodingPet.Desktop.Windows
             DesktopSoundService.PlayFocusStart();
         }
 
+        private bool _vitalsWasEnabled;
+
+        private void ClearV41ToyboxVisuals()
+        {
+            for (var i = _soapBubbles.Count - 1; i >= 0; i--)
+            {
+                OverlayCanvas.Children.Remove(_soapBubbles[i].Shape);
+            }
+            _soapBubbles.Clear();
+            _congaActive = false;
+            if (_cardboardBoxVisual != null)
+            {
+                _cardboardBoxVisual.Visibility = Visibility.Collapsed;
+            }
+        }
+
         private void EnsureCardboardBoxVisual(bool visible, double overlayWidth, double floorY)
         {
             if (!visible)
@@ -167,24 +183,74 @@ namespace MyCodingPet.Desktop.Windows
             if (_cardboardBoxVisual == null)
             {
                 _cardboardBoxPos = new TranslateTransform(0, 0);
-                var label = new TextBlock
+                var boxGrid = new Grid
                 {
-                    Text = "📦",
-                    FontSize = 14,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Opacity = 0.72,
+                    Width = CardboardBoxWidth,
+                    Height = CardboardBoxHeight + 10.0,
+                };
+
+                // Open top flaps tilted slightly outward
+                var leftFlap = new Polygon
+                {
+                    Points = new PointCollection { new Point(2, 12), new Point(-8, 2), new Point(26, 2), new Point(34, 12) },
+                    Fill = FreezeV41Brush(Color.FromRgb(176, 128, 80)),
+                    Stroke = BoxBorderBrush,
+                    StrokeThickness = 1.6,
+                    StrokeLineJoin = PenLineJoin.Round,
                     IsHitTestVisible = false,
                 };
-                _cardboardBoxVisual = new Border
+                var rightFlap = new Polygon
+                {
+                    Points = new PointCollection { new Point(40, 12), new Point(48, 2), new Point(CardboardBoxWidth + 8, 2), new Point(CardboardBoxWidth - 2, 12) },
+                    Fill = FreezeV41Brush(Color.FromRgb(176, 128, 80)),
+                    Stroke = BoxBorderBrush,
+                    StrokeThickness = 1.6,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    IsHitTestVisible = false,
+                };
+
+                // Kraft box front body with packing tape strip
+                var boxBody = new Border
                 {
                     Width = CardboardBoxWidth,
                     Height = CardboardBoxHeight,
                     Background = BoxBodyBrush,
                     BorderBrush = BoxBorderBrush,
                     BorderThickness = new Thickness(2.0),
-                    CornerRadius = new CornerRadius(3, 3, 5, 5),
-                    Child = label,
+                    CornerRadius = new CornerRadius(2, 2, 5, 5),
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                };
+                var innerStack = new StackPanel { VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center };
+                var tape = new Border
+                {
+                    Width = 22.0,
+                    Height = 8.0,
+                    Background = FreezeV41Brush(Color.FromArgb(205, 232, 206, 152)),
+                    CornerRadius = new CornerRadius(0, 0, 2, 2),
+                    Margin = new Thickness(0, 0, 0, 6),
+                };
+                var pawLabel = new TextBlock
+                {
+                    Text = "🐾",
+                    FontSize = 13,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Opacity = 0.55,
+                    IsHitTestVisible = false,
+                };
+                innerStack.Children.Add(tape);
+                innerStack.Children.Add(pawLabel);
+                boxBody.Child = innerStack;
+
+                boxGrid.Children.Add(leftFlap);
+                boxGrid.Children.Add(rightFlap);
+                boxGrid.Children.Add(boxBody);
+
+                _cardboardBoxVisual = new Border
+                {
+                    Width = CardboardBoxWidth,
+                    Height = CardboardBoxHeight + 10.0,
+                    Background = Brushes.Transparent,
+                    Child = boxGrid,
                     RenderTransform = _cardboardBoxPos,
                     ToolTip = "Kardus Cozy — klik untuk panggil pet ngintip!",
                     Cursor = Cursors.Hand,
@@ -201,7 +267,7 @@ namespace MyCodingPet.Desktop.Windows
 
             _cardboardBoxLeftX = Math.Max(EdgeMargin, Math.Min(overlayWidth - CardboardBoxWidth - EdgeMargin, _cardboardBoxLeftX));
             _cardboardBoxPos!.X = _cardboardBoxLeftX;
-            _cardboardBoxPos.Y = floorY - CardboardBoxHeight + 2.0;
+            _cardboardBoxPos.Y = floorY - CardboardBoxHeight - 8.0;
             _cardboardBoxVisual.Visibility = Visibility.Visible;
         }
 
@@ -248,7 +314,7 @@ namespace MyCodingPet.Desktop.Windows
                 }
             }
 
-            // Update active Conga Parade targets
+            // Update active Conga Parade targets following the leader's actual facing direction
             if (_congaActive)
             {
                 if (now >= _congaUntilSec || _agents.Count < 2)
@@ -259,7 +325,7 @@ namespace MyCodingPet.Desktop.Windows
                 {
                     var leader = _agents[0];
                     var maxX = Math.Max(EdgeMargin, overlayWidth - leader.Size - EdgeMargin);
-                    var dir = Math.Sin(now * 0.45) >= 0 ? 1.0 : -1.0;
+                    var dir = leader.FacingDir >= 0.0 ? 1.0 : -1.0;
                     for (var i = 1; i < _agents.Count; i++)
                     {
                         var target = V41FeaturesLogic.ComputeCongaTargetX((leader.CenterX - leader.Size * 0.5), dir, i, 54.0, EdgeMargin, maxX);
@@ -306,7 +372,13 @@ namespace MyCodingPet.Desktop.Windows
                 }
             }
 
-            // Opt-in offline System Vitals check (~5s)
+            // Opt-in offline System Vitals check (~5s) with clean baseline reset on OFF -> ON
+            if (state.DesktopSystemVitalsEnabled && !_vitalsWasEnabled)
+            {
+                SystemVitalsService.ResetBaseline();
+            }
+            _vitalsWasEnabled = state.DesktopSystemVitalsEnabled;
+
             if (state.DesktopSystemVitalsEnabled && now >= _nextVitalsCheckSec)
             {
                 _nextVitalsCheckSec = now + 5.0;

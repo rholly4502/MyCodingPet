@@ -241,7 +241,22 @@ namespace MyCodingPet.Desktop.Services
 
         private static void OnStoreChanged(object? sender, EventArgs e)
         {
-            UpdatePlaybackAndTargetVolume(forceTrackReload: false);
+            if (!_initialized) return;
+            var state = DesktopPetStore.State;
+            var desiredMode = Enum.IsDefined(typeof(FocusAmbienceMode), state.DesktopAmbienceMode)
+                ? (FocusAmbienceMode)state.DesktopAmbienceMode
+                : FocusAmbienceMode.Off;
+            var desiredSecMode = Enum.IsDefined(typeof(FocusAmbienceMode), state.DesktopSecondaryAmbienceMode)
+                ? (FocusAmbienceMode)state.DesktopSecondaryAmbienceMode
+                : FocusAmbienceMode.Off;
+
+            var trackChanged = desiredMode != _mode || desiredSecMode != _secondaryMode;
+            _mode = desiredMode;
+            _secondaryMode = desiredSecMode;
+            _volumePercent = Math.Max(5, Math.Min(100, state.DesktopAmbienceVolume));
+            _secondaryVolumePercent = Math.Max(5, Math.Min(100, state.DesktopSecondaryAmbienceVolume));
+
+            UpdatePlaybackAndTargetVolume(forceTrackReload: trackChanged);
         }
 
         private static void OnFocusStateChanged(object? sender, DesktopFocusEventArgs e)
