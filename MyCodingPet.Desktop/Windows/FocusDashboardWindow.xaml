@@ -629,8 +629,8 @@
                     </UniformGrid>
                     <UniformGrid Columns="3" Margin="0,0,0,5">
                         <Button x:Name="CatChip" Tag="0" Content="🐱 Mochi" Style="{StaticResource SpeciesChipStyle}" Click="SelectCat_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                        <Button x:Name="FoxChip" Tag="1" Content="🦊 Fox" Style="{StaticResource SpeciesChipStyle}" Click="SelectFox_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
-                        <Button x:Name="BotChip" Tag="2" Content="🤖 Bot" Style="{StaticResource SpeciesChipStyle}" Click="SelectBot_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="FoxChip" Tag="1" Content="🦊 Kitsune" Style="{StaticResource SpeciesChipStyle}" Click="SelectFox_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="BotChip" Tag="2" Content="🤖 Byte" Style="{StaticResource SpeciesChipStyle}" Click="SelectBot_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                         <Button x:Name="ClawdChip" Tag="4" Content="👾 Clawd" Style="{StaticResource SpeciesChipStyle}" Click="SelectClawd_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                         <Button x:Name="VoltyChip" Tag="5" Content="⚡ Volty" Style="{StaticResource SpeciesChipStyle}" Click="SelectVolty_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                         <Button x:Name="KuroChip" Tag="6" Content="🐈 Kuro" Style="{StaticResource SpeciesChipStyle}" Click="SelectKuro_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
@@ -830,6 +830,67 @@
                         <Button x:Name="AutoPauseLockButton" Content="🔒 Kunci: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Otomatis jeda sesi fokus saat Windows dikunci (Win+L) atau sleep" Click="AutoPauseLockButton_Click" />
                         <Button x:Name="ToggleRoamingButton" Content="🏃 VS Pet: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Sinkron: aktifkan/matikan overlay pet di editor Visual Studio" Click="ToggleRoamingButton_Click" />
                     </UniformGrid>
+                    <UniformGrid Columns="3" Margin="0,2,0,4">
+                        <Button Content="🎯 Deep Work" Style="{StaticResource ActionButtonStyle}" ToolTip="Preset fokus: Tenang ON, Click-Through ON, Ambience ON" Click="PresetDeepWork_Click" />
+                        <Button Content="🎉 Playtime" Style="{StaticResource ActionButtonStyle}" ToolTip="Preset santai: Party 6, Trampolin, Kardus Cozy &amp; Cozy Events ON" Click="PresetPlaytime_Click" />
+                        <Button Content="🔋 Ultra-Light" Style="{StaticResource ActionButtonStyle}" ToolTip="Preset hemat: 1 pet, Mode Ringan ON, Cuaca &amp; Ambience OFF" Click="PresetUltraLight_Click" />
+                    </UniformGrid>
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="CardboardBoxButton" Content="📦 Kardus: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Taruh kardus di taskbar — pet bakal lompat masuk &amp; ngintip!" Click="CardboardBoxButton_Click" />
+                        <Button Content="🫧 Gelembung" Style="{StaticResource ActionButtonStyle}" ToolTip="Tiup gelembung sabun yang bisa diklik (+2 XP, +1 🪙)" Click="SpawnBubblesButton_Click" />
+                        <Button Content="🚂 Parade" Style="{StaticResource ActionButtonStyle}" ToolTip="Mulai Conga Parade bareng party 2–6 pet!" Click="StartCongaButton_Click" />
+                    </UniformGrid>
+                    <UniformGrid Columns="3" Margin="0,0,0,4">
+                        <Button x:Name="SecondaryAmbienceButton" Content="🎵 Layer2: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Dual Ambience Mixer: gabung 2 suara sekaligus (mis. Rain + Fireplace)" Click="SecondaryAmbienceButton_Click" />
+                        <Button x:Name="NightGlowButton" Content="🌙 Glow: ON" Style="{StaticResource ActionButtonStyle}" ToolTip="Soft glow otomatis saat malam untuk Boo, Volty, dan Byte" Click="NightGlowButton_Click" />
+                        <Button x:Name="SystemVitalsButton" Content="💻 CPU: OFF" Style="{StaticResource ActionButtonStyle}" ToolTip="Opt-in offline Win32: pet menyemangati saat CPU &gt; 85% (compile berat)" Click="SystemVitalsButton_Click" />
+                    </UniformGrid>
+                    <Grid Margin="4,0,4,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="34" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Vol Layer 2" FontSize="10" Foreground="#A6ADC8" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Slider x:Name="SecondaryAmbienceVolumeSlider" Grid.Column="1" Minimum="5" Maximum="100" Value="16" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center" ValueChanged="SecondaryAmbienceVolumeSlider_ValueChanged" />
+                        <TextBlock x:Name="SecondaryAmbienceVolumeText" Grid.Column="2" Text="16%" FontSize="10" Foreground="#CDD6F4" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Background="#181825" CornerRadius="8" Padding="6,5" Margin="0,0,0,5">
+                        <StackPanel>
+                            <TextBlock Text="⏰ Pengingat Pet (Sticky Reminder)" FontSize="10" FontWeight="SemiBold" Foreground="#F9E2AF" Margin="0,0,0,4" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="50" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ReminderMessageBox"
+                                         Background="#313244"
+                                         Foreground="#CDD6F4"
+                                         BorderBrush="#585B70"
+                                         Padding="5,2"
+                                         FontSize="10.5"
+                                         ToolTip="Tulis pesan pengingat (mis. Standup / Cek PR)" />
+                                <TextBox x:Name="ReminderMinutesBox"
+                                         Grid.Column="1"
+                                         Text="15"
+                                         Background="#313244"
+                                         Foreground="#F9E2AF"
+                                         BorderBrush="#585B70"
+                                         Margin="4,0,4,0"
+                                         Padding="4,2"
+                                         FontSize="10.5"
+                                         HorizontalContentAlignment="Center"
+                                         ToolTip="Menit dari sekarang (1–1440)" />
+                                <Button Grid.Column="2" Content="+ Set" Style="{StaticResource ActionButtonStyle}" Padding="8,2" Click="AddReminderButton_Click" />
+                            </Grid>
+                            <TextBlock x:Name="RemindersSummaryText"
+                                       Text="Belum ada pengingat aktif."
+                                       FontSize="9.5"
+                                       Foreground="#A6ADC8"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
                     <UniformGrid Columns="2">
                         <Button x:Name="ExportSaveButton" Content="💾 Export Save" Style="{StaticResource ActionButtonStyle}" Click="ExportSaveButton_Click" />
                         <Button x:Name="ImportSaveButton" Content="📂 Import Save" Style="{StaticResource ActionButtonStyle}" Click="ImportSaveButton_Click" />

@@ -2385,6 +2385,7 @@ namespace MyCodingPet.Desktop.Windows
             WeatherCityButton.Content = $"📍 {weatherCity.DisplayName.Split(',')[0]}";
             BatterySaverButton.Content = state.DesktopAutoBatterySaver ? "🔋 Baterai: ON" : "🔋 Baterai: OFF";
             RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
+            RefreshV41Controls();
 
             var nextGlider = PetGliderCatalog.NextLockedBuyableGlider(state);
             if (nextGlider.HasValue && state.Coins >= PetGliderCatalog.PriceCoins(nextGlider.Value))

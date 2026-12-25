@@ -1253,5 +1253,121 @@ namespace MyCodingPet.Desktop.Services
             Changed?.Invoke(null, EventArgs.Empty);
             FocusStateChanged?.Invoke(null, new DesktopFocusEventArgs(FocusSnapshot));
         }
+
+        public static void ApplyDeskPreset(DeskPresetMode mode)
+        {
+            Mutate(s =>
+            {
+                switch (mode)
+                {
+                    case DeskPresetMode.DeepWork:
+                        s.Enabled = true;
+                        s.FocusShieldEnabled = true;
+                        s.DesktopClickThrough = true;
+                        s.LowPowerMode = false;
+                        s.DesktopCozyEventsEnabled = false;
+                        s.DesktopTrampolineEnabled = false;
+                        s.DesktopCardboardBoxEnabled = false;
+                        if (s.DesktopAmbienceMode == (int)FocusAmbienceMode.Off)
+                        {
+                            s.DesktopAmbienceMode = (int)FocusAmbienceMode.BrownNoise;
+                        }
+                        break;
+
+                    case DeskPresetMode.Playtime:
+                        s.Enabled = true;
+                        s.FocusShieldEnabled = false;
+                        s.DesktopClickThrough = false;
+                        s.LowPowerMode = false;
+                        s.PartySize = PetState.MaxPartySize;
+                        s.DesktopTrampolineEnabled = true;
+                        s.DesktopCardboardBoxEnabled = true;
+                        s.DesktopCozyEventsEnabled = true;
+                        s.DesktopWallClimbEnabled = true;
+                        break;
+
+                    case DeskPresetMode.UltraLight:
+                        s.Enabled = true;
+                        s.FocusShieldEnabled = false;
+                        s.LowPowerMode = true;
+                        s.PartySize = 1;
+                        s.DesktopCozyEventsEnabled = false;
+                        s.DesktopTrampolineEnabled = false;
+                        s.DesktopCardboardBoxEnabled = false;
+                        s.DesktopWallClimbEnabled = false;
+                        s.DesktopWeatherMode = (int)DesktopWeatherMode.Off;
+                        break;
+                }
+            });
+
+            if (mode == DeskPresetMode.DeepWork)
+            {
+                if (FocusAmbienceService.Mode == FocusAmbienceMode.Off)
+                {
+                    FocusAmbienceService.SetMode(FocusAmbienceMode.BrownNoise);
+                }
+            }
+            else if (mode == DeskPresetMode.UltraLight)
+            {
+                FocusAmbienceService.SetMode(FocusAmbienceMode.Off);
+                FocusAmbienceService.SetSecondaryMode(FocusAmbienceMode.Off);
+            }
+        }
+
+        public static bool RecordBubblePop()
+        {
+            var leveled = false;
+            Mutate(s =>
+            {
+                s.TotalBubblesPopped++;
+                s.Coins += V41FeaturesLogic.BubblePopRewardCoins;
+                s.Happiness = Math.Min(100, s.Happiness + 1);
+                leveled = s.AddXp(V41FeaturesLogic.BubblePopRewardXp);
+            });
+            return leveled;
+        }
+
+        public static PetReminderEntry AddReminder(int delayMinutes, string message)
+        {
+            var entry = V41FeaturesLogic.CreateReminder(Clock.UtcNow, delayMinutes, message);
+            Mutate(s =>
+            {
+                s.PetReminders ??= new System.Collections.Generic.List<PetReminderEntry>();
+                s.PetReminders.Add(entry);
+                if (s.PetReminders.Count > V41FeaturesLogic.MaxReminders)
+                {
+                    s.PetReminders.RemoveAt(0);
+                }
+            });
+            return entry;
+        }
+
+        public static void RemoveReminder(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return;
+            Mutate(s =>
+            {
+                if (s.PetReminders == null) return;
+                s.PetReminders.RemoveAll(r => r != null && string.Equals(r.Id, id, StringComparison.Ordinal));
+            });
+        }
+
+        public static System.Collections.Generic.List<PetReminderEntry> PopDueReminders()
+        {
+            var due = V41FeaturesLogic.CollectDueReminders(State.PetReminders, Clock.UtcNow);
+            if (due.Count == 0) return due;
+
+            Mutate(s =>
+            {
+                if (s.PetReminders == null) return;
+                for (var i = 0; i < due.Count; i++)
+                {
+                    var match = s.PetReminders.Find(r => r != null && r.Id == due[i].Id);
+                    if (match != null) match.Fired = true;
+                }
+                s.PetReminders.RemoveAll(r => r != null && r.Fired);
+            });
+            return due;
+        }
     }
 }

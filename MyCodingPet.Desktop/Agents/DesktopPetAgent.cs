@@ -245,7 +245,7 @@ namespace MyCodingPet.Desktop.Agents
             _gliderLayer = new PetGliderLayer(size);
             _sprite = new PetSprite(size);
             _sprite.SetSpecies(species);
-            _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
+            ApplyPerPetLoadout();
             _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
             SyncCustomSkin(force: true);
 
@@ -499,16 +499,10 @@ namespace MyCodingPet.Desktop.Agents
         public void OnStoreStateUpdated()
         {
             _musicHeadphonesOverride = false;
-            _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
+            ApplyPerPetLoadout();
             _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
             _root.ToolTip = BuildToolTipText();
             SyncCustomSkin(force: false);
-
-            if (_gliderLayer.IsDeployed)
-            {
-                var eff = PetGliderCatalog.ResolveEffectiveGlider((PetGlider)DesktopPetStore.State.SelectedGlider, Species);
-                _gliderLayer.SetDeployed(true, eff);
-            }
 
             if (DesktopPetStore.State.FocusShieldEnabled)
             {
@@ -937,6 +931,7 @@ namespace MyCodingPet.Desktop.Agents
             var awarenessTilt = 0.0;
 
             StepAwarenessVisuals(in ctx, ref hopOffset, ref awarenessTilt);
+            StepV41PersonalitiesAndChoreography(in ctx, ref hopOffset, ref awarenessTilt);
 
             if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
             {
@@ -1647,6 +1642,15 @@ namespace MyCodingPet.Desktop.Agents
             if (_mode != Mode.Sleeping && _mode != Mode.Dragging && !IsClimbingOrGliding && _reactRemaining <= 0)
             {
                 _sprite.SetExpression(GetRestExpression());
+            }
+        }
+
+        private void OnPetAnyMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Middle)
+            {
+                e.Handled = true;
+                DesktopAppHost.OpenQuickBar();
             }
         }
 

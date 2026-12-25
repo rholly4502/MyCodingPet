@@ -2,7 +2,19 @@
 
 Extension Visual Studio 2022 (64-bit) berbentuk **coding pet interaktif** di dalam Tool Window (`View > Other Windows > My Coding Pet`), dirancang khusus dengan `AllUsers="false"` dan `DeployExtension="false"` agar bisa dipasang **secara manual tanpa VSIXInstaller.exe dan tanpa hak Administrator** (Opsi 2).
 
-## Fitur Utama (v4.0.0 — Living Desktop World, 11 Karakter Chibi 2.5D & Party Maks 6)
+## Fitur Utama (v4.1.0 — Pet Personalities, Toybox v2, Dual Ambience & Desk Assistant)
+- **Kepribadian Unik & Aksi Party 2–6 Pet (Baru di v4.1.0):**
+  - *Signature quirk* per spesies: **Pebble** (*belly slide*), **Boo** (*ghost phase*), **Mochi/Kuro** (*cat loaf*), **Boba** (*happy spin*), **Volty** (*static dash*), **Byte** (*OLED focus*), **Sprout** (*bloom*), **Clawd** (*debug pulse*), **Finny** (*bubble blow*), **Kitsune** (*sneaky hop*).
+  - **Conga Parade (`🚂`)**, **Nap Huddle** saat malam, dan **Piggyback Pet Stack** antar anggota party.
+- **Kostum Per-Pet, 4 Topi Baru & Toybox v2 (Baru di v4.1.0):**
+  - Setiap pet di party bisa memakai **topi & glider masing-masing** lewat menu **`🎽 Kostum Per-Pet (Party)`**!
+  - 4 aksesori baru: `🧢 Beanie`, `🌸 Flower`, `🤓 Pixel Glasses`, `🧣 Winter Scarf`.
+  - **📦 Kardus Cozy** (pet lompat masuk & ngintip!) dan **🫧 Gelembung Sabun Interaktif** (klik untuk pecahkan `+2 XP, +1 🪙`).
+- **Cozy Desk Assistant, Dual Ambience & Night Glow (Baru di v4.1.0):**
+  - **Floating Quick Bar (`Ctrl+Alt+Shift+K` / klik tengah pet):** kontrol instan snack, laser, panjat, bubble, parade, fokus, AI Duck & preset mode.
+  - **Preset 1-Klik:** `🎯 Deep Work`, `🎉 Playtime (Party 6)`, dan `🔋 Ultra-Light`.
+  - **Dual Ambience Mixer:** gabung 2 suara sekaligus (mis. `Soft Rain` + `Cozy Fireplace`) dengan volume terpisah.
+  - **Sticky Reminder (`⏰`)**, **Night Glow (`🌙`)** untuk `Boo`/`Volty`/`Byte`, dan **Opt-in System Vitals (`💻`)** offline Win32 (reaksi saat CPU > 85%).
 - **Desktop v4.0 "Living Desktop World" (`MyCodingPet.Desktop`):**
   - **Wall Climb, Ceiling Crawl & Parachute Glide:** Pet memanjat tepi monitor kiri/kanan, merayap di atas layar, lalu meluncur turun dengan parasut / leaf glider / jetpack (bisa diaktifkan langsung dari menu klik kanan atau **System Tray** `🧗 Panjat & Melayang!`).
   - **Window Parkour, Multi-Monitor & Toybox:** Melompat & duduk di atas titlebar jendela aktif, roaming antar-monitor, **Laser Pointer (`🔴`)**, **Snack Drop** (tangkap ikan/kukis/kopi di udara + *Espresso Zoomies*), **Trampoline** dengan efek pantul & suara SFX *boing/catch* dari *pre-loaded audio pool*, **Interactive Edge Peek**, jejak kaki *zoomies*, dan *contagious late-night yawn*.

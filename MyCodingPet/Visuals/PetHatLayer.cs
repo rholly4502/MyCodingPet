@@ -344,6 +344,159 @@ namespace MyCodingPet.Visuals
             crownGroup.Children.Add(gem);
             _hatVisuals[(int)PetHat.Crown] = crownGroup;
             Children.Add(crownGroup);
+
+            // 7. Cozy Knit Beanie
+            var beanieGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+            var beanieBody = new Border
+            {
+                Width = 38 * _k,
+                Height = 16 * _k,
+                CornerRadius = new CornerRadius(12 * _k, 12 * _k, 3 * _k, 3 * _k),
+                Background = Frozen(Color.FromRgb(203, 166, 247)),
+                BorderBrush = borderBrush,
+                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
+            };
+            SetLeft(beanieBody, 19 * _k);
+            SetTop(beanieBody, 9.5 * _k);
+            var beanieCuff = new Border
+            {
+                Width = 42 * _k,
+                Height = 6 * _k,
+                CornerRadius = new CornerRadius(3 * _k),
+                Background = Frozen(Color.FromRgb(180, 140, 232)),
+                BorderBrush = borderBrush,
+                BorderThickness = new Thickness(Math.Max(0.8, 1.0 * _k)),
+            };
+            SetLeft(beanieCuff, 17 * _k);
+            SetTop(beanieCuff, 19.5 * _k);
+            var pomPom = new Ellipse
+            {
+                Width = 8 * _k,
+                Height = 8 * _k,
+                Fill = Frozen(Color.FromRgb(245, 224, 220)),
+                Stroke = borderBrush,
+                StrokeThickness = Math.Max(0.7, 0.9 * _k),
+            };
+            SetLeft(pomPom, 34 * _k);
+            SetTop(pomPom, 4 * _k);
+            beanieGroup.Children.Add(beanieBody);
+            beanieGroup.Children.Add(beanieCuff);
+            beanieGroup.Children.Add(pomPom);
+            _hatVisuals[(int)PetHat.Beanie] = beanieGroup;
+            Children.Add(beanieGroup);
+
+            // 8. Sakura Flower Clip
+            var flowerGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+            var petalBrush = Frozen(Color.FromRgb(245, 194, 231));
+            var centerBrush = Frozen(Color.FromRgb(249, 226, 175));
+            var fCx = 49 * _k;
+            var fCy = 16.5 * _k;
+            for (var p = 0; p < 5; p++)
+            {
+                var ang = p * (2.0 * Math.PI / 5.0);
+                var petal = new Ellipse
+                {
+                    Width = 6.2 * _k,
+                    Height = 6.2 * _k,
+                    Fill = petalBrush,
+                    Stroke = borderBrush,
+                    StrokeThickness = Math.Max(0.5, 0.7 * _k),
+                };
+                SetLeft(petal, fCx + Math.Cos(ang) * 4.2 * _k - 3.1 * _k);
+                SetTop(petal, fCy + Math.Sin(ang) * 4.2 * _k - 3.1 * _k);
+                flowerGroup.Children.Add(petal);
+            }
+            var flowerCenter = new Ellipse
+            {
+                Width = 4.6 * _k,
+                Height = 4.6 * _k,
+                Fill = centerBrush,
+            };
+            SetLeft(flowerCenter, fCx - 2.3 * _k);
+            SetTop(flowerCenter, fCy - 2.3 * _k);
+            flowerGroup.Children.Add(flowerCenter);
+            _hatVisuals[(int)PetHat.Flower] = flowerGroup;
+            Children.Add(flowerGroup);
+
+            // 9. Retro Pixel Glasses (deal-with-it / coder style)
+            var pxGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+            var pxDark = Frozen(Color.FromRgb(24, 24, 37));
+            var pxCyan = Frozen(Color.FromRgb(137, 220, 235));
+            var leftFrame = new Border
+            {
+                Width = 14 * _k,
+                Height = 8.5 * _k,
+                Background = pxDark,
+                BorderBrush = pxCyan,
+                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
+                CornerRadius = new CornerRadius(1.2 * _k),
+            };
+            SetLeft(leftFrame, 21.5 * _k);
+            SetTop(leftFrame, 37.5 * _k);
+            var rightFrame = new Border
+            {
+                Width = 14 * _k,
+                Height = 8.5 * _k,
+                Background = pxDark,
+                BorderBrush = pxCyan,
+                BorderThickness = new Thickness(Math.Max(0.8, 1.1 * _k)),
+                CornerRadius = new CornerRadius(1.2 * _k),
+            };
+            SetLeft(rightFrame, 40.5 * _k);
+            SetTop(rightFrame, 37.5 * _k);
+            var pxBridge = new Rectangle
+            {
+                Width = 6 * _k,
+                Height = 2.0 * _k,
+                Fill = pxCyan,
+            };
+            SetLeft(pxBridge, 35 * _k);
+            SetTop(pxBridge, 40 * _k);
+            pxGroup.Children.Add(leftFrame);
+            pxGroup.Children.Add(rightFrame);
+            pxGroup.Children.Add(pxBridge);
+            _hatVisuals[(int)PetHat.PixelGlasses] = pxGroup;
+            Children.Add(pxGroup);
+
+            // 10. Cozy Winter Scarf (warm coral knit around neck)
+            var scarfGroup = new Canvas { Width = _size, Height = _size, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+            var scarfMain = Frozen(Color.FromRgb(243, 139, 168));
+            var scarfStripe = Frozen(Color.FromRgb(250, 240, 245));
+            var scarfBand = new Border
+            {
+                Width = 34 * _k,
+                Height = 7.2 * _k,
+                CornerRadius = new CornerRadius(3.6 * _k),
+                Background = scarfMain,
+                BorderBrush = borderBrush,
+                BorderThickness = new Thickness(Math.Max(0.7, 1.0 * _k)),
+            };
+            SetLeft(scarfBand, 21 * _k);
+            SetTop(scarfBand, 57.5 * _k);
+            var scarfTail = new Border
+            {
+                Width = 8.5 * _k,
+                Height = 13 * _k,
+                CornerRadius = new CornerRadius(2.5 * _k),
+                Background = scarfMain,
+                BorderBrush = borderBrush,
+                BorderThickness = new Thickness(Math.Max(0.7, 1.0 * _k)),
+            };
+            SetLeft(scarfTail, 45 * _k);
+            SetTop(scarfTail, 60.5 * _k);
+            var stripeRect = new Rectangle
+            {
+                Width = 7 * _k,
+                Height = 2.0 * _k,
+                Fill = scarfStripe,
+            };
+            SetLeft(stripeRect, 45.8 * _k);
+            SetTop(stripeRect, 68 * _k);
+            scarfGroup.Children.Add(scarfTail);
+            scarfGroup.Children.Add(scarfBand);
+            scarfGroup.Children.Add(stripeRect);
+            _hatVisuals[(int)PetHat.WinterScarf] = scarfGroup;
+            Children.Add(scarfGroup);
         }
     }
 }

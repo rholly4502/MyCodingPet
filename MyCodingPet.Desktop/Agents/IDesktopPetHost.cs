@@ -21,6 +21,7 @@ namespace MyCodingPet.Desktop.Agents
         void LaunchDesktopBall(double? startX = null);
         void ToggleLaserPointer();
         void DropDesktopSnack(DesktopSnackKind kind, double? startX = null);
+        void SpawnSoapBubblesAt(double originX, double originY, int count);
         void SetTargetMonitor(int index);
         void SetClickThrough(bool enabled);
         bool TryCrossToAdjacentMonitor(int exitSide);

@@ -32,19 +32,28 @@ namespace MyCodingPet.Desktop.Services
         private static readonly string LoFiWavPath = Path.Combine(TempAudioDir, "ambience_lofi.wav");
 
         private static MediaPlayer? _player;
+        private static MediaPlayer? _secondaryPlayer;
         private static DispatcherTimer? _fadeTimer;
         private static FocusAmbienceMode _mode = FocusAmbienceMode.Off;
         private static FocusAmbienceMode _loadedTrack = FocusAmbienceMode.Off;
+        private static FocusAmbienceMode _secondaryMode = FocusAmbienceMode.Off;
+        private static FocusAmbienceMode _secondaryLoadedTrack = FocusAmbienceMode.Off;
         private static int _volumePercent = 22;
+        private static int _secondaryVolumePercent = 16;
         private static double _currentVolume;
         private static double _targetVolume;
+        private static double _secondaryCurrentVolume;
+        private static double _secondaryTargetVolume;
         private static bool _isPlaying;
+        private static bool _secondaryIsPlaying;
         private static bool _initialized;
 
         public static FocusAmbienceMode Mode => _mode;
+        public static FocusAmbienceMode SecondaryMode => _secondaryMode;
         public static int VolumePercent => _volumePercent;
+        public static int SecondaryVolumePercent => _secondaryVolumePercent;
 
-        public static string ModeLabel => _mode switch
+        public static string FormatModeLabel(FocusAmbienceMode mode) => mode switch
         {
             FocusAmbienceMode.BrownNoise => "Brown Noise",
             FocusAmbienceMode.SoftRain => "Soft Rain",
@@ -52,6 +61,9 @@ namespace MyCodingPet.Desktop.Services
             FocusAmbienceMode.SoftLoFiHum => "Lo-Fi Hum",
             _ => "OFF",
         };
+
+        public static string ModeLabel => FormatModeLabel(_mode);
+        public static string SecondaryModeLabel => FormatModeLabel(_secondaryMode);
 
         public static event EventHandler? ModeChanged;
 
@@ -66,13 +78,19 @@ namespace MyCodingPet.Desktop.Services
                 ? (FocusAmbienceMode)savedMode
                 : FocusAmbienceMode.Off;
 
+            _secondaryVolumePercent = Math.Max(5, Math.Min(100, DesktopPetStore.State.DesktopSecondaryAmbienceVolume));
+            var savedSecMode = DesktopPetStore.State.DesktopSecondaryAmbienceMode;
+            _secondaryMode = Enum.IsDefined(typeof(FocusAmbienceMode), savedSecMode)
+                ? (FocusAmbienceMode)savedSecMode
+                : FocusAmbienceMode.Off;
+
             _fadeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _fadeTimer.Tick += OnFadeTimerTick;
 
             DesktopPetStore.Changed += OnStoreChanged;
             DesktopPetStore.FocusStateChanged += OnFocusStateChanged;
 
-            if (_mode != FocusAmbienceMode.Off)
+            if (_mode != FocusAmbienceMode.Off || _secondaryMode != FocusAmbienceMode.Off)
             {
                 UpdatePlaybackAndTargetVolume(forceTrackReload: true);
             }
@@ -92,6 +110,20 @@ namespace MyCodingPet.Desktop.Services
             return next;
         }
 
+        public static FocusAmbienceMode CycleSecondaryMode()
+        {
+            var next = _secondaryMode switch
+            {
+                FocusAmbienceMode.Off => FocusAmbienceMode.CozyFireplace,
+                FocusAmbienceMode.CozyFireplace => FocusAmbienceMode.SoftRain,
+                FocusAmbienceMode.SoftRain => FocusAmbienceMode.BrownNoise,
+                FocusAmbienceMode.BrownNoise => FocusAmbienceMode.SoftLoFiHum,
+                _ => FocusAmbienceMode.Off,
+            };
+            SetSecondaryMode(next);
+            return next;
+        }
+
         public static void SetMode(FocusAmbienceMode mode)
         {
             if (!_initialized) Initialize();
@@ -101,6 +133,20 @@ namespace MyCodingPet.Desktop.Services
             if (DesktopPetStore.State.DesktopAmbienceMode != (int)mode)
             {
                 DesktopPetStore.Mutate(s => s.DesktopAmbienceMode = (int)mode);
+            }
+            UpdatePlaybackAndTargetVolume(forceTrackReload: true);
+            ModeChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetSecondaryMode(FocusAmbienceMode mode)
+        {
+            if (!_initialized) Initialize();
+            if (_secondaryMode == mode) return;
+
+            _secondaryMode = mode;
+            if (DesktopPetStore.State.DesktopSecondaryAmbienceMode != (int)mode)
+            {
+                DesktopPetStore.Mutate(s => s.DesktopSecondaryAmbienceMode = (int)mode);
             }
             UpdatePlaybackAndTargetVolume(forceTrackReload: true);
             ModeChanged?.Invoke(null, EventArgs.Empty);
@@ -116,6 +162,21 @@ namespace MyCodingPet.Desktop.Services
             if (DesktopPetStore.State.DesktopAmbienceVolume != clamped)
             {
                 DesktopPetStore.Mutate(s => s.DesktopAmbienceVolume = clamped);
+            }
+            UpdatePlaybackAndTargetVolume(forceTrackReload: false);
+            ModeChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        public static void SetSecondaryVolumePercent(int percent)
+        {
+            if (!_initialized) Initialize();
+            var clamped = Math.Max(5, Math.Min(100, percent));
+            if (_secondaryVolumePercent == clamped) return;
+
+            _secondaryVolumePercent = clamped;
+            if (DesktopPetStore.State.DesktopSecondaryAmbienceVolume != clamped)
+            {
+                DesktopPetStore.Mutate(s => s.DesktopSecondaryAmbienceVolume = clamped);
             }
             UpdatePlaybackAndTargetVolume(forceTrackReload: false);
             ModeChanged?.Invoke(null, EventArgs.Empty);
@@ -151,11 +212,31 @@ namespace MyCodingPet.Desktop.Services
                 _player = null;
             }
 
+            if (_secondaryPlayer != null)
+            {
+                try
+                {
+                    _secondaryPlayer.MediaEnded -= OnSecondaryMediaEnded;
+                    _secondaryPlayer.Stop();
+                    _secondaryPlayer.Close();
+                }
+                catch
+                {
+                    // Ignore audio teardown errors during shutdown.
+                }
+                _secondaryPlayer = null;
+            }
+
             _mode = FocusAmbienceMode.Off;
             _loadedTrack = FocusAmbienceMode.Off;
+            _secondaryMode = FocusAmbienceMode.Off;
+            _secondaryLoadedTrack = FocusAmbienceMode.Off;
             _currentVolume = 0.0;
             _targetVolume = 0.0;
+            _secondaryCurrentVolume = 0.0;
+            _secondaryTargetVolume = 0.0;
             _isPlaying = false;
+            _secondaryIsPlaying = false;
         }
 
         private static void OnStoreChanged(object? sender, EventArgs e)
@@ -174,32 +255,38 @@ namespace MyCodingPet.Desktop.Services
 
             var state = DesktopPetStore.State;
             var phase = DesktopPetStore.FocusPhase;
+            var isFocusActive = phase == FocusPhase.Focusing || phase == FocusPhase.Overtime;
 
             var muted = _mode == FocusAmbienceMode.Off ||
                         !state.Enabled ||
                         state.FocusShieldEnabled;
-
             var focusVol = _volumePercent / 100.0;
-            var restVol = focusVol * 0.28;
+            _targetVolume = muted ? 0.0 : (isFocusActive ? focusVol : focusVol * 0.28);
 
-            _targetVolume = muted
-                ? 0.0
-                : (phase == FocusPhase.Focusing || phase == FocusPhase.Overtime)
-                    ? focusVol
-                    : restVol;
+            var secMuted = _secondaryMode == FocusAmbienceMode.Off ||
+                           !state.Enabled ||
+                           state.FocusShieldEnabled;
+            var secVol = _secondaryVolumePercent / 100.0;
+            _secondaryTargetVolume = secMuted ? 0.0 : (isFocusActive ? secVol : secVol * 0.28);
 
             if (!muted)
             {
                 EnsureTrackLoadedAndPlaying(forceTrackReload);
             }
+            if (!secMuted)
+            {
+                EnsureSecondaryTrackLoadedAndPlaying(forceTrackReload);
+            }
 
-            if (Math.Abs(_currentVolume - _targetVolume) > 0.002)
+            if (Math.Abs(_currentVolume - _targetVolume) > 0.002 ||
+                Math.Abs(_secondaryCurrentVolume - _secondaryTargetVolume) > 0.002)
             {
                 _fadeTimer?.Start();
             }
-            else if (muted && _isPlaying)
+            else
             {
-                PausePlayer();
+                if (muted && _isPlaying) PausePlayer();
+                if (secMuted && _secondaryIsPlaying) PauseSecondaryPlayer();
             }
         }
 
@@ -240,6 +327,43 @@ namespace MyCodingPet.Desktop.Services
             }
         }
 
+        private static void EnsureSecondaryTrackLoadedAndPlaying(bool forceReload)
+        {
+            try
+            {
+                var path = EnsureWavFileExists(_secondaryMode);
+                if (string.IsNullOrEmpty(path)) return;
+
+                if (_secondaryPlayer == null)
+                {
+                    _secondaryPlayer = new MediaPlayer();
+                    _secondaryPlayer.MediaEnded += OnSecondaryMediaEnded;
+                    _secondaryPlayer.Volume = 0.0;
+                    _secondaryCurrentVolume = 0.0;
+                }
+
+                if (forceReload || _secondaryLoadedTrack != _secondaryMode)
+                {
+                    _secondaryPlayer.Stop();
+                    _secondaryPlayer.Open(new Uri(path, UriKind.Absolute));
+                    _secondaryPlayer.Position = TimeSpan.Zero;
+                    _secondaryPlayer.Volume = _secondaryCurrentVolume;
+                    _secondaryLoadedTrack = _secondaryMode;
+                    _secondaryIsPlaying = false;
+                }
+
+                if (!_secondaryIsPlaying)
+                {
+                    _secondaryPlayer.Play();
+                    _secondaryIsPlaying = true;
+                }
+            }
+            catch
+            {
+                // Ignore media playback errors so desktop UI is never disrupted.
+            }
+        }
+
         private static void PausePlayer()
         {
             if (_player == null) return;
@@ -251,6 +375,25 @@ namespace MyCodingPet.Desktop.Services
                 {
                     _player.Pause();
                     _isPlaying = false;
+                }
+            }
+            catch
+            {
+                // Ignore pause failures.
+            }
+        }
+
+        private static void PauseSecondaryPlayer()
+        {
+            if (_secondaryPlayer == null) return;
+            try
+            {
+                _secondaryPlayer.Volume = 0.0;
+                _secondaryCurrentVolume = 0.0;
+                if (_secondaryIsPlaying)
+                {
+                    _secondaryPlayer.Pause();
+                    _secondaryIsPlaying = false;
                 }
             }
             catch
@@ -277,37 +420,76 @@ namespace MyCodingPet.Desktop.Services
             }
         }
 
+        private static void OnSecondaryMediaEnded(object? sender, EventArgs e)
+        {
+            if (!_initialized || _secondaryPlayer == null || !_secondaryIsPlaying || _secondaryMode == FocusAmbienceMode.Off)
+            {
+                return;
+            }
+
+            try
+            {
+                _secondaryPlayer.Position = TimeSpan.Zero;
+                _secondaryPlayer.Play();
+            }
+            catch
+            {
+                // Ignore loop restart failures.
+            }
+        }
+
         private static void OnFadeTimerTick(object? sender, EventArgs e)
         {
-            if (!_initialized || _player == null)
+            if (!_initialized)
             {
                 _fadeTimer?.Stop();
                 return;
             }
 
-            var diff = _targetVolume - _currentVolume;
-            if (Math.Abs(diff) <= 0.015)
+            var settled = true;
+
+            if (_player != null)
             {
-                _currentVolume = _targetVolume;
-                _fadeTimer?.Stop();
-            }
-            else
-            {
-                _currentVolume += Math.Sign(diff) * Math.Min(Math.Abs(diff), 0.025);
+                var diff = _targetVolume - _currentVolume;
+                if (Math.Abs(diff) <= 0.015)
+                {
+                    _currentVolume = _targetVolume;
+                }
+                else
+                {
+                    _currentVolume += Math.Sign(diff) * Math.Min(Math.Abs(diff), 0.025);
+                    settled = false;
+                }
+
+                try { _player.Volume = Math.Max(0.0, Math.Min(1.0, _currentVolume)); } catch { }
+                if (_targetVolume <= 0.001 && _currentVolume <= 0.001)
+                {
+                    PausePlayer();
+                }
             }
 
-            try
+            if (_secondaryPlayer != null)
             {
-                _player.Volume = Math.Max(0.0, Math.Min(1.0, _currentVolume));
-            }
-            catch
-            {
-                // Ignore volume update failures.
+                var diff2 = _secondaryTargetVolume - _secondaryCurrentVolume;
+                if (Math.Abs(diff2) <= 0.015)
+                {
+                    _secondaryCurrentVolume = _secondaryTargetVolume;
+                }
+                else
+                {
+                    _secondaryCurrentVolume += Math.Sign(diff2) * Math.Min(Math.Abs(diff2), 0.025);
+                    settled = false;
+                }
+
+                try { _secondaryPlayer.Volume = Math.Max(0.0, Math.Min(1.0, _secondaryCurrentVolume)); } catch { }
+                if (_secondaryTargetVolume <= 0.001 && _secondaryCurrentVolume <= 0.001)
+                {
+                    PauseSecondaryPlayer();
+                }
             }
 
-            if (_targetVolume <= 0.001 && _currentVolume <= 0.001)
+            if (settled)
             {
-                PausePlayer();
                 _fadeTimer?.Stop();
             }
         }

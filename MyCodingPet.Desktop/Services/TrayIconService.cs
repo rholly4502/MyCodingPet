@@ -242,6 +242,35 @@ namespace MyCodingPet.Desktop.Services
             duckItem.Click += (_, _) => DesktopAppHost.OpenRubberDuck();
             _menu.Items.Add(duckItem);
 
+            var quickBarItem = new ToolStripMenuItem("⚡ Quick Bar (Ctrl+Alt+Shift+K)");
+            quickBarItem.Click += (_, _) => DesktopAppHost.OpenQuickBar();
+            _menu.Items.Add(quickBarItem);
+
+            var secAmbMenu = new ToolStripMenuItem($"🎵 Ambience Layer 2: {FocusAmbienceService.SecondaryModeLabel}");
+            for (var i = 0; i < ambModes.Length; i++)
+            {
+                var (mode, label) = ambModes[i];
+                var sItem = new ToolStripMenuItem(label)
+                {
+                    Checked = FocusAmbienceService.SecondaryMode == mode,
+                };
+                sItem.Click += (_, _) => FocusAmbienceService.SetSecondaryMode(mode);
+                secAmbMenu.DropDownItems.Add(sItem);
+            }
+            _menu.Items.Add(secAmbMenu);
+
+            var presetMenu = new ToolStripMenuItem("🎛 Preset Mode");
+            var pDeep = new ToolStripMenuItem("🎯 Deep Work");
+            pDeep.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.DeepWork);
+            var pPlay = new ToolStripMenuItem("🎉 Playtime (Party 6)");
+            pPlay.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.Playtime);
+            var pLight = new ToolStripMenuItem("🔋 Ultra-Light");
+            pLight.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.UltraLight);
+            presetMenu.DropDownItems.Add(pDeep);
+            presetMenu.DropDownItems.Add(pPlay);
+            presetMenu.DropDownItems.Add(pLight);
+            _menu.Items.Add(presetMenu);
+
             var perchToggle = new ToolStripMenuItem("🪟 Duduk di Jendela Aktif")
             {
                 Checked = state.DesktopWindowPerchEnabled,

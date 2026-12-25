@@ -1055,6 +1055,7 @@ namespace MyCodingPet.Desktop.Windows
             UpdateWindowPerchTarget(now, overlayWidth, floorY);
             StepDesktopBall(dt, overlayWidth, floorY);
             StepToyboxAndEvents(now, dt, overlayWidth, floorY, reducedMotion);
+            StepV41ToyboxAndAssistants(now, dt, overlayWidth, floorY);
             _particles.Update(dt);
 
             var hasMouseGaze = _hasCursorPosition && (now - _lastMouseMoveSec) < 4.0;

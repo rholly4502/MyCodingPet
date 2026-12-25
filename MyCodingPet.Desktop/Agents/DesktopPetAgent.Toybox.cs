@@ -366,7 +366,7 @@ namespace MyCodingPet.Desktop.Agents
             _nextGlideParticleSec = now + 0.30;
             _gliderCanopyActive = false;
 
-            var selected = (PetGlider)DesktopPetStore.State.SelectedGlider;
+            var selected = DesktopPetStore.State.GetGliderForSpecies(Species);
             _activeGlideStyle = PetGliderCatalog.ResolveEffectiveGlider(selected, Species);
             _fallVx = _dir * 65.0;
             _fallVy = 30.0;
@@ -517,7 +517,7 @@ namespace MyCodingPet.Desktop.Agents
                 _glideSwayPhase = _rng.NextDouble() * Math.PI * 2.0;
                 _nextGlideParticleSec = ctx.Now + 0.25;
                 _gliderCanopyActive = false;
-                var selected = (PetGlider)DesktopPetStore.State.SelectedGlider;
+                var selected = DesktopPetStore.State.GetGliderForSpecies(Species);
                 _activeGlideStyle = PetGliderCatalog.ResolveEffectiveGlider(selected, Species);
                 _sprite.SetBadge(PetGliderCatalog.Emoji(_activeGlideStyle), Color.FromRgb(137, 220, 235));
             }

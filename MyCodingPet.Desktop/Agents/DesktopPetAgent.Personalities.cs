@@ -1,0 +1,346 @@
+using System;
+using System.Windows;
+using System.Windows.Media;
+using MyCodingPet.Desktop.Services;
+using MyCodingPet.Services;
+using MyCodingPet.Visuals;
+
+namespace MyCodingPet.Desktop.Agents
+{
+    /// <summary>
+    /// v4.1 character personalities, per-pet wardrobe loadouts, night glow,
+    /// party choreography (Conga Parade, Nap Huddle, Piggyback Stack),
+    /// cardboard box peeking, sticky reminders, and opt-in heavy-CPU reactions.
+    /// </summary>
+    internal sealed partial class DesktopPetAgent
+    {
+        private double _nextQuirkCheckSec = 9.0;
+        private double _quirkUntilSec;
+        private PetQuirkKind _activeQuirk = PetQuirkKind.None;
+
+        private double _partyMoveTargetX;
+        private double _partyMoveUntilSec;
+        private bool _partyIsHuddle;
+        private bool _partyIsConga;
+
+        private DesktopPetAgent? _stackHost;
+        private double _stackUntilSec;
+
+        private bool _inCardboardBox;
+        private double _boxUntilSec;
+        private double _boxCenterX;
+
+        private bool _nightGlowApplied;
+        private double _lastCpuReactSec = -999.0;
+
+        public bool IsStacking => _stackHost != null;
+        public bool IsInCardboardBox => _inCardboardBox;
+        public bool IsAvailableForChoreography =>
+            _mode == Mode.Wander && !_pointerDown && !_dragActive && !_inCardboardBox && _stackHost == null &&
+            !IsClimbingOrGliding && !DesktopPetStore.State.FocusShieldEnabled;
+
+        public void ApplyPerPetLoadout()
+        {
+            var state = DesktopPetStore.State;
+            if (!_musicHeadphonesOverride)
+            {
+                _sprite.SetHat(state.GetHatForSpecies(Species), detectiveOverride: false);
+            }
+
+            if (_gliderLayer.IsDeployed)
+            {
+                var eff = PetGliderCatalog.ResolveEffectiveGlider(state.GetGliderForSpecies(Species), Species);
+                _gliderLayer.SetDeployed(true, eff);
+            }
+
+            var isNight = RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night;
+            var glowOn = state.DesktopNightGlowEnabled && isNight && !state.LowPowerMode;
+            _nightGlowApplied = glowOn;
+            _sprite.SetNightGlow(glowOn);
+        }
+
+        public void StartCongaFollow(double targetX, double durationSec, double now)
+        {
+            if (!IsAvailableForChoreography) return;
+            _partyIsConga = true;
+            _partyIsHuddle = false;
+            _partyMoveTargetX = targetX;
+            _partyMoveUntilSec = now + durationSec;
+            _lastActivitySec = now;
+        }
+
+        public void UpdateCongaTarget(double targetX)
+        {
+            if (_partyIsConga)
+            {
+                _partyMoveTargetX = targetX;
+            }
+        }
+
+        public void StartNapHuddle(double targetX, double durationSec, double now)
+        {
+            if (!IsAvailableForChoreography) return;
+            _partyIsHuddle = true;
+            _partyIsConga = false;
+            _partyMoveTargetX = targetX;
+            _partyMoveUntilSec = now + durationSec;
+        }
+
+        public void StartPiggybackOn(DesktopPetAgent host, double durationSec, double now)
+        {
+            if (!IsAvailableForChoreography || host == this || !host.IsAvailableForChoreography) return;
+            _stackHost = host;
+            _stackUntilSec = now + durationSec;
+            _smallHopRemaining = 0.24;
+            _sprite.SetExpression(PetExpression.Happy);
+            ShowBubble("Tumpuk dulu ya! 😆");
+            DesktopSoundService.PlayBounce();
+        }
+
+        public void EnterCardboardBox(double boxCenterX, double durationSec, double now)
+        {
+            if (!IsAvailableForChoreography) return;
+            _inCardboardBox = true;
+            _boxCenterX = boxCenterX;
+            _boxUntilSec = now + durationSec;
+            _rx = boxCenterX - Size * 0.5;
+            _smallHopRemaining = 0.25;
+            _sprite.SetExpression(PetExpression.Happy);
+            ShowBubble(Species == PetSpecies.Cat || Species == PetSpecies.Kuro
+                ? "Kalau muat, aku duduk di kardus! 📦😺"
+                : "Ngintip dari kardus! 📦✨");
+            DesktopSoundService.PlayPat();
+        }
+
+        public void ShowReminderNotification(string message)
+        {
+            _smallHopRemaining = 0.32;
+            _sprite.SetExpression(PetExpression.Idea);
+            _sprite.SetBadge("⏰", Color.FromRgb(249, 226, 175));
+            _reactRemaining = 4.0;
+            ShowBubble($"⏰ Pengingat: {message}");
+            DesktopSoundService.PlayBreakReady();
+        }
+
+        public void ReactToHeavyCpu(double cpuPercent, double now)
+        {
+            if (!V41FeaturesLogic.ShouldReactHeavyCpu(
+                    cpuPercent,
+                    DesktopPetStore.State.DesktopSystemVitalsEnabled,
+                    now,
+                    _lastCpuReactSec))
+            {
+                return;
+            }
+
+            _lastCpuReactSec = now;
+            _sprite.SetExpression(PetExpression.Sweat);
+            _sprite.SetBadge("💦", Color.FromRgb(137, 220, 235));
+            _reactRemaining = 3.0;
+            ShowBubble($"CPU {cpuPercent:0}%! Compile berat nih, semangat PC! 💦");
+        }
+
+        private void StepV41PersonalitiesAndChoreography(in DesktopFrameContext ctx, ref double hopOffset, ref double tiltOffset)
+        {
+            var now = ctx.Now;
+            var dt = ctx.Dt;
+            var state = DesktopPetStore.State;
+
+            // Keep night glow synced without expensive lookups every frame
+            var isNight = RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night;
+            var shouldGlow = state.DesktopNightGlowEnabled && isNight && !state.LowPowerMode;
+            if (shouldGlow != _nightGlowApplied)
+            {
+                _nightGlowApplied = shouldGlow;
+                _sprite.SetNightGlow(shouldGlow);
+            }
+
+            // Piggyback stack rider positioning
+            if (_stackHost != null)
+            {
+                if (now >= _stackUntilSec || _dragActive || !_stackHost.IsAvailableForChoreography)
+                {
+                    _stackHost = null;
+                    _fallVy = -140.0;
+                    _fallVx = (_rng.NextDouble() - 0.5) * 90.0;
+                    _mode = Mode.Falling;
+                }
+                else
+                {
+                    _rx = _stackHost._rx + (_stackHost.Size - Size) * 0.5;
+                    _ry = _stackHost._ry - Size * 0.62;
+                    _dir = _stackHost._dir;
+                    _sprite.SetAirborneFactor(0.35);
+                    return;
+                }
+            }
+
+            // Cardboard box peek-a-boo
+            if (_inCardboardBox)
+            {
+                if (now >= _boxUntilSec || !state.DesktopCardboardBoxEnabled || _dragActive)
+                {
+                    _inCardboardBox = false;
+                    _smallHopRemaining = 0.28;
+                    _ry = ctx.FloorY - Size;
+                }
+                else
+                {
+                    _rx = _boxCenterX - Size * 0.5;
+                    var peek = Math.Sin(now * 2.6 + _phaseSeed) * 4.5;
+                    _ry = ctx.FloorY - Size * 0.62 + peek;
+                    return;
+                }
+            }
+
+            // Party choreography (Conga Parade & Nap Huddle)
+            if ((_partyIsConga || _partyIsHuddle) && now < _partyMoveUntilSec && _mode == Mode.Wander)
+            {
+                var dx = _partyMoveTargetX - _rx;
+                if (Math.Abs(dx) > 6.0)
+                {
+                    var speed = _partyIsConga ? 82.0 : 52.0;
+                    _dir = dx >= 0 ? 1.0 : -1.0;
+                    _rx = PetMotionMath.Clamp(_rx + _dir * speed * dt, EdgeMargin, Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin));
+                    hopOffset -= Math.Abs(Math.Sin(now * 9.5 + _phaseSeed)) * 3.5;
+                    tiltOffset += _dir * 4.5;
+                }
+                else if (_partyIsHuddle)
+                {
+                    _mode = Mode.Sleeping;
+                    _sprite.SetExpression(PetExpression.Sleepy);
+                    _partyIsHuddle = false;
+                }
+            }
+            else if (now >= _partyMoveUntilSec)
+            {
+                _partyIsConga = false;
+                _partyIsHuddle = false;
+            }
+
+            // Periodic signature character quirk
+            if (_activeQuirk != PetQuirkKind.None && now >= _quirkUntilSec)
+            {
+                ClearActiveQuirkVisuals();
+            }
+
+            if (_activeQuirk == PetQuirkKind.None &&
+                now >= _nextQuirkCheckSec &&
+                _mode == Mode.Wander &&
+                !state.FocusShieldEnabled &&
+                !state.LowPowerMode &&
+                !DesktopPetStore.IsQuietFocus &&
+                !_dragActive)
+            {
+                _nextQuirkCheckSec = now + 18.0 + _rng.NextDouble() * 14.0;
+                var quirk = V41FeaturesLogic.GetSignatureQuirk(Species, isNight, isZooming: false);
+                if (quirk != PetQuirkKind.None && _rng.NextDouble() < 0.55)
+                {
+                    ActivateQuirk(quirk, isNight, now);
+                }
+            }
+
+            // Step active quirk visual/motion effects
+            switch (_activeQuirk)
+            {
+                case PetQuirkKind.BellySlide:
+                    _rx = PetMotionMath.Clamp(_rx + _dir * 128.0 * dt, EdgeMargin, Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin));
+                    tiltOffset += _dir * 14.0;
+                    if (_rng.NextDouble() < 0.25)
+                    {
+                        _particles.EmitSparkles(CenterX, ctx.FloorY - 4.0, 1);
+                    }
+                    break;
+
+                case PetQuirkKind.GhostPhase:
+                    var ph = 0.28 + 0.72 * Math.Abs(Math.Cos((_quirkUntilSec - now) * 1.4));
+                    _sprite.SetGhostPhaseAlpha(ph);
+                    break;
+
+                case PetQuirkKind.ShibaHappySpin:
+                    _trickRotate.Angle = ((_quirkUntilSec - now) * 720.0) % 360.0;
+                    hopOffset -= Math.Abs(Math.Sin(now * 14.0)) * 6.0;
+                    break;
+
+                case PetQuirkKind.VoltyStaticDash:
+                    _rx = PetMotionMath.Clamp(_rx + _dir * 145.0 * dt, EdgeMargin, Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin));
+                    if (_rng.NextDouble() < 0.22)
+                    {
+                        _particles.EmitZap(CenterX, _ry + Size * 0.5, 1);
+                    }
+                    break;
+
+                case PetQuirkKind.FinnyBubble:
+                    if (_rng.NextDouble() < 0.08)
+                    {
+                        _owner.SpawnSoapBubblesAt(CenterX, _ry + Size * 0.25, 1);
+                    }
+                    break;
+
+                case PetQuirkKind.FoxSneakyHop:
+                    hopOffset -= Math.Abs(Math.Sin(now * 11.0)) * 5.0;
+                    break;
+            }
+        }
+
+        private void ActivateQuirk(PetQuirkKind quirk, bool isNight, double now)
+        {
+            _activeQuirk = quirk;
+            _quirkUntilSec = now + (quirk == PetQuirkKind.CatLoaf ? 5.2 : 2.6);
+
+            switch (quirk)
+            {
+                case PetQuirkKind.BellySlide:
+                    _sprite.SetBellySlidePose(true);
+                    _sprite.SetExpression(PetExpression.Excited);
+                    break;
+
+                case PetQuirkKind.CatLoaf:
+                    _sprite.SetLoafPose(true);
+                    _sprite.SetExpression(PetExpression.Sleepy);
+                    break;
+
+                case PetQuirkKind.GhostPhase:
+                    _sprite.SetExpression(PetExpression.Wink);
+                    break;
+
+                case PetQuirkKind.ShibaHappySpin:
+                    _sprite.SetExpression(PetExpression.Love);
+                    break;
+
+                case PetQuirkKind.ByteOledFocus:
+                    _sprite.SetExpression(PetExpression.TypingFocus);
+                    _sprite.SetBadge("💠", Color.FromRgb(137, 220, 235));
+                    break;
+
+                case PetQuirkKind.SproutBloom:
+                    _sprite.SetExpression(PetExpression.Happy);
+                    _sprite.SetBadge("🌸", Color.FromRgb(245, 194, 231));
+                    break;
+
+                case PetQuirkKind.ClawdDebugPulse:
+                    _clawdPulseRemaining = 1.6;
+                    _sprite.SetExpression(PetExpression.Cool);
+                    break;
+
+                case PetQuirkKind.VoltyStaticDash:
+                    _sprite.SetExpression(PetExpression.Excited);
+                    break;
+            }
+
+            if (_rng.NextDouble() < 0.35)
+            {
+                ShowBubble(V41FeaturesLogic.QuirkBubbleText(Species, isNight));
+            }
+        }
+
+        private void ClearActiveQuirkVisuals()
+        {
+            _activeQuirk = PetQuirkKind.None;
+            _sprite.SetBellySlidePose(false);
+            _sprite.SetLoafPose(false);
+            _sprite.SetGhostPhaseAlpha(1.0);
+            _trickRotate.Angle = 0.0;
+        }
+    }
+}
