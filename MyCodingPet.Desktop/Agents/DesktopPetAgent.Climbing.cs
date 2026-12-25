@@ -430,7 +430,7 @@ namespace MyCodingPet.Desktop.Agents
             _nextGlideParticleSec = now + 0.35;
             _gliderCanopyActive = false;
 
-            var selected = (PetGlider)DesktopPetStore.State.SelectedGlider;
+            var selected = DesktopPetStore.State.GetGliderForSpecies(Species);
             _activeGlideStyle = PetGliderCatalog.ResolveEffectiveGlider(selected, Species);
 
             if (fromCeiling)

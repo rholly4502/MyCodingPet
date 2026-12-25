@@ -62,7 +62,7 @@ namespace MyCodingPet.Desktop.Services
 
         static DesktopWeatherService()
         {
-            Http.DefaultRequestHeaders.UserAgent.ParseAdd("MyCodingPet-Desktop/4.0");
+            Http.DefaultRequestHeaders.UserAgent.ParseAdd("MyCodingPet-Desktop/4.1");
         }
 
         public static DesktopWeatherSnapshot GetCurrentSnapshot()

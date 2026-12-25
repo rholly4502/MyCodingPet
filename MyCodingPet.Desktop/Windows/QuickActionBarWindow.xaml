@@ -1,0 +1,90 @@
+<Window x:Class="MyCodingPet.Desktop.Windows.QuickActionBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MyCodingPet Quick Bar"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        SizeToContent="WidthAndHeight"
+        KeyDown="OnWindowKeyDown"
+        Deactivated="OnWindowDeactivated">
+    <Window.Resources>
+        <Style x:Key="PillBtn" TargetType="Button">
+            <Setter Property="Background" Value="#313244" />
+            <Setter Property="Foreground" Value="#F5E0DC" />
+            <Setter Property="BorderBrush" Value="#585B70" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#45475A" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#89B4FA" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border Background="#EE1E1E2E"
+            BorderBrush="#89B4FA"
+            BorderThickness="1.2"
+            CornerRadius="14"
+            Padding="8,7"
+            Margin="8">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.45" Color="#000000" />
+        </Border.Effect>
+        <StackPanel>
+            <DockPanel Margin="2,0,2,5">
+                <TextBlock x:Name="HeaderText"
+                           Text="⚡ Quick Bar (Esc untuk tutup)"
+                           Foreground="#BAC2DE"
+                           FontSize="10.5"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <Button Content="✕"
+                        Click="Close_Click"
+                        Style="{StaticResource PillBtn}"
+                        Padding="6,1"
+                        Margin="8,0,0,0"
+                        HorizontalAlignment="Right" />
+            </DockPanel>
+            <StackPanel Orientation="Horizontal">
+                <Button Content="🍪 Snack" Click="Snack_Click" Style="{StaticResource PillBtn}" ToolTip="Jatuhkan camilan acak" />
+                <Button Content="🔴 Laser" Click="Laser_Click" Style="{StaticResource PillBtn}" ToolTip="Toggle Laser Pointer" />
+                <Button Content="🧗 Panjat" Click="Climb_Click" Style="{StaticResource PillBtn}" ToolTip="Panjat dinding &amp; melayang" />
+                <Button Content="🫧 Bubble" Click="Bubble_Click" Style="{StaticResource PillBtn}" ToolTip="Tiup gelembung sabun" />
+                <Button Content="🚂 Parade" Click="Conga_Click" Style="{StaticResource PillBtn}" ToolTip="Mulai Conga Parade" />
+                <Button Content="🍅 Fokus" Click="Focus_Click" Style="{StaticResource PillBtn}" ToolTip="Mulai / Jeda Fokus" />
+                <Button Content="🦆 AI" Click="Duck_Click" Style="{StaticResource PillBtn}" ToolTip="Buka AI Rubber Duck" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                <Button Content="🎯 Deep Work" Click="PresetDeep_Click" Style="{StaticResource PillBtn}" />
+                <Button Content="🎉 Playtime" Click="PresetPlay_Click" Style="{StaticResource PillBtn}" />
+                <Button Content="🔋 Ultra-Light" Click="PresetLight_Click" Style="{StaticResource PillBtn}" />
+                <Button Content="📦 Kardus" Click="Box_Click" Style="{StaticResource PillBtn}" />
+                <Button Content="🖥 Studio" Click="Studio_Click" Style="{StaticResource PillBtn}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

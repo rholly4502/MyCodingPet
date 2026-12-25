@@ -37,6 +37,24 @@ namespace MyCodingPet.Desktop.Windows
             return grad;
         }
 
+        private void OnWeatherUpdated(object? sender, EventArgs e)
+        {
+            if (_isCleanedUp) return;
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_isCleanedUp)
+                    {
+                        RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
+                    }
+                }));
+                return;
+            }
+
+            RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
+        }
+
         private void RefreshDynamicSkyAndWeather(double now)
         {
             var state = DesktopPetStore.State;
@@ -261,6 +279,7 @@ namespace MyCodingPet.Desktop.Windows
             SetSpeech($"🔄 Memeriksa rilis terbaru MyCodingPet Desktop (saat ini v{DesktopUpdateService.CurrentVersion})...");
 
             var (ok, info, message) = await DesktopUpdateService.CheckForUpdateAsync();
+            if (_isCleanedUp) return;
 
             CheckUpdateButton.IsEnabled = true;
             if (ok && info.HasValue && info.Value.IsNewer)

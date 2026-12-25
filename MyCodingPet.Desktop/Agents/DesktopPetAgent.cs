@@ -181,6 +181,7 @@ namespace MyCodingPet.Desktop.Agents
         public double Size { get; }
         public double CenterX => _rx + Size * 0.5;
         public double Top => _ry;
+        public double FacingDir => _dir;
         public bool IsDragging => _mode == Mode.Dragging;
         public bool IsSleeping => _mode == Mode.Sleeping;
         public bool IsClimbingOrGliding =>
@@ -245,7 +246,7 @@ namespace MyCodingPet.Desktop.Agents
             _gliderLayer = new PetGliderLayer(size);
             _sprite = new PetSprite(size);
             _sprite.SetSpecies(species);
-            _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
+            ApplyPerPetLoadout();
             _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
             SyncCustomSkin(force: true);
 
@@ -373,6 +374,10 @@ namespace MyCodingPet.Desktop.Agents
 
         public void Dispose()
         {
+            if (IsDisposed) return;
+            IsDisposed = true;
+            _stackHost = null;
+
             if (_root.IsMouseCaptured)
             {
                 _root.ReleaseMouseCapture();
@@ -381,6 +386,7 @@ namespace MyCodingPet.Desktop.Agents
             _root.MouseEnter -= OnMouseEnter;
             _root.MouseLeave -= OnMouseLeave;
             _root.MouseLeftButtonDown -= OnPetMouseDown;
+            _root.MouseDown -= OnPetAnyMouseDown;
             _root.MouseMove -= OnPetMouseMove;
             _root.MouseLeftButtonUp -= OnPetMouseUp;
             _root.LostMouseCapture -= OnPetLostMouseCapture;
@@ -499,16 +505,10 @@ namespace MyCodingPet.Desktop.Agents
         public void OnStoreStateUpdated()
         {
             _musicHeadphonesOverride = false;
-            _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
+            ApplyPerPetLoadout();
             _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
             _root.ToolTip = BuildToolTipText();
             SyncCustomSkin(force: false);
-
-            if (_gliderLayer.IsDeployed)
-            {
-                var eff = PetGliderCatalog.ResolveEffectiveGlider((PetGlider)DesktopPetStore.State.SelectedGlider, Species);
-                _gliderLayer.SetDeployed(true, eff);
-            }
 
             if (DesktopPetStore.State.FocusShieldEnabled)
             {
@@ -937,8 +937,15 @@ namespace MyCodingPet.Desktop.Agents
             var awarenessTilt = 0.0;
 
             StepAwarenessVisuals(in ctx, ref hopOffset, ref awarenessTilt);
+            var v41Handled = StepV41PersonalitiesAndChoreography(in ctx, ref hopOffset, ref awarenessTilt);
 
-            if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
+            if (v41Handled && !ctx.SnackActive && !ctx.LaserActive && !ctx.BallActive)
+            {
+                _walkPhase += dt * (_v41WalkIntensity > 0.1 ? (1.0 + _v41WalkIntensity * 0.45) : 0.7) * _tempoScale;
+                _hop.Y = hopOffset;
+                _sprite.StepMotion(_walkPhase, dt, _v41WalkIntensity, _v41WalkIntensity > 0.1 ? 1.5 : 0.9, airborne: IsStacking);
+            }
+            else if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
             {
                 targetTilt = StepSnackChase(in ctx, hopOffset);
             }
@@ -1647,6 +1654,15 @@ namespace MyCodingPet.Desktop.Agents
             if (_mode != Mode.Sleeping && _mode != Mode.Dragging && !IsClimbingOrGliding && _reactRemaining <= 0)
             {
                 _sprite.SetExpression(GetRestExpression());
+            }
+        }
+
+        private void OnPetAnyMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Middle)
+            {
+                e.Handled = true;
+                DesktopAppHost.OpenQuickBar();
             }
         }
 

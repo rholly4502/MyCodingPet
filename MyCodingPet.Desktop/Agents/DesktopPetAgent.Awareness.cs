@@ -158,17 +158,18 @@ namespace MyCodingPet.Desktop.Agents
         {
             var state = DesktopPetStore.State;
 
-            // 1. Auto-Headphones when music is playing (only overrides when user chose PetHat.None)
+            // 1. Auto-Headphones when music is playing (only overrides when this pet has PetHat.None)
+            var petEffectiveHat = state.GetHatForSpecies(Species);
             var wantHeadphones = state.DesktopMusicReactiveEnabled &&
                                  ctx.IsMusicPlaying &&
-                                 (PetHat)state.SelectedHat == PetHat.None &&
+                                 petEffectiveHat == PetHat.None &&
                                  _mode != Mode.Sleeping;
 
             if (wantHeadphones != _musicHeadphonesOverride)
             {
                 _musicHeadphonesOverride = wantHeadphones;
                 _sprite.SetHat(
-                    wantHeadphones ? PetHat.Headphones : (PetHat)state.SelectedHat,
+                    wantHeadphones ? PetHat.Headphones : petEffectiveHat,
                     detectiveOverride: false);
             }
 

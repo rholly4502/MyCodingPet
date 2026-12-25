@@ -164,6 +164,7 @@ namespace MyCodingPet.Desktop.Windows
             DesktopAwarenessService.MusicTrackChanged += OnMusicTrackChanged;
             DesktopAwarenessService.FlowComboReached += OnFlowComboReached;
             DesktopGitWatcherService.GitActivityDetected += OnGitActivityDetected;
+            DesktopWeatherService.WeatherUpdated += OnWeatherUpdated;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             IsVisibleChanged += OnWindowIsVisibleChanged;
 
@@ -327,6 +328,7 @@ namespace MyCodingPet.Desktop.Windows
             UnhookRendering();
 
             DesktopPetStore.Changed -= OnStoreChanged;
+            DesktopWeatherService.WeatherUpdated -= OnWeatherUpdated;
             DesktopPetStore.MilestoneAnnounced -= OnMilestoneAnnounced;
             DesktopPetStore.FocusStateChanged -= OnFocusStateChanged;
             DesktopAwarenessService.MusicTrackChanged -= OnMusicTrackChanged;
@@ -535,6 +537,12 @@ namespace MyCodingPet.Desktop.Windows
                 return;
             }
 
+            InvalidateWeatherSnapshotCache();
+            if (IsClickThrough != DesktopPetStore.State.DesktopClickThrough)
+            {
+                SetClickThrough(DesktopPetStore.State.DesktopClickThrough);
+            }
+
             SyncAgents();
             for (var i = 0; i < _agents.Count; i++)
             {
@@ -645,6 +653,7 @@ namespace MyCodingPet.Desktop.Windows
             {
                 ClearDesktopBall();
                 ClearToyboxItems();
+                ClearV41ToyboxVisuals();
                 _particles.Clear();
                 if (_tempAltClickThrough)
                 {
@@ -734,8 +743,9 @@ namespace MyCodingPet.Desktop.Windows
                         ? GetDesktopLeaderSizePx(sizeEnum)
                         : GetDesktopCompanionSizePx(sizeEnum);
 
-                    // Spread initial spawns cleanly along the lower-right / lower-center taskbar area
-                    var spanStart = Math.Max(EdgeMargin, width * 0.52);
+                    // Spread initial spawns cleanly across the taskbar area (wider for 4–6 pets)
+                    var startRatio = count >= 5 ? 0.14 : count == 4 ? 0.30 : 0.52;
+                    var spanStart = Math.Max(EdgeMargin, width * startRatio);
                     var spanEnd = Math.Max(spanStart + 40.0, width - size - EdgeMargin - 24.0);
                     var slotRatio = count == 1 ? 0.65 : i / (double)(count - 1);
                     var jitter = (_rng.NextDouble() - 0.5) * 32.0;
@@ -787,7 +797,7 @@ namespace MyCodingPet.Desktop.Windows
 
         private double GetTargetThrottleSeconds()
         {
-            var allSleeping = !_ballActive && !_laserActive && !_snackActive && !_critterActive && _agents.Count > 0;
+            var allSleeping = !_ballActive && !_laserActive && !_snackActive && !_critterActive && _soapBubbles.Count == 0 && !_congaActive && _agents.Count > 0;
             for (var i = 0; i < _agents.Count && allSleeping; i++)
             {
                 if (!_agents[i].IsSleeping)
@@ -1054,6 +1064,7 @@ namespace MyCodingPet.Desktop.Windows
             UpdateWindowPerchTarget(now, overlayWidth, floorY);
             StepDesktopBall(dt, overlayWidth, floorY);
             StepToyboxAndEvents(now, dt, overlayWidth, floorY, reducedMotion);
+            StepV41ToyboxAndAssistants(now, dt, overlayWidth, floorY);
             _particles.Update(dt);
 
             var hasMouseGaze = _hasCursorPosition && (now - _lastMouseMoveSec) < 4.0;

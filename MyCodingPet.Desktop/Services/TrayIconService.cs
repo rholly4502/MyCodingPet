@@ -199,6 +199,78 @@ namespace MyCodingPet.Desktop.Services
             }
             _menu.Items.Add(ambienceMenu);
 
+            var weatherSnap = DesktopWeatherService.GetCurrentSnapshot();
+            var weatherMenu = new ToolStripMenuItem($"🌦️ Cuaca Desktop: {DesktopWeatherLogic.ModeEmoji(weatherSnap.Mode)} {DesktopWeatherLogic.ModeShortLabel(weatherSnap.Mode)}");
+            var weatherModes = new[]
+            {
+                (DesktopWeatherMode.Off, "🚫 OFF (Default, 0 koneksi)"),
+                (DesktopWeatherMode.AutoAmbience, "🎧 Ikut Ambience"),
+                (DesktopWeatherMode.Rain, "🌧 Hujan (Preset)"),
+                (DesktopWeatherMode.Snow, "❄️ Salju (Preset)"),
+                (DesktopWeatherMode.Sakura, "🌸 Sakura (Preset)"),
+                (DesktopWeatherMode.Autumn, "🍃 Daun Gugur (Preset)"),
+                (DesktopWeatherMode.LiveCity, $"🌍 Kota Live ({DesktopWeatherLogic.GetCityById(state.DesktopWeatherCityId).DisplayName})"),
+            };
+            for (var i = 0; i < weatherModes.Length; i++)
+            {
+                var (wMode, wLabel) = weatherModes[i];
+                var wItem = new ToolStripMenuItem(wLabel)
+                {
+                    Checked = (DesktopWeatherMode)state.DesktopWeatherMode == wMode,
+                };
+                wItem.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.DesktopWeatherMode = (int)wMode);
+                    if (wMode == DesktopWeatherMode.LiveCity)
+                    {
+                        DesktopWeatherService.ForceRefreshLiveCity();
+                    }
+                };
+                weatherMenu.DropDownItems.Add(wItem);
+            }
+            _menu.Items.Add(weatherMenu);
+
+            var wallClimbItem = new ToolStripMenuItem("🧗 Panjat & Melayang!");
+            wallClimbItem.Click += (_, _) => DesktopAppHost.TriggerWallClimb();
+            _menu.Items.Add(wallClimbItem);
+
+            var laserItem = new ToolStripMenuItem("🔴 Laser Pointer");
+            laserItem.Click += (_, _) => DesktopAppHost.ToggleLaserPointer();
+            _menu.Items.Add(laserItem);
+
+            var duckItem = new ToolStripMenuItem("🦆 Tanya Pet (AI)");
+            duckItem.Click += (_, _) => DesktopAppHost.OpenRubberDuck();
+            _menu.Items.Add(duckItem);
+
+            var quickBarItem = new ToolStripMenuItem("⚡ Quick Bar (Ctrl+Alt+Shift+K)");
+            quickBarItem.Click += (_, _) => DesktopAppHost.OpenQuickBar();
+            _menu.Items.Add(quickBarItem);
+
+            var secAmbMenu = new ToolStripMenuItem($"🎵 Ambience Layer 2: {FocusAmbienceService.SecondaryModeLabel}");
+            for (var i = 0; i < ambModes.Length; i++)
+            {
+                var (mode, label) = ambModes[i];
+                var sItem = new ToolStripMenuItem(label)
+                {
+                    Checked = FocusAmbienceService.SecondaryMode == mode,
+                };
+                sItem.Click += (_, _) => FocusAmbienceService.SetSecondaryMode(mode);
+                secAmbMenu.DropDownItems.Add(sItem);
+            }
+            _menu.Items.Add(secAmbMenu);
+
+            var presetMenu = new ToolStripMenuItem("🎛 Preset Mode");
+            var pDeep = new ToolStripMenuItem("🎯 Deep Work");
+            pDeep.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.DeepWork);
+            var pPlay = new ToolStripMenuItem("🎉 Playtime (Party 6)");
+            pPlay.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.Playtime);
+            var pLight = new ToolStripMenuItem("🔋 Ultra-Light");
+            pLight.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.UltraLight);
+            presetMenu.DropDownItems.Add(pDeep);
+            presetMenu.DropDownItems.Add(pPlay);
+            presetMenu.DropDownItems.Add(pLight);
+            _menu.Items.Add(presetMenu);
+
             var perchToggle = new ToolStripMenuItem("🪟 Duduk di Jendela Aktif")
             {
                 Checked = state.DesktopWindowPerchEnabled,

@@ -23,10 +23,12 @@ namespace MyCodingPet.Desktop.Services
         private const uint VkF = 0x46;
         private const uint VkP = 0x50;
         private const uint VkG = 0x47;
+        private const uint VkK = 0x4B;
 
         private const int HotkeyFocusId = 0x5101;
         private const int HotkeyTogglePetId = 0x5102;
         private const int HotkeyClickThroughId = 0x5103;
+        private const int HotkeyQuickBarId = 0x5104;
 
         private static readonly IntPtr HwndMessage = new IntPtr(-3);
 
@@ -41,7 +43,8 @@ namespace MyCodingPet.Desktop.Services
         private readonly Action _onToggleFocus;
         private readonly Action _onToggleFloatingPet;
         private readonly Action _onToggleClickThrough;
-        private readonly List<int> _registeredIds = new List<int>(3);
+        private readonly Action? _onOpenQuickBar;
+        private readonly List<int> _registeredIds = new List<int>(4);
 
         private HwndSource? _hwndSource;
         private bool _disposed;
@@ -49,11 +52,13 @@ namespace MyCodingPet.Desktop.Services
         public GlobalHotkeyService(
             Action onToggleFocus,
             Action onToggleFloatingPet,
-            Action onToggleClickThrough)
+            Action onToggleClickThrough,
+            Action? onOpenQuickBar = null)
         {
             _onToggleFocus = onToggleFocus ?? throw new ArgumentNullException(nameof(onToggleFocus));
             _onToggleFloatingPet = onToggleFloatingPet ?? throw new ArgumentNullException(nameof(onToggleFloatingPet));
             _onToggleClickThrough = onToggleClickThrough ?? throw new ArgumentNullException(nameof(onToggleClickThrough));
+            _onOpenQuickBar = onOpenQuickBar;
 
             InitializeMessageWindow();
         }
@@ -79,6 +84,10 @@ namespace MyCodingPet.Desktop.Services
                 TryRegister(HotkeyFocusId, modifiers, VkF);
                 TryRegister(HotkeyTogglePetId, modifiers, VkP);
                 TryRegister(HotkeyClickThroughId, modifiers, VkG);
+                if (_onOpenQuickBar != null)
+                {
+                    TryRegister(HotkeyQuickBarId, modifiers, VkK);
+                }
             }
             catch
             {
@@ -121,6 +130,11 @@ namespace MyCodingPet.Desktop.Services
 
                     case HotkeyClickThroughId:
                         _onToggleClickThrough();
+                        handled = true;
+                        break;
+
+                    case HotkeyQuickBarId:
+                        _onOpenQuickBar?.Invoke();
                         handled = true;
                         break;
                 }

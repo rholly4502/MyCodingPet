@@ -221,6 +221,30 @@ namespace MyCodingPet.Visuals
         private readonly TextBlock _starAura;
         private readonly Ellipse _legendHalo;
         private readonly TranslateTransform _legendHaloOffset;
+        private readonly Ellipse _nightGlowHalo;
+        private readonly ScaleTransform _poseScale;
+        private bool _nightGlowActive;
+        private bool _loafPoseActive;
+        private bool _bellySlideActive;
+        private static readonly RadialGradientBrush GhostGlowBrush = CreateGlowBrush(Color.FromArgb(128, 180, 210, 255));
+        private static readonly RadialGradientBrush VoltyGlowBrush = CreateGlowBrush(Color.FromArgb(118, 249, 226, 120));
+        private static readonly RadialGradientBrush ByteGlowBrush = CreateGlowBrush(Color.FromArgb(118, 110, 232, 255));
+
+        private static RadialGradientBrush CreateGlowBrush(Color coreColor)
+        {
+            var g = new RadialGradientBrush
+            {
+                GradientOrigin = new Point(0.5, 0.5),
+                Center = new Point(0.5, 0.5),
+                RadiusX = 0.5,
+                RadiusY = 0.5,
+            };
+            g.GradientStops.Add(new GradientStop(coreColor, 0.0));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(32, coreColor.R, coreColor.G, coreColor.B), 0.55));
+            g.GradientStops.Add(new GradientStop(Color.FromArgb(0, coreColor.R, coreColor.G, coreColor.B), 1.0));
+            g.Freeze();
+            return g;
+        }
 
         private PetSpecies _species = PetSpecies.Cat;
         private PetExpression _expression = PetExpression.Neutral;
@@ -269,14 +293,33 @@ namespace MyCodingPet.Visuals
             };
             Children.Add(_shadow);
 
-            // Rig container for tilt / lean + subtle volume-preserving breathing + evolution scale (no BitmapCache)
+            // Soft zero-shader night glow halo for Boo (Ghost), Volty, and Byte (Bot)
+            _nightGlowHalo = new Ellipse
+            {
+                Width = size * 1.18,
+                Height = size * 1.12,
+                Fill = GhostGlowBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(-size * 0.09, -size * 0.04, -size * 0.09, -size * 0.08),
+                Visibility = Visibility.Collapsed,
+                Opacity = 0.0,
+                IsHitTestVisible = false,
+            };
+            Children.Add(_nightGlowHalo);
+
+            // Rig container for tilt / lean + subtle volume-preserving breathing + evolution scale + Ghost float (no BitmapCache)
             _bodyTilt = new RotateTransform(0, size / 2.0, size * 0.72);
             _breathScale = new ScaleTransform(1.0, 1.0, size / 2.0, size * 0.92);
+            _poseScale = new ScaleTransform(1.0, 1.0, size / 2.0, size * 0.92);
             _evolutionScale = new ScaleTransform(1.0, 1.0, size / 2.0, size * 0.95);
+            _ghostFloatOffset = new TranslateTransform(0, 0);
             var rigTransform = new TransformGroup();
             rigTransform.Children.Add(_evolutionScale);
             rigTransform.Children.Add(_breathScale);
+            rigTransform.Children.Add(_poseScale);
             rigTransform.Children.Add(_bodyTilt);
+            rigTransform.Children.Add(_ghostFloatOffset);
 
             _characterRig = new Grid
             {
@@ -1398,7 +1441,7 @@ namespace MyCodingPet.Visuals
                 _leftEye.Margin = new Thickness(0, 0, 12 * _k, 0);
 
                 _mouth.FontSize = Math.Max(6.5, 11 * _k);
-                _mouth.Margin = new Thickness(0, 0, 0, isFinny ? 5 * _k : 7 * _k);
+                _mouth.Margin = new Thickness(0, 0, 0, isFinny ? 6 * _k : 9.5 * _k);
 
                 _leftBlush.Width = (isVolty ? 9.5 : 7.5) * _k;
                 _leftBlush.Height = (isVolty ? 7.0 : 4.2) * _k;
@@ -2224,6 +2267,63 @@ namespace MyCodingPet.Visuals
                 _claudePulse.ScaleX = pulse;
                 _claudePulse.ScaleY = pulse;
             }
+
+            if (_nightGlowActive)
+            {
+                _nightGlowHalo.Opacity = 0.62 + Math.Sin(phaseSec * 2.2) * 0.16;
+            }
+
+            // Smooth pose interpolation for Cat Loaf & Penguin Belly Slide
+            var targetScaleX = _loafPoseActive ? 1.13 : (_bellySlideActive ? 1.10 : 1.0);
+            var targetScaleY = _loafPoseActive ? 0.78 : (_bellySlideActive ? 0.76 : 1.0);
+            var lerp = Math.Min(1.0, dt * 9.0);
+            _poseScale.ScaleX += (targetScaleX - _poseScale.ScaleX) * lerp;
+            _poseScale.ScaleY += (targetScaleY - _poseScale.ScaleY) * lerp;
+        }
+
+        public void SetNightGlow(bool enabled)
+        {
+            var show = enabled && V41FeaturesLogic.SupportsNightGlow(_species);
+            _nightGlowActive = show;
+            if (!show)
+            {
+                if (_nightGlowHalo.Visibility != Visibility.Collapsed)
+                {
+                    _nightGlowHalo.Visibility = Visibility.Collapsed;
+                }
+                _nightGlowHalo.Opacity = 0.0;
+                return;
+            }
+
+            _nightGlowHalo.Fill = _species switch
+            {
+                PetSpecies.Volty => VoltyGlowBrush,
+                PetSpecies.Bot => ByteGlowBrush,
+                _ => GhostGlowBrush,
+            };
+            if (_nightGlowHalo.Visibility != Visibility.Visible)
+            {
+                _nightGlowHalo.Visibility = Visibility.Visible;
+            }
+            if (_nightGlowHalo.Opacity < 0.2)
+            {
+                _nightGlowHalo.Opacity = 0.65;
+            }
+        }
+
+        public void SetLoafPose(bool active)
+        {
+            _loafPoseActive = active && (_species == PetSpecies.Cat || _species == PetSpecies.Kuro);
+        }
+
+        public void SetBellySlidePose(bool active)
+        {
+            _bellySlideActive = active && _species == PetSpecies.Penguin;
+        }
+
+        public void SetGhostPhaseAlpha(double alpha)
+        {
+            Opacity = Math.Max(0.18, Math.Min(1.0, alpha));
         }
 
         public void SetTilt(double degrees)

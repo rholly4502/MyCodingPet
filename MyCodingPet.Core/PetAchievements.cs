@@ -47,6 +47,9 @@ namespace MyCodingPet.Services
             new PetAchievement("music_lover", "Beat Buddy", "🎧", "Nikmati 5 sesi musik bareng pet", 40),
             new PetAchievement("flow_sprinter", "Keyboard Flow", "⌨️", "Capai ritme ketik In The Zone 5 kali", 45),
             new PetAchievement("multi_ide_shipper", "Desktop Shipper", "🚀", "Lakukan 10 commit/push (VS atau Git Watcher)", 65),
+            new PetAchievement("bubble_popper", "Bubble Popper", "🫧", "Pecahkan 15 gelembung sabun di desktop", 40),
+            new PetAchievement("full_squad", "Full Squad", "🎉", "Aktifkan party penuh 6 pet bersamaan", 50),
+            new PetAchievement("hat_collector", "Kolektor Topi", "🎩", "Buka seluruh topi & aksesori pet", 120),
         };
 
         public static IReadOnlyList<PetAchievement> All => Items;
@@ -99,6 +102,9 @@ namespace MyCodingPet.Services
             "music_lover" => s.TotalMusicVibes >= 5,
             "flow_sprinter" => s.TotalFlowCombos >= 5,
             "multi_ide_shipper" => (s.TotalCommits + s.TotalPushes) >= 10,
+            "bubble_popper" => s.TotalBubblesPopped >= 15,
+            "full_squad" => s.GetActiveParty().Count >= PetState.MaxPartySize,
+            "hat_collector" => PetNames.CountUnlockedHats(s) >= PetNames.TotalUnlockableHats,
             _ => false,
         };
     }

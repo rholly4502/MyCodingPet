@@ -81,6 +81,33 @@ namespace MyCodingPet.Desktop.Services
             var climbNowItem = new MenuItem { Header = "🧗 Panjat & Melayang!" };
             climbNowItem.Click += (_, _) => onWallClimb();
 
+            var boxToggle = new MenuItem { Header = "📦 Kardus Cozy", IsCheckable = true };
+            boxToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopCardboardBoxEnabled = !s.DesktopCardboardBoxEnabled);
+                showBubble(DesktopPetStore.State.DesktopCardboardBoxEnabled ? "Kardus Cozy: ON 📦" : "Kardus Cozy: OFF");
+            };
+
+            var bubbleItem = new MenuItem { Header = "🫧 Tiup Gelembung Sabun" };
+            bubbleItem.Click += (_, _) => DesktopAppHost.SpawnSoapBubbles(6);
+
+            var congaItem = new MenuItem { Header = "🚂 Conga Parade!" };
+            congaItem.Click += (_, _) => DesktopAppHost.StartCongaParade();
+
+            var quickBarItem = new MenuItem { Header = "⚡ Quick Bar (Ctrl+Alt+Shift+K)" };
+            quickBarItem.Click += (_, _) => DesktopAppHost.OpenQuickBar();
+
+            var presetMenu = new MenuItem { Header = "🎛 Preset Mode Cepat" };
+            var pDeep = new MenuItem { Header = "🎯 Deep Work (Tenang + Click-Through + Ambience)" };
+            pDeep.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.DeepWork);
+            var pPlay = new MenuItem { Header = "🎉 Playtime (Party 6 + Trampolin + Kardus)" };
+            pPlay.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.Playtime);
+            var pLight = new MenuItem { Header = "🔋 Ultra-Light (1 Pet + Low Power)" };
+            pLight.Click += (_, _) => DesktopPetStore.ApplyDeskPreset(DeskPresetMode.UltraLight);
+            presetMenu.Items.Add(pDeep);
+            presetMenu.Items.Add(pPlay);
+            presetMenu.Items.Add(pLight);
+
             toyboxMenu.Items.Add(ballItem);
             toyboxMenu.Items.Add(laserToggle);
             toyboxMenu.Items.Add(new Separator());
@@ -89,7 +116,13 @@ namespace MyCodingPet.Desktop.Services
             toyboxMenu.Items.Add(coffeeItem);
             toyboxMenu.Items.Add(new Separator());
             toyboxMenu.Items.Add(trampolineToggle);
+            toyboxMenu.Items.Add(boxToggle);
+            toyboxMenu.Items.Add(bubbleItem);
+            toyboxMenu.Items.Add(congaItem);
             toyboxMenu.Items.Add(climbNowItem);
+            toyboxMenu.Items.Add(new Separator());
+            toyboxMenu.Items.Add(quickBarItem);
+            toyboxMenu.Items.Add(presetMenu);
 
             var danceItem = new MenuItem { Header = "💃 Dance!" };
             danceItem.Click += (_, _) => onDance();
@@ -267,9 +300,25 @@ namespace MyCodingPet.Desktop.Services
             gitWatcherMenu.SubmenuOpened += (_, _) => PopulateGitWatcherMenu(gitWatcherMenu, showBubble);
             PopulateGitWatcherMenu(gitWatcherMenu, showBubble);
 
+            var nightGlowToggle = new MenuItem { Header = "🌙 Night Glow (Boo/Volty/Byte)", IsCheckable = true };
+            nightGlowToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopNightGlowEnabled = !s.DesktopNightGlowEnabled);
+                showBubble(DesktopPetStore.State.DesktopNightGlowEnabled ? "Night Glow: ON 🌙✨" : "Night Glow: OFF");
+            };
+
+            var vitalsToggle = new MenuItem { Header = "💻 Reaksi CPU Berat (Opt-in, Offline)", IsCheckable = true };
+            vitalsToggle.Click += (_, _) =>
+            {
+                DesktopPetStore.Mutate(s => s.DesktopSystemVitalsEnabled = !s.DesktopSystemVitalsEnabled);
+                showBubble(DesktopPetStore.State.DesktopSystemVitalsEnabled ? "Pantau CPU: ON 💻" : "Pantau CPU: OFF");
+            };
+
             awarenessMenu.Items.Add(musicToggle);
             awarenessMenu.Items.Add(typingToggle);
             awarenessMenu.Items.Add(appContextToggle);
+            awarenessMenu.Items.Add(nightGlowToggle);
+            awarenessMenu.Items.Add(vitalsToggle);
             awarenessMenu.Items.Add(new Separator());
             awarenessMenu.Items.Add(gitWatcherMenu);
 
@@ -279,14 +328,21 @@ namespace MyCodingPet.Desktop.Services
             var exitItem = new MenuItem { Header = "🚪 Keluar Aplikasi" };
             exitItem.Click += (_, _) => onExitApp();
 
+            var wardrobeMenu = new MenuItem { Header = "🎽 Kostum Per-Pet (Party)" };
+            wardrobeMenu.SubmenuOpened += (_, _) => PopulatePerPetWardrobeMenu(wardrobeMenu, showBubble);
+            PopulatePerPetWardrobeMenu(wardrobeMenu, showBubble);
+
             menu.Opened += (_, _) =>
             {
                 var state = DesktopPetStore.State;
                 laserToggle.IsChecked = isLaserActive();
                 trampolineToggle.IsChecked = state.DesktopTrampolineEnabled;
+                boxToggle.IsChecked = state.DesktopCardboardBoxEnabled;
                 musicToggle.IsChecked = state.DesktopMusicReactiveEnabled;
                 typingToggle.IsChecked = state.DesktopTypingRhythmEnabled;
                 appContextToggle.IsChecked = state.DesktopAppContextEnabled;
+                nightGlowToggle.IsChecked = state.DesktopNightGlowEnabled;
+                vitalsToggle.IsChecked = state.DesktopSystemVitalsEnabled;
                 clickThroughToggle.IsChecked = isClickThrough();
                 shieldToggle.IsChecked = state.FocusShieldEnabled;
                 ghostToggle.IsChecked = state.AutoGhostMode;
@@ -314,6 +370,7 @@ namespace MyCodingPet.Desktop.Services
             menu.Items.Add(new Separator());
             menu.Items.Add(hatMenu);
             menu.Items.Add(gliderMenu);
+            menu.Items.Add(wardrobeMenu);
             menu.Items.Add(switchMenu);
             menu.Items.Add(partyMenu);
             menu.Items.Add(themeMenu);
@@ -908,6 +965,83 @@ namespace MyCodingPet.Desktop.Services
             {
                 gitMenu.Items.Add(new Separator());
                 gitMenu.Items.Add(new MenuItem { Header = "(Belum ada repo dipantau)", IsEnabled = false });
+            }
+        }
+
+        private static void PopulatePerPetWardrobeMenu(MenuItem wardrobeMenu, Action<string> showBubble)
+        {
+            wardrobeMenu.Items.Clear();
+            var state = DesktopPetStore.State;
+            var party = state.GetActiveParty();
+
+            for (var i = 0; i < party.Count; i++)
+            {
+                var sp = party[i];
+                var petMenu = new MenuItem { Header = $"{PetNames.Emoji(sp)} {PetNames.DefaultName(sp)}" };
+
+                var hatsSub = new MenuItem { Header = $"🎩 Topi ({PetNames.HatLabel(state.GetHatForSpecies(sp))})" };
+                var resetHat = new MenuItem
+                {
+                    Header = "↩ Ikut Default Global",
+                    IsChecked = V41FeaturesLogic.GetMappedEnumValue(state.PerPetHats, (int)sp) == null,
+                };
+                resetHat.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.SetHatForSpecies(sp, null));
+                    showBubble($"{PetNames.DefaultName(sp)}: topi ikut default 🎩");
+                };
+                hatsSub.Items.Add(resetHat);
+                hatsSub.Items.Add(new Separator());
+
+                foreach (var hat in PetNames.HatList)
+                {
+                    if (!PetNames.IsHatUnlocked(hat, state)) continue;
+                    var item = new MenuItem
+                    {
+                        Header = PetNames.HatLabel(hat),
+                        IsChecked = V41FeaturesLogic.GetMappedEnumValue(state.PerPetHats, (int)sp) == (int)hat,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        DesktopPetStore.Mutate(s => s.SetHatForSpecies(sp, hat));
+                        showBubble($"{PetNames.DefaultName(sp)} memakai {PetNames.HatLabel(hat)}!");
+                    };
+                    hatsSub.Items.Add(item);
+                }
+
+                var gliderSub = new MenuItem { Header = $"🪂 Glider ({PetGliderCatalog.Label(state.GetGliderForSpecies(sp))})" };
+                var resetGlider = new MenuItem
+                {
+                    Header = "↩ Ikut Default Global",
+                    IsChecked = V41FeaturesLogic.GetMappedEnumValue(state.PerPetGliders, (int)sp) == null,
+                };
+                resetGlider.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.SetGliderForSpecies(sp, null));
+                    showBubble($"{PetNames.DefaultName(sp)}: glider ikut default 🪂");
+                };
+                gliderSub.Items.Add(resetGlider);
+                gliderSub.Items.Add(new Separator());
+
+                foreach (var g in PetGliderCatalog.All)
+                {
+                    if (!PetGliderCatalog.IsUnlocked(g, state)) continue;
+                    var item = new MenuItem
+                    {
+                        Header = PetGliderCatalog.Label(g),
+                        IsChecked = V41FeaturesLogic.GetMappedEnumValue(state.PerPetGliders, (int)sp) == (int)g,
+                    };
+                    item.Click += (_, _) =>
+                    {
+                        DesktopPetStore.Mutate(s => s.SetGliderForSpecies(sp, g));
+                        showBubble($"{PetNames.DefaultName(sp)} memilih {PetGliderCatalog.Label(g)}!");
+                    };
+                    gliderSub.Items.Add(item);
+                }
+
+                petMenu.Items.Add(hatsSub);
+                petMenu.Items.Add(gliderSub);
+                wardrobeMenu.Items.Add(petMenu);
             }
         }
     }

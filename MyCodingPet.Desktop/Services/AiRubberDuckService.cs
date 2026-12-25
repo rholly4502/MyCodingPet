@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -42,7 +43,8 @@ namespace MyCodingPet.Desktop.Services
             string? apiKey,
             PetSpecies species,
             string? petName,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            IReadOnlyList<RubberDuckChatMessage>? history = null)
         {
             var safePrompt = SecretRedactor.Redact(userMessage, out var redactedCount).Trim();
             if (string.IsNullOrWhiteSpace(safePrompt))
@@ -59,16 +61,39 @@ namespace MyCodingPet.Desktop.Services
             var model = string.IsNullOrWhiteSpace(modelName) ? "llama3.2" : modelName.Trim();
             var systemPrompt = RubberDuckLogic.BuildSystemPrompt(species, petName);
 
+            var messages = new List<object>
+            {
+                new { role = "system", content = systemPrompt },
+            };
+
+            if (history != null && history.Count > 0)
+            {
+                var trimmed = RubberDuckLogic.TrimConversationHistory(history, RubberDuckLogic.DefaultMaxHistoryMessages);
+                for (var i = 0; i < trimmed.Count; i++)
+                {
+                    var turn = trimmed[i];
+                    var safeTurn = SecretRedactor.Redact(turn.Content, out var turnRedacted).Trim();
+                    redactedCount += turnRedacted;
+                    if (string.IsNullOrWhiteSpace(safeTurn))
+                    {
+                        continue;
+                    }
+
+                    var role = string.Equals(turn.Role, "assistant", StringComparison.OrdinalIgnoreCase)
+                        ? "assistant"
+                        : "user";
+                    messages.Add(new { role, content = safeTurn });
+                }
+            }
+
+            messages.Add(new { role = "user", content = safePrompt });
+
             var payload = new
             {
                 model,
                 stream = false,
                 temperature = 0.4,
-                messages = new[]
-                {
-                    new { role = "system", content = systemPrompt },
-                    new { role = "user", content = safePrompt },
-                },
+                messages,
             };
 
             try

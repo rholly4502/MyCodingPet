@@ -299,43 +299,50 @@ namespace MyCodingPet.Desktop.Services
                 PendingChangedFiles.Clear();
             }
 
-            for (var i = 0; i < batch.Count; i++)
+            var dispatcher = _dispatcher;
+            _ = System.Threading.Tasks.Task.Run(() =>
             {
-                ProcessChangedReflog(batch[i]);
-            }
-        }
+                for (var i = 0; i < batch.Count; i++)
+                {
+                    var filePath = batch[i];
+                    var lastLine = ReadLastNonEmptyLine(filePath);
+                    if (string.IsNullOrWhiteSpace(lastLine)) continue;
 
-        private static void ProcessChangedReflog(string filePath)
-        {
-            var lastLine = ReadLastNonEmptyLine(filePath);
-            if (string.IsNullOrWhiteSpace(lastLine)) return;
+                    lock (PendingLock)
+                    {
+                        if (LastSeenLines.TryGetValue(filePath, out var prev) &&
+                            string.Equals(prev, lastLine, StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+                        LastSeenLines[filePath] = lastLine;
+                    }
 
-            if (LastSeenLines.TryGetValue(filePath, out var prev) &&
-                string.Equals(prev, lastLine, StringComparison.Ordinal))
-            {
-                return;
-            }
-            LastSeenLines[filePath] = lastLine;
+                    var lower = filePath.ToLowerInvariant();
+                    var isRemote = lower.Contains($"{Path.DirectorySeparatorChar}refs{Path.DirectorySeparatorChar}remotes{Path.DirectorySeparatorChar}") ||
+                                   lower.Contains("/refs/remotes/");
 
-            var lower = filePath.ToLowerInvariant();
-            var isRemote = lower.Contains($"{Path.DirectorySeparatorChar}refs{Path.DirectorySeparatorChar}remotes{Path.DirectorySeparatorChar}") ||
-                           lower.Contains("/refs/remotes/");
+                    var parsed = DesktopAwarenessLogic.ParseGitReflogLine(lastLine, isRemote);
+                    if (parsed.Kind == DesktopGitEventKind.None)
+                    {
+                        continue;
+                    }
 
-            var parsed = DesktopAwarenessLogic.ParseGitReflogLine(lastLine, isRemote);
-            if (parsed.Kind == DesktopGitEventKind.None)
-            {
-                return;
-            }
-
-            var repoName = ResolveRepoNameForLogFile(filePath);
-            var isPush = parsed.Kind == DesktopGitEventKind.Push;
-            var leveled = DesktopPetStore.RecordDesktopGitEvent(isPush, out var rewarded);
-            GitActivityDetected?.Invoke(null, new DesktopGitActivityEventArgs(
-                parsed.Kind,
-                repoName,
-                parsed.Summary,
-                leveled,
-                rewarded));
+                    var repoName = ResolveRepoNameForLogFile(filePath);
+                    var isPush = parsed.Kind == DesktopGitEventKind.Push;
+                    dispatcher?.BeginInvoke(new Action(() =>
+                    {
+                        if (!_initialized) return;
+                        var leveled = DesktopPetStore.RecordDesktopGitEvent(isPush, out var rewarded);
+                        GitActivityDetected?.Invoke(null, new DesktopGitActivityEventArgs(
+                            parsed.Kind,
+                            repoName,
+                            parsed.Summary,
+                            leveled,
+                            rewarded));
+                    }));
+                }
+            });
         }
 
         private static string ResolveRepoNameForLogFile(string filePath)

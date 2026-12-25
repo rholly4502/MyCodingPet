@@ -37,6 +37,10 @@ namespace MyCodingPet.Services
         DetectiveHat = 4,
         WizardHat = 5,
         Crown = 6,
+        Beanie = 7,
+        Flower = 8,
+        PixelGlasses = 9,
+        WinterScarf = 10,
     }
 
     public enum EditorPetSize
@@ -148,6 +152,10 @@ namespace MyCodingPet.Services
             PetHat.DetectiveHat => "🕵️ Detective",
             PetHat.WizardHat => "🧙 Wizard",
             PetHat.Crown => "👑 Crown",
+            PetHat.Beanie => "🧢 Beanie",
+            PetHat.Flower => "🌸 Flower",
+            PetHat.PixelGlasses => "🤓 Pixel Glasses",
+            PetHat.WinterScarf => "🧣 Winter Scarf",
             _ => "Polos",
         };
 
@@ -159,6 +167,10 @@ namespace MyCodingPet.Services
             PetHat.DetectiveHat => "🕵️",
             PetHat.WizardHat => "🧙",
             PetHat.Crown => "👑",
+            PetHat.Beanie => "🧢",
+            PetHat.Flower => "🌸",
+            PetHat.PixelGlasses => "🤓",
+            PetHat.WinterScarf => "🧣",
             _ => "🎩",
         };
 
@@ -170,6 +182,10 @@ namespace MyCodingPet.Services
             PetHat.DetectiveHat => "Lv 4",
             PetHat.WizardHat => "Lv 5",
             PetHat.Crown => "Lv 7 / 🔥 7d",
+            PetHat.Beanie => "Lv 2",
+            PetHat.Flower => "Lv 3",
+            PetHat.PixelGlasses => "Lv 4",
+            PetHat.WinterScarf => "Lv 5",
             _ => "Lv 1",
         };
 
@@ -180,6 +196,10 @@ namespace MyCodingPet.Services
             PetHat.DetectiveHat => 100,
             PetHat.WizardHat => 140,
             PetHat.Crown => 220,
+            PetHat.Beanie => 45,
+            PetHat.Flower => 55,
+            PetHat.PixelGlasses => 85,
+            PetHat.WinterScarf => 95,
             _ => 0,
         };
 
@@ -199,6 +219,10 @@ namespace MyCodingPet.Services
                 PetHat.DetectiveHat => state.Level >= 4,
                 PetHat.WizardHat => state.Level >= 5,
                 PetHat.Crown => state.Level >= 7 || state.CodingStreakDays >= 7,
+                PetHat.Beanie => state.Level >= 2,
+                PetHat.Flower => state.Level >= 3,
+                PetHat.PixelGlasses => state.Level >= 4,
+                PetHat.WinterScarf => state.Level >= 5,
                 _ => false,
             };
         }
@@ -257,6 +281,8 @@ namespace MyCodingPet.Services
             }
             return PetHat.None;
         }
+
+        public static int TotalUnlockableHats => Math.Max(0, AllHats.Length - 1);
 
         public static int CountUnlockedHats(PetState state)
         {
@@ -598,7 +624,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 11;
+        public const int CurrentSchemaVersion = 12;
         public const int MaxPartySize = 6;
 
         public PetState()
@@ -722,6 +748,16 @@ namespace MyCodingPet.Services
             DesktopWeatherMode = (int)Services.DesktopWeatherMode.Off;
             DesktopWeatherCityId = "jakarta";
             DesktopAutoBatterySaver = true;
+
+            PerPetHats = null;
+            PerPetGliders = null;
+            DesktopCardboardBoxEnabled = false;
+            DesktopNightGlowEnabled = true;
+            DesktopSystemVitalsEnabled = false;
+            DesktopSecondaryAmbienceMode = 0;
+            DesktopSecondaryAmbienceVolume = 16;
+            TotalBubblesPopped = 0;
+            PetReminders = null;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -838,6 +874,69 @@ namespace MyCodingPet.Services
         [DataMember] public int DesktopWeatherMode { get; set; } = (int)Services.DesktopWeatherMode.Off;
         [DataMember] public string DesktopWeatherCityId { get; set; } = "jakarta";
         [DataMember] public bool DesktopAutoBatterySaver { get; set; } = true;
+
+        // v4.1: Per-pet wardrobe, cardboard box, night glow, dual ambience, system vitals, bubble pops & sticky reminders
+        [DataMember] public List<string>? PerPetHats { get; set; }
+        [DataMember] public List<string>? PerPetGliders { get; set; }
+        [DataMember] public bool DesktopCardboardBoxEnabled { get; set; } = false;
+        [DataMember] public bool DesktopNightGlowEnabled { get; set; } = true;
+        [DataMember] public bool DesktopSystemVitalsEnabled { get; set; } = false;
+        [DataMember] public int DesktopSecondaryAmbienceMode { get; set; } = 0;
+        [DataMember] public int DesktopSecondaryAmbienceVolume { get; set; } = 16;
+        [DataMember] public int TotalBubblesPopped { get; set; } = 0;
+        [DataMember] public List<PetReminderEntry>? PetReminders { get; set; }
+
+        public PetHat GetHatForSpecies(PetSpecies species)
+        {
+            var mapped = V41FeaturesLogic.GetMappedEnumValue(PerPetHats, (int)species);
+            if (mapped.HasValue && Enum.IsDefined(typeof(PetHat), mapped.Value))
+            {
+                var hat = (PetHat)mapped.Value;
+                if (PetNames.IsHatUnlocked(hat, this))
+                {
+                    return hat;
+                }
+            }
+            return Enum.IsDefined(typeof(PetHat), SelectedHat) ? (PetHat)SelectedHat : PetHat.None;
+        }
+
+        public void SetHatForSpecies(PetSpecies species, PetHat? hat)
+        {
+            if (hat.HasValue && Enum.IsDefined(typeof(PetHat), hat.Value) && PetNames.IsHatUnlocked(hat.Value, this))
+            {
+                PerPetHats = V41FeaturesLogic.SetMappedEnumValue(PerPetHats, (int)species, (int)hat.Value);
+            }
+            else
+            {
+                PerPetHats = V41FeaturesLogic.SetMappedEnumValue(PerPetHats, (int)species, null);
+            }
+        }
+
+        public PetGlider GetGliderForSpecies(PetSpecies species)
+        {
+            var mapped = V41FeaturesLogic.GetMappedEnumValue(PerPetGliders, (int)species);
+            if (mapped.HasValue && Enum.IsDefined(typeof(PetGlider), mapped.Value))
+            {
+                var glider = (PetGlider)mapped.Value;
+                if (PetGliderCatalog.IsUnlocked(glider, this))
+                {
+                    return glider;
+                }
+            }
+            return Enum.IsDefined(typeof(PetGlider), SelectedGlider) ? (PetGlider)SelectedGlider : PetGlider.Auto;
+        }
+
+        public void SetGliderForSpecies(PetSpecies species, PetGlider? glider)
+        {
+            if (glider.HasValue && Enum.IsDefined(typeof(PetGlider), glider.Value) && PetGliderCatalog.IsUnlocked(glider.Value, this))
+            {
+                PerPetGliders = V41FeaturesLogic.SetMappedEnumValue(PerPetGliders, (int)species, (int)glider.Value);
+            }
+            else
+            {
+                PerPetGliders = V41FeaturesLogic.SetMappedEnumValue(PerPetGliders, (int)species, null);
+            }
+        }
 
         public int DailyFocusSessions => DailyPomodorosProgress;
         public int XpToNextLevel => 100 + (Level - 1) * 50;
@@ -1176,7 +1275,7 @@ namespace MyCodingPet.Services
             if (Species == 3)
             {
                 Species = (int)PetSpecies.ClaudeCode;
-                if (!CustomNameSet)
+                if (!CustomNameSet && (string.IsNullOrWhiteSpace(Name) || string.Equals(Name, "Claude", StringComparison.OrdinalIgnoreCase)))
                 {
                     Name = PetNames.DefaultName(PetSpecies.ClaudeCode);
                 }
@@ -1365,6 +1464,26 @@ namespace MyCodingPet.Services
             if (!Enum.IsDefined(typeof(PetGlider), SelectedGlider) || !PetGliderCatalog.IsUnlocked((PetGlider)SelectedGlider, this))
             {
                 SelectedGlider = (int)PetGlider.Auto;
+            }
+
+            DesktopSecondaryAmbienceMode = Math.Max(0, Math.Min(4, DesktopSecondaryAmbienceMode));
+            DesktopSecondaryAmbienceVolume = Math.Max(5, Math.Min(100, DesktopSecondaryAmbienceVolume));
+            if (TotalBubblesPopped < 0) TotalBubblesPopped = 0;
+
+            if (PetReminders != null && PetReminders.Count > 0)
+            {
+                var cleanReminders = new List<PetReminderEntry>(V41FeaturesLogic.MaxReminders);
+                for (var i = 0; i < PetReminders.Count; i++)
+                {
+                    var r = PetReminders[i];
+                    if (r == null || string.IsNullOrWhiteSpace(r.DueUtcIso)) continue;
+                    r.Message = V41FeaturesLogic.SanitizeReminderMessage(r.Message);
+                    if (r.Message.Length == 0) continue;
+                    if (string.IsNullOrWhiteSpace(r.Id)) r.Id = Guid.NewGuid().ToString("N").Substring(0, 8);
+                    cleanReminders.Add(r);
+                    if (cleanReminders.Count >= V41FeaturesLogic.MaxReminders) break;
+                }
+                PetReminders = cleanReminders;
             }
         }
 

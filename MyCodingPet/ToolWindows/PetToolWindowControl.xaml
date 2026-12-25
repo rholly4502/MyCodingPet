@@ -610,7 +610,7 @@
                         <Button x:Name="ShibaChip" Tag="11" Content="🐶 Boba" Style="{StaticResource SpeciesChipStyle}" Click="SelectShiba_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                     </UniformGrid>
                     <UniformGrid Columns="2">
-                        <Button x:Name="HatButton" Content="🎩 Topi (1/6)" Style="{StaticResource ActionButtonStyle}" Click="HatButton_Click" />
+                        <Button x:Name="HatButton" Content="🎩 Topi (1/10)" Style="{StaticResource ActionButtonStyle}" Click="HatButton_Click" />
                         <Button x:Name="ThemeButton" Content="🎨 🌾 Meadow" Style="{StaticResource ActionButtonStyle}" Click="ThemeButton_Click" />
                         <Button x:Name="PartyButton" Content="👥 Party: 3" Style="{StaticResource ActionButtonStyle}" Click="PartyButton_Click" />
                         <Button x:Name="PickPartyButton" Content="✨ Pilih Party" Style="{StaticResource ActionButtonStyle}" Click="PickPartyButton_Click" />

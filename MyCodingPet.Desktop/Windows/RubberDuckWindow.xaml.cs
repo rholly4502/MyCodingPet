@@ -11,6 +11,7 @@ namespace MyCodingPet.Desktop.Windows
     public partial class RubberDuckWindow : Window
     {
         private CancellationTokenSource? _activeCts;
+        private readonly System.Collections.Generic.List<RubberDuckChatMessage> _history = new();
 
         public RubberDuckWindow()
         {
@@ -122,6 +123,7 @@ namespace MyCodingPet.Desktop.Windows
 
         private void ClearChat_Click(object sender, RoutedEventArgs e)
         {
+            _history.Clear();
             TranscriptBox.Text = "🦆 Obrolan dibersihkan. Ada bug atau ide yang mau didiskusikan?";
             StatusText.Text = "Chat dibersihkan.";
         }
@@ -171,12 +173,19 @@ namespace MyCodingPet.Desktop.Windows
                 state.AiApiKey,
                 species,
                 petName,
-                _activeCts.Token);
+                _activeCts.Token,
+                _history);
 
             SendButton.IsEnabled = true;
 
             if (response.Success)
             {
+                _history.Add(new RubberDuckChatMessage("user", displayPrompt));
+                _history.Add(new RubberDuckChatMessage("assistant", response.Text));
+                var trimmed = RubberDuckLogic.TrimConversationHistory(_history, RubberDuckLogic.DefaultMaxHistoryMessages);
+                _history.Clear();
+                _history.AddRange(trimmed);
+
                 AppendTranscript($"\n\n{emoji} {petName}:\n{response.Text}");
                 StatusText.Text = response.RedactedSecretCount > 0
                     ? $"✅ Dijawab ({response.RedactedSecretCount} secret otomatis disamarkan)."
