@@ -37,6 +37,24 @@ namespace MyCodingPet.Desktop.Windows
             return grad;
         }
 
+        private void OnWeatherUpdated(object? sender, EventArgs e)
+        {
+            if (_isCleanedUp) return;
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_isCleanedUp)
+                    {
+                        RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
+                    }
+                }));
+                return;
+            }
+
+            RefreshDynamicSkyAndWeather(_clock.Elapsed.TotalSeconds);
+        }
+
         private void RefreshDynamicSkyAndWeather(double now)
         {
             var state = DesktopPetStore.State;

@@ -223,5 +223,43 @@ namespace MyCodingPet.Tests
             Assert.Equal("v4.1.0", info.Value.TagName);
             Assert.Equal("https://github.com/rholly4502/MyCodingPet/releases/tag/v4.1.0", info.Value.HtmlUrl);
         }
+
+        [Fact]
+        public void RubberDuckLogic_TrimConversationHistory_KeepsLatestTurnsAndDropsOrphanAssistant()
+        {
+            var raw = new[]
+            {
+                new RubberDuckChatMessage("user", "q1"),
+                new RubberDuckChatMessage("assistant", "a1"),
+                new RubberDuckChatMessage("user", "q2"),
+                new RubberDuckChatMessage("assistant", "a2"),
+                new RubberDuckChatMessage("user", "q3"),
+                new RubberDuckChatMessage("assistant", "a3"),
+                new RubberDuckChatMessage("user", "q4"),
+                new RubberDuckChatMessage("assistant", "   "),
+            };
+
+            // Last 6 items start at q2 (since a3, q4, empty assistant), then empty assistant is skipped
+            var trimmed = RubberDuckLogic.TrimConversationHistory(raw, 6);
+            Assert.Equal(5, trimmed.Count);
+            Assert.Equal("user", trimmed[0].Role);
+            Assert.Equal("q2", trimmed[0].Content);
+            Assert.Equal("q4", trimmed[4].Content);
+
+            // Odd window starting on assistant drops leading orphan assistant message
+            var oddTrimmed = RubberDuckLogic.TrimConversationHistory(
+                new[]
+                {
+                    new RubberDuckChatMessage("user", "q1"),
+                    new RubberDuckChatMessage("assistant", "a1"),
+                    new RubberDuckChatMessage("user", "q2"),
+                    new RubberDuckChatMessage("assistant", "a2"),
+                },
+                maxMessages: 3);
+            Assert.Equal(2, oddTrimmed.Count);
+            Assert.Equal("user", oddTrimmed[0].Role);
+            Assert.Equal("q2", oddTrimmed[0].Content);
+            Assert.Equal("a2", oddTrimmed[1].Content);
+        }
     }
 }

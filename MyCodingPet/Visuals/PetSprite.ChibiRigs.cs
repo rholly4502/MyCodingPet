@@ -53,6 +53,8 @@ namespace MyCodingPet.Visuals
         private Canvas _ghostBodyGroup = null!;
         private TranslateTransform _ghostFloatOffset = null!;
         private Ellipse _ghostStarWisp = null!;
+        private Polygon _foxLeftEarTip = null!;
+        private Polygon _foxRightEarTip = null!;
 
         // Front-layer species detail groups
         private Canvas _catDetails = null!;
@@ -218,12 +220,11 @@ namespace MyCodingPet.Visuals
             _chibiBackLayer.Children.Add(_penguinFlippersGroup);
 
             // 4. Boo (Ghost) ethereal floating scalloped body + soft glow + hovering star wisp
-            _ghostFloatOffset = new TranslateTransform(0, 0);
+            // (Floating translation is applied to _characterRig so body, face, hat, and aura stay locked together)
             _ghostBodyGroup = new Canvas
             {
                 Width = _size,
                 Height = _size,
-                RenderTransform = _ghostFloatOffset,
                 Visibility = Visibility.Collapsed,
                 IsHitTestVisible = false,
             };
@@ -374,7 +375,7 @@ namespace MyCodingPet.Visuals
             Canvas.SetTop(_bodyCrownGloss, 25.5 * _k);
             _chibiDetailLayer.Children.Add(_bodyCrownGloss);
 
-            // 1. Mochi (Cat): cream belly, 3 caramel forehead tabby stripes, delicate whiskers
+            // 1. Mochi (Cat): cream belly, 3 caramel forehead tabby stripes, tail stripes, delicate whiskers
             _catDetails = CreateDetailGroup();
             AddEllipse(_catDetails, 24 * _k, 16 * _k, 26 * _k, 50 * _k, Color.FromArgb(205, 255, 250, 240));
             var tabbyBrush = Frozen(Color.FromRgb(198, 134, 78));
@@ -382,9 +383,12 @@ namespace MyCodingPet.Visuals
             AddRoundedBar(_catDetails, 2.6 * _k, 7.2 * _k, 31.2 * _k, 24.5 * _k, tabbyBrush, -14);
             AddRoundedBar(_catDetails, 2.6 * _k, 7.2 * _k, 42.2 * _k, 24.5 * _k, tabbyBrush, 14);
             AddWhiskers(_catDetails, Color.FromRgb(138, 104, 78));
+            // Subtle tabby stripes on curved tail base
+            AddRoundedBar(_catDetails, 5.2 * _k, 2.3 * _k, 5.6 * _k, 42.0 * _k, tabbyBrush, -18);
+            AddRoundedBar(_catDetails, 5.2 * _k, 2.3 * _k, 6.8 * _k, 48.0 * _k, tabbyBrush, -28);
             _chibiDetailLayer.Children.Add(_catDetails);
 
-            // 2. Kitsune (Fox): fluffy white cheek tufts + white chest ruff
+            // 2. Kitsune (Fox): fluffy white cheek tufts + white chest ruff + dark espresso ear tips
             _foxDetails = CreateDetailGroup();
             var foxCream = Color.FromRgb(255, 248, 236);
             AddEllipse(_foxDetails, 15 * _k, 9.5 * _k, 12.5 * _k, 44.5 * _k, foxCream);
@@ -392,38 +396,67 @@ namespace MyCodingPet.Visuals
             AddEllipse(_foxDetails, 24 * _k, 15 * _k, 26 * _k, 51 * _k, foxCream);
             // Tiny center chest tuft highlight
             AddEllipse(_foxDetails, 10 * _k, 8 * _k, 33 * _k, 49 * _k, Color.FromArgb(235, 255, 252, 245));
+            var foxEarTipBrush = Frozen(Color.FromRgb(74, 42, 28));
+            _foxLeftEarTip = new Polygon
+            {
+                Points = new PointCollection
+                {
+                    new Point(18.5 * _k, 20.5 * _k),
+                    new Point(22 * _k, 11 * _k),
+                    new Point(27.2 * _k, 18.0 * _k),
+                },
+                Fill = foxEarTipBrush,
+                RenderTransform = _leftEarLag,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _foxRightEarTip = new Polygon
+            {
+                Points = new PointCollection
+                {
+                    new Point(57.5 * _k, 20.5 * _k),
+                    new Point(54 * _k, 11 * _k),
+                    new Point(48.8 * _k, 18.0 * _k),
+                },
+                Fill = foxEarTipBrush,
+                RenderTransform = _rightEarLag,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _characterRig.Children.Add(_foxLeftEarTip);
+            _characterRig.Children.Add(_foxRightEarTip);
             _chibiDetailLayer.Children.Add(_foxDetails);
 
-            // 3. Kuro (Black Cat): silver-dark whiskers + crimson-red collar + golden bell!
+            // 3. Kuro (Black Cat): silver-dark whiskers + crimson-red collar + golden bell (nudged cleanly below mouth)
             _kuroDetails = CreateDetailGroup();
             AddWhiskers(_kuroDetails, Color.FromRgb(147, 153, 178));
             var collar = new Rectangle
             {
                 Width = 34 * _k,
-                Height = 4.6 * _k,
-                RadiusX = 2.3 * _k,
-                RadiusY = 2.3 * _k,
+                Height = 4.4 * _k,
+                RadiusX = 2.2 * _k,
+                RadiusY = 2.2 * _k,
                 Fill = Frozen(Color.FromRgb(224, 68, 86)),
                 Stroke = Frozen(Color.FromRgb(110, 26, 40)),
                 StrokeThickness = Math.Max(0.7, 0.9 * _k),
                 IsHitTestVisible = false,
             };
             Canvas.SetLeft(collar, 21 * _k);
-            Canvas.SetTop(collar, 57.2 * _k);
+            Canvas.SetTop(collar, 59.8 * _k);
             _kuroDetails.Children.Add(collar);
             var bell = new Ellipse
             {
-                Width = 7.6 * _k,
-                Height = 7.6 * _k,
+                Width = 7.4 * _k,
+                Height = 7.4 * _k,
                 Fill = Frozen(Color.FromRgb(249, 217, 73)),
                 Stroke = Frozen(Color.FromRgb(145, 98, 28)),
                 StrokeThickness = Math.Max(0.8, 1.0 * _k),
                 IsHitTestVisible = false,
             };
-            Canvas.SetLeft(bell, 34.2 * _k);
-            Canvas.SetTop(bell, 58.6 * _k);
+            Canvas.SetLeft(bell, 34.3 * _k);
+            Canvas.SetTop(bell, 61.0 * _k);
             _kuroDetails.Children.Add(bell);
-            AddEllipse(_kuroDetails, 2.4 * _k, 2.0 * _k, 35.8 * _k, 60.0 * _k, Color.FromArgb(220, 255, 255, 255));
+            AddEllipse(_kuroDetails, 2.3 * _k, 1.9 * _k, 35.9 * _k, 62.4 * _k, Color.FromArgb(220, 255, 255, 255));
             _chibiDetailLayer.Children.Add(_kuroDetails);
 
             // 4. Volty (Original electric spark creature): cream tummy, amber forehead lightning tuft, cyan ear-bolt accents
@@ -458,11 +491,11 @@ namespace MyCodingPet.Visuals
             var capeStroke = Frozen(Color.FromRgb(64, 122, 62));
             var leafCoords = new (double X, double Y, double Angle, bool Light)[]
             {
-                (17.5, 54.0, -34, false),
-                (25.5, 56.5, -16, true),
-                (34.5, 57.2, 0, false),
-                (43.5, 56.5, 16, true),
-                (51.5, 54.0, 34, false),
+                (17.5, 56.5, -34, false),
+                (25.5, 59.0, -16, true),
+                (34.5, 59.6, 0, false),
+                (43.5, 59.0, 16, true),
+                (51.5, 56.5, 34, false),
             };
             for (var i = 0; i < leafCoords.Length; i++)
             {
@@ -515,6 +548,9 @@ namespace MyCodingPet.Visuals
             Canvas.SetTop(rightPod, 36 * _k);
             _botDetails.Children.Add(leftPod);
             _botDetails.Children.Add(rightPod);
+            // Crisp diagonal OLED glass glare across visor
+            AddRoundedBar(_botDetails, 2.0 * _k, 11.5 * _k, 23.0 * _k, 33.0 * _k, Frozen(Color.FromArgb(88, 255, 255, 255)), 24);
+            AddRoundedBar(_botDetails, 1.3 * _k, 8.0 * _k, 27.0 * _k, 34.5 * _k, Frozen(Color.FromArgb(62, 255, 255, 255)), 24);
             // Chest LED status indicator
             var chestPlate = new Rectangle
             {
@@ -526,7 +562,7 @@ namespace MyCodingPet.Visuals
                 IsHitTestVisible = false,
             };
             Canvas.SetLeft(chestPlate, 27 * _k);
-            Canvas.SetTop(chestPlate, 56.5 * _k);
+            Canvas.SetTop(chestPlate, 58.2 * _k);
             _botDetails.Children.Add(chestPlate);
             _botChestLed = new Ellipse
             {
@@ -536,9 +572,9 @@ namespace MyCodingPet.Visuals
                 IsHitTestVisible = false,
             };
             Canvas.SetLeft(_botChestLed, 30 * _k);
-            Canvas.SetTop(_botChestLed, 57.6 * _k);
+            Canvas.SetTop(_botChestLed, 59.3 * _k);
             _botDetails.Children.Add(_botChestLed);
-            AddRoundedBar(_botDetails, 9 * _k, 2.2 * _k, 36.5 * _k, 58.6 * _k, Frozen(Color.FromRgb(137, 220, 235)), 0);
+            AddRoundedBar(_botDetails, 9 * _k, 2.2 * _k, 36.5 * _k, 60.3 * _k, Frozen(Color.FromRgb(137, 220, 235)), 0);
             _chibiDetailLayer.Children.Add(_botDetails);
 
             // 7. Finny (Scuba Diver): crisp diagonal mask glare + gold chest dive-gauge dial
@@ -555,7 +591,7 @@ namespace MyCodingPet.Visuals
                 IsHitTestVisible = false,
             };
             Canvas.SetLeft(gauge, 33.5 * _k);
-            Canvas.SetTop(gauge, 54.5 * _k);
+            Canvas.SetTop(gauge, 56.5 * _k);
             _finnyDetails.Children.Add(gauge);
             _chibiDetailLayer.Children.Add(_finnyDetails);
 
@@ -565,27 +601,27 @@ namespace MyCodingPet.Visuals
             AddEllipse(_penguinDetails, 22 * _k, 20 * _k, 17 * _k, 31 * _k, snowWhite);
             AddEllipse(_penguinDetails, 22 * _k, 20 * _k, 37 * _k, 31 * _k, snowWhite);
             AddEllipse(_penguinDetails, 34 * _k, 27 * _k, 21 * _k, 39 * _k, snowWhite);
-            // Cozy crimson scarf + fluttering tail
+            // Cozy crimson scarf + fluttering tail (nudged below beak/mouth)
             var scarf = new Rectangle
             {
                 Width = 38 * _k,
-                Height = 6 * _k,
-                RadiusX = 3 * _k,
-                RadiusY = 3 * _k,
+                Height = 5.6 * _k,
+                RadiusX = 2.8 * _k,
+                RadiusY = 2.8 * _k,
                 Fill = Frozen(Color.FromRgb(230, 74, 96)),
                 Stroke = Frozen(Color.FromRgb(130, 32, 48)),
                 StrokeThickness = Math.Max(0.7, 0.95 * _k),
                 IsHitTestVisible = false,
             };
             Canvas.SetLeft(scarf, 19 * _k);
-            Canvas.SetTop(scarf, 54.5 * _k);
+            Canvas.SetTop(scarf, 57.5 * _k);
             _penguinDetails.Children.Add(scarf);
             var scarfTail = new Rectangle
             {
-                Width = 6.5 * _k,
-                Height = 11 * _k,
-                RadiusX = 2.5 * _k,
-                RadiusY = 2.5 * _k,
+                Width = 6.2 * _k,
+                Height = 10.5 * _k,
+                RadiusX = 2.4 * _k,
+                RadiusY = 2.4 * _k,
                 Fill = Frozen(Color.FromRgb(243, 102, 120)),
                 Stroke = Frozen(Color.FromRgb(130, 32, 48)),
                 StrokeThickness = Math.Max(0.7, 0.9 * _k),
@@ -593,16 +629,16 @@ namespace MyCodingPet.Visuals
                 IsHitTestVisible = false,
             };
             Canvas.SetLeft(scarfTail, 46.5 * _k);
-            Canvas.SetTop(scarfTail, 57 * _k);
+            Canvas.SetTop(scarfTail, 59.5 * _k);
             _penguinDetails.Children.Add(scarfTail);
-            // Cute golden-orange rounded penguin beak
+            // Cute golden-orange rounded penguin beak (positioned cleanly between glossy eyes and scarf)
             var beak = new Polygon
             {
                 Points = new PointCollection
                 {
-                    new Point(34 * _k, 45.5 * _k),
-                    new Point(42 * _k, 45.5 * _k),
-                    new Point(38 * _k, 51.0 * _k),
+                    new Point(34.2 * _k, 43.8 * _k),
+                    new Point(41.8 * _k, 43.8 * _k),
+                    new Point(38 * _k, 49.0 * _k),
                 },
                 Fill = Frozen(Color.FromRgb(250, 179, 80)),
                 Stroke = Frozen(Color.FromRgb(168, 96, 26)),
@@ -622,14 +658,14 @@ namespace MyCodingPet.Visuals
             // Iconic twin cream Shiba eyebrow dots (maro)
             AddEllipse(_shibaDetails, 4.6 * _k, 3.2 * _k, 25.5 * _k, 31.8 * _k, shibaCream);
             AddEllipse(_shibaDetails, 4.6 * _k, 3.2 * _k, 45.8 * _k, 31.8 * _k, shibaCream);
-            // Cozy teal bandana around neck
+            // Cozy teal bandana around neck (nudged cleanly below mouth)
             var bandana = new Polygon
             {
                 Points = new PointCollection
                 {
-                    new Point(22 * _k, 56.5 * _k),
-                    new Point(54 * _k, 56.5 * _k),
-                    new Point(38 * _k, 65.5 * _k),
+                    new Point(22 * _k, 59.0 * _k),
+                    new Point(54 * _k, 59.0 * _k),
+                    new Point(38 * _k, 67.2 * _k),
                 },
                 Fill = Frozen(Color.FromRgb(116, 199, 190)),
                 Stroke = Frozen(Color.FromRgb(48, 114, 110)),
@@ -675,7 +711,7 @@ namespace MyCodingPet.Visuals
                 Fill = Frozen(Color.FromRgb(235, 130, 148)),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 14.5 * _k),
+                Margin = new Thickness(0, 0, 0, 16.5 * _k),
                 Visibility = Visibility.Collapsed,
                 IsHitTestVisible = false,
             };
@@ -745,6 +781,8 @@ namespace MyCodingPet.Visuals
         {
             _bodyCrownGloss.Visibility = Visibility.Collapsed;
             _foxFluffyTailGroup.Visibility = Visibility.Collapsed;
+            _foxLeftEarTip.Visibility = Visibility.Collapsed;
+            _foxRightEarTip.Visibility = Visibility.Collapsed;
             _shibaTailGroup.Visibility = Visibility.Collapsed;
             _penguinFlippersGroup.Visibility = Visibility.Collapsed;
             _ghostBodyGroup.Visibility = Visibility.Collapsed;
@@ -759,6 +797,7 @@ namespace MyCodingPet.Visuals
             _shibaDetails.Visibility = Visibility.Collapsed;
             _glossyEyesPanel.Visibility = Visibility.Collapsed;
             _chibiNose.Visibility = Visibility.Collapsed;
+            _ghostFloatOffset.Y = 0.0;
         }
 
         private void ApplyChibiSpeciesStyle(PetSpecies species)
@@ -776,7 +815,8 @@ namespace MyCodingPet.Visuals
 
             var irisColor = species switch
             {
-                PetSpecies.Bot => Color.FromRgb(22, 46, 64),
+                // Glowing cyan OLED eyes on Byte's dark visor for crisp contrast
+                PetSpecies.Bot => Color.FromRgb(42, 184, 224),
                 PetSpecies.Kuro => Color.FromRgb(26, 48, 36),
                 PetSpecies.Ghost => Color.FromRgb(42, 34, 72),
                 _ => Color.FromRgb(36, 26, 28),
@@ -784,7 +824,7 @@ namespace MyCodingPet.Visuals
             var glowColor = species switch
             {
                 PetSpecies.Kuro => Color.FromRgb(122, 240, 168),
-                PetSpecies.Bot => Color.FromRgb(137, 220, 235),
+                PetSpecies.Bot => Color.FromRgb(175, 246, 255),
                 PetSpecies.Ghost => Color.FromRgb(180, 190, 254),
                 PetSpecies.Sprout => Color.FromRgb(130, 212, 126),
                 PetSpecies.Finny => Color.FromRgb(116, 199, 236),
@@ -792,8 +832,13 @@ namespace MyCodingPet.Visuals
                 PetSpecies.Volty => Color.FromRgb(236, 162, 62),
                 _ => Color.FromRgb(198, 134, 78),
             };
+            var irisStroke = species == PetSpecies.Bot
+                ? Frozen(Color.FromArgb(220, 165, 243, 252))
+                : Frozen(Color.FromArgb(200, 20, 18, 28));
             _glossyLeftIris.Fill = Frozen(irisColor);
             _glossyRightIris.Fill = Frozen(irisColor);
+            _glossyLeftIris.Stroke = irisStroke;
+            _glossyRightIris.Stroke = irisStroke;
             _glossyLeftGlow.Fill = Frozen(glowColor);
             _glossyRightGlow.Fill = Frozen(glowColor);
 
@@ -817,6 +862,8 @@ namespace MyCodingPet.Visuals
                     break;
                 case PetSpecies.Fox:
                     _foxFluffyTailGroup.Visibility = Visibility.Visible;
+                    _foxLeftEarTip.Visibility = Visibility.Visible;
+                    _foxRightEarTip.Visibility = Visibility.Visible;
                     _foxDetails.Visibility = Visibility.Visible;
                     break;
                 case PetSpecies.Kuro:
@@ -879,17 +926,31 @@ namespace MyCodingPet.Visuals
         {
             if (_species == PetSpecies.Ghost)
             {
-                var bobAmp = sleeping ? 1.8 : 3.4;
-                var bobSpeed = sleeping ? 2.2 : 3.8;
-                _ghostFloatOffset.Y = Math.Sin(phaseSec * bobSpeed) * bobAmp * _k;
+                var bobAmp = sleeping ? 1.8 : 3.6;
+                var bobSpeed = sleeping ? 2.2 : 3.6;
+                var bob = Math.Sin(phaseSec * bobSpeed);
+                // Moves _characterRig (body + face + hat + aura) together cleanly
+                _ghostFloatOffset.Y = (bob * bobAmp - 2.0) * _k;
                 _ghostStarWisp.Opacity = 0.55 + 0.45 * Math.Sin(phaseSec * 5.2);
+                if (!airborne)
+                {
+                    var hoverScale = 0.88 + 0.12 * bob;
+                    _shadowScale.ScaleX = hoverScale;
+                    _shadowScale.ScaleY = hoverScale;
+                    _shadow.Opacity = 0.65 + 0.18 * bob;
+                }
             }
             else if (_species == PetSpecies.Penguin)
             {
+                _ghostFloatOffset.Y = 0.0;
                 var flapAmp = airborne ? 26.0 : (walkIntensity > 0.08 ? 16.0 * walkIntensity : 5.0);
                 var flapWave = Math.Sin(phaseSec * (airborne ? 14.0 : 9.0)) * flapAmp;
                 _leftFlipperRotate.Angle = 18.0 + flapWave;
                 _rightFlipperRotate.Angle = -18.0 - flapWave;
+            }
+            else if (_ghostFloatOffset.Y != 0.0)
+            {
+                _ghostFloatOffset.Y = 0.0;
             }
         }
 

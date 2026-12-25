@@ -199,6 +199,49 @@ namespace MyCodingPet.Desktop.Services
             }
             _menu.Items.Add(ambienceMenu);
 
+            var weatherSnap = DesktopWeatherService.GetCurrentSnapshot();
+            var weatherMenu = new ToolStripMenuItem($"🌦️ Cuaca Desktop: {DesktopWeatherLogic.ModeEmoji(weatherSnap.Mode)} {DesktopWeatherLogic.ModeShortLabel(weatherSnap.Mode)}");
+            var weatherModes = new[]
+            {
+                (DesktopWeatherMode.Off, "🚫 OFF (Default, 0 koneksi)"),
+                (DesktopWeatherMode.AutoAmbience, "🎧 Ikut Ambience"),
+                (DesktopWeatherMode.Rain, "🌧 Hujan (Preset)"),
+                (DesktopWeatherMode.Snow, "❄️ Salju (Preset)"),
+                (DesktopWeatherMode.Sakura, "🌸 Sakura (Preset)"),
+                (DesktopWeatherMode.Autumn, "🍃 Daun Gugur (Preset)"),
+                (DesktopWeatherMode.LiveCity, $"🌍 Kota Live ({DesktopWeatherLogic.GetCityById(state.DesktopWeatherCityId).DisplayName})"),
+            };
+            for (var i = 0; i < weatherModes.Length; i++)
+            {
+                var (wMode, wLabel) = weatherModes[i];
+                var wItem = new ToolStripMenuItem(wLabel)
+                {
+                    Checked = (DesktopWeatherMode)state.DesktopWeatherMode == wMode,
+                };
+                wItem.Click += (_, _) =>
+                {
+                    DesktopPetStore.Mutate(s => s.DesktopWeatherMode = (int)wMode);
+                    if (wMode == DesktopWeatherMode.LiveCity)
+                    {
+                        DesktopWeatherService.ForceRefreshLiveCity();
+                    }
+                };
+                weatherMenu.DropDownItems.Add(wItem);
+            }
+            _menu.Items.Add(weatherMenu);
+
+            var wallClimbItem = new ToolStripMenuItem("🧗 Panjat & Melayang!");
+            wallClimbItem.Click += (_, _) => DesktopAppHost.TriggerWallClimb();
+            _menu.Items.Add(wallClimbItem);
+
+            var laserItem = new ToolStripMenuItem("🔴 Laser Pointer");
+            laserItem.Click += (_, _) => DesktopAppHost.ToggleLaserPointer();
+            _menu.Items.Add(laserItem);
+
+            var duckItem = new ToolStripMenuItem("🦆 Tanya Pet (AI)");
+            duckItem.Click += (_, _) => DesktopAppHost.OpenRubberDuck();
+            _menu.Items.Add(duckItem);
+
             var perchToggle = new ToolStripMenuItem("🪟 Duduk di Jendela Aktif")
             {
                 Checked = state.DesktopWindowPerchEnabled,

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace MyCodingPet.Services
@@ -53,12 +54,63 @@ namespace MyCodingPet.Services
         }
     }
 
+    public readonly struct RubberDuckChatMessage
+    {
+        public RubberDuckChatMessage(string role, string content)
+        {
+            Role = role ?? "user";
+            Content = content ?? string.Empty;
+        }
+
+        public string Role { get; }
+        public string Content { get; }
+    }
+
     /// <summary>
     /// Pure prompt builder and multi-provider JSON response parser (OpenAI-compatible + Ollama native)
     /// for the opt-in AI Rubber Duck pet companion.
     /// </summary>
     public static class RubberDuckLogic
     {
+        public const int DefaultMaxHistoryMessages = 6;
+
+        /// <summary>
+        /// Keeps at most the latest <paramref name="maxMessages"/> non-empty chat turns
+        /// and drops any leading orphan assistant turn so providers receive clean alternating context.
+        /// </summary>
+        public static List<RubberDuckChatMessage> TrimConversationHistory(
+            IReadOnlyList<RubberDuckChatMessage>? history,
+            int maxMessages = DefaultMaxHistoryMessages)
+        {
+            var result = new List<RubberDuckChatMessage>();
+            if (history == null || history.Count == 0 || maxMessages <= 0)
+            {
+                return result;
+            }
+
+            var start = Math.Max(0, history.Count - maxMessages);
+            for (var i = start; i < history.Count; i++)
+            {
+                var msg = history[i];
+                if (string.IsNullOrWhiteSpace(msg.Content))
+                {
+                    continue;
+                }
+
+                var role = string.Equals(msg.Role, "assistant", StringComparison.OrdinalIgnoreCase)
+                    ? "assistant"
+                    : "user";
+                result.Add(new RubberDuckChatMessage(role, msg.Content.Trim()));
+            }
+
+            while (result.Count > 0 && result[0].Role == "assistant")
+            {
+                result.RemoveAt(0);
+            }
+
+            return result;
+        }
+
         public static string BuildSystemPrompt(PetSpecies species, string? customName)
         {
             var name = string.IsNullOrWhiteSpace(customName) ? PetNames.DefaultName(species) : customName!.Trim();

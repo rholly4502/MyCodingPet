@@ -315,6 +315,7 @@ namespace MyCodingPet.Desktop.Windows
                                 _particles.EmitSparkles(_trampolineLeftX + DesktopToyAndParkourMath.TrampolinePadWidthPx * 0.5, floorY - 18.0, 6);
                             }
 
+                            DesktopSoundService.PlayBounce();
                             var leveled = DesktopPetStore.RecordTrampolineBounce(out var rewarded);
                             agent.LaunchFromTrampoline(now, leveled, rewarded);
                             break;

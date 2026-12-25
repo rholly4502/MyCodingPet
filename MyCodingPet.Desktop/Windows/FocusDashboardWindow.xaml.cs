@@ -233,6 +233,7 @@ namespace MyCodingPet.Desktop.Windows
                 DesktopPetStore.FocusStateChanged -= OnFocusStateChanged;
                 DesktopAppHost.MonitorChanged -= OnDesktopMonitorChanged;
                 FocusAmbienceService.ModeChanged -= OnAmbienceModeChanged;
+                DesktopWeatherService.WeatherUpdated -= OnWeatherUpdated;
                 _isSubscribed = false;
             }
 
@@ -247,6 +248,7 @@ namespace MyCodingPet.Desktop.Windows
             DesktopPetStore.FocusStateChanged += OnFocusStateChanged;
             DesktopAppHost.MonitorChanged += OnDesktopMonitorChanged;
             FocusAmbienceService.ModeChanged += OnAmbienceModeChanged;
+            DesktopWeatherService.WeatherUpdated += OnWeatherUpdated;
             _isSubscribed = true;
         }
 

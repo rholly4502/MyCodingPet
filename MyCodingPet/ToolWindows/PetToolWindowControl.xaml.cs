@@ -1288,7 +1288,7 @@ namespace MyCodingPet.ToolWindows
             if (sender is FrameworkElement fe &&
                 fe.Tag is string tagStr &&
                 int.TryParse(tagStr, out var spInt) &&
-                spInt >= 0 && spInt <= (int)PetSpecies.Finny)
+                Enum.IsDefined(typeof(PetSpecies), spInt))
             {
                 e.Handled = true;
                 TogglePartyMemberFromUi((PetSpecies)spInt);
@@ -1305,7 +1305,7 @@ namespace MyCodingPet.ToolWindows
 
             PetStore.Mutate(s => s.TogglePartyMember(species));
             var count = PetStore.State.GetActiveParty().Count;
-            SetSpeech($"Party diupdate ({count}/4 pet) — {PetNames.DefaultName(species)} diatur!");
+            SetSpeech($"Party diupdate ({count}/{PetState.MaxPartySize} pet) — {PetNames.DefaultName(species)} diatur!");
         }
 
         private void PowerButton_Click(object sender, RoutedEventArgs e)
@@ -1321,7 +1321,7 @@ namespace MyCodingPet.ToolWindows
             _editingParty = !_editingParty;
             RefreshUi();
             SetSpeech(_editingParty
-                ? "Mode Pilih Party aktif! Klik karakter mana saja di atas (maks 4) lalu klik Selesai."
+                ? $"Mode Pilih Party aktif! Klik karakter mana saja di atas (maks {PetState.MaxPartySize}) lalu klik Selesai."
                 : $"Party tersimpan ({PetStore.State.GetActiveParty().Count} pet)!");
         }
 
@@ -1800,7 +1800,7 @@ namespace MyCodingPet.ToolWindows
         {
             PetStore.Mutate(s =>
             {
-                var next = (s.PartySize % 4) + 1;
+                var next = (s.PartySize % PetState.MaxPartySize) + 1;
                 s.PartySize = next;
                 if (s.PartyMembers != null && next > s.PartyMembers.Count)
                 {
