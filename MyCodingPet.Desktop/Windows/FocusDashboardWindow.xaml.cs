@@ -163,10 +163,7 @@ namespace MyCodingPet.Desktop.Windows
 
             _particles = new PetParticleSystem(ParticleCanvas);
             SpriteHost.Content = _sprite;
-            _sprite.SetSpecies((PetSpecies)DesktopPetStore.State.Species);
-            _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
-            _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
-            SyncCustomSkin();
+            SyncDashboardSpriteVisuals();
             PetBounceTransform.X = _petX;
 
             _quipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(40) };
@@ -272,10 +269,7 @@ namespace MyCodingPet.Desktop.Windows
             if (IsVisible && WindowState != WindowState.Minimized)
             {
                 _lastFrameSec = _clock.Elapsed.TotalSeconds;
-                _sprite.SetSpecies((PetSpecies)DesktopPetStore.State.Species);
-                _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
-                _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
-                SyncCustomSkin();
+                SyncDashboardSpriteVisuals();
                 RefreshUi();
                 SyncTimersAndRendering();
             }
@@ -401,12 +395,21 @@ namespace MyCodingPet.Desktop.Windows
             RefreshUi();
         }
 
+        private void SyncDashboardSpriteVisuals()
+        {
+            var state = DesktopPetStore.State;
+            var sp = (PetSpecies)state.Species;
+            _sprite.SetSpecies(sp);
+            _sprite.SetHat(state.GetHatForSpecies(sp), detectiveOverride: false);
+            _sprite.SetEvolution(PetNames.GetEvolutionStage(state.Level));
+            var isNight = RoomWeatherAndUpdateLogic.GetTimeOfDaySlot(DateTime.Now.Hour) == TimeOfDaySlot.Night;
+            _sprite.SetNightGlow(state.DesktopNightGlowEnabled && isNight && !state.LowPowerMode);
+            SyncCustomSkin();
+        }
+
         private void OnStoreChanged(object? sender, EventArgs e)
         {
-            _sprite.SetSpecies((PetSpecies)DesktopPetStore.State.Species);
-            _sprite.SetHat((PetHat)DesktopPetStore.State.SelectedHat, detectiveOverride: false);
-            _sprite.SetEvolution(PetNames.GetEvolutionStage(DesktopPetStore.State.Level));
-            SyncCustomSkin();
+            SyncDashboardSpriteVisuals();
             RefreshUi();
             SyncTimersAndRendering();
         }
@@ -1202,7 +1205,11 @@ namespace MyCodingPet.Desktop.Windows
         private void HatButton_Click(object sender, RoutedEventArgs e)
         {
             var next = PetNames.NextUnlockedHat((PetHat)DesktopPetStore.State.SelectedHat, DesktopPetStore.State);
-            DesktopPetStore.Mutate(s => s.SelectedHat = (int)next);
+            DesktopPetStore.Mutate(s =>
+            {
+                s.SelectedHat = (int)next;
+                s.SetHatForSpecies((PetSpecies)s.Species, null);
+            });
             _squashYSpring.Impulse(-3.5);
             _sprite.ImpulseSecondary(65.0, 0);
             _particles.EmitSparkles(_petX + 38, 70, 4);

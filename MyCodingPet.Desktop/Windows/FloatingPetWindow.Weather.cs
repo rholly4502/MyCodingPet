@@ -13,6 +13,19 @@ namespace MyCodingPet.Desktop.Windows
     {
         private double _nextWeatherEmitSec;
         private double _nextStormFlashCheckSec = 18.0;
+        private double _nextWeatherSnapshotSec = -1.0;
+        private volatile bool _weatherCacheDirty = true;
+        private DesktopWeatherSnapshot _cachedWeatherSnap;
+
+        private void OnWeatherUpdated(object? sender, EventArgs e)
+        {
+            _weatherCacheDirty = true;
+        }
+
+        private void InvalidateWeatherSnapshotCache()
+        {
+            _weatherCacheDirty = true;
+        }
 
         private void StepDesktopWeather(
             double now,
@@ -22,7 +35,13 @@ namespace MyCodingPet.Desktop.Windows
             out ActiveWeatherVisual visual,
             out double windDrift)
         {
-            var snap = DesktopWeatherService.GetCurrentSnapshot();
+            if (_weatherCacheDirty || now >= _nextWeatherSnapshotSec)
+            {
+                _weatherCacheDirty = false;
+                _cachedWeatherSnap = DesktopWeatherService.GetCurrentSnapshot();
+                _nextWeatherSnapshotSec = now + 1.5;
+            }
+            var snap = _cachedWeatherSnap;
             visual = snap.Visual;
             windDrift = 0.0;
 

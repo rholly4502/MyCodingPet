@@ -24,17 +24,39 @@ namespace MyCodingPet.Desktop.Windows
             var pt = System.Windows.Forms.Cursor.Position;
             var screen = System.Windows.Forms.Screen.FromPoint(pt).WorkingArea;
 
+            var sp = (PetSpecies)DesktopPetStore.State.Species;
+            var name = string.IsNullOrWhiteSpace(DesktopPetStore.State.Name)
+                ? PetNames.DefaultName(sp)
+                : DesktopPetStore.State.Name;
+            HeaderText.Text = $"{PetNames.Emoji(sp)} {name} · Quick Bar (Ctrl+Alt+Shift+K · Esc tutup)";
+
+            // Position roughly first so Windows chooses the right monitor/DPI before final clamp
+            Left = pt.X - 240;
+            Top = pt.Y - 110;
+            Show();
+            UpdateLayout();
+
             double scaleX = 1.0;
             double scaleY = 1.0;
             try
             {
-                var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
-                if (dpi.DpiScaleX > 0.1) scaleX = dpi.DpiScaleX;
-                if (dpi.DpiScaleY > 0.1) scaleY = dpi.DpiScaleY;
+                var source = PresentationSource.FromVisual(this);
+                if (source?.CompositionTarget != null)
+                {
+                    var m = source.CompositionTarget.TransformToDevice;
+                    if (m.M11 > 0.1) scaleX = m.M11;
+                    if (m.M22 > 0.1) scaleY = m.M22;
+                }
+                else
+                {
+                    var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+                    if (dpi.DpiScaleX > 0.1) scaleX = dpi.DpiScaleX;
+                    if (dpi.DpiScaleY > 0.1) scaleY = dpi.DpiScaleY;
+                }
             }
             catch
             {
-                // Fallback to 1.0 DPI scale if visual not yet attached.
+                // Fallback to 1.0 DPI scale if visual handle unavailable.
             }
 
             var cursorX = pt.X / scaleX;
@@ -49,14 +71,6 @@ namespace MyCodingPet.Desktop.Windows
 
             Left = Math.Max(areaLeft + 8, Math.Min(areaRight - targetW - 8, cursorX - targetW * 0.5));
             Top = Math.Max(areaTop + 8, Math.Min(areaBottom - targetH - 8, cursorY - targetH - 12));
-
-            var sp = (PetSpecies)DesktopPetStore.State.Species;
-            var name = string.IsNullOrWhiteSpace(DesktopPetStore.State.Name)
-                ? PetNames.DefaultName(sp)
-                : DesktopPetStore.State.Name;
-            HeaderText.Text = $"{PetNames.Emoji(sp)} {name} · Quick Bar (Ctrl+Alt+Shift+K · Esc tutup)";
-
-            Show();
             Activate();
         }
 

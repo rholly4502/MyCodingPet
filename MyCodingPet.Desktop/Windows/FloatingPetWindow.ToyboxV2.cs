@@ -21,7 +21,7 @@ namespace MyCodingPet.Desktop.Windows
     {
         private sealed class SoapBubbleVisual
         {
-            public Ellipse Shape = null!;
+            public FrameworkElement Shape = null!;
             public TranslateTransform Pos = null!;
             public double BaseX;
             public double Y;
@@ -38,6 +38,11 @@ namespace MyCodingPet.Desktop.Windows
         private Border? _cardboardBoxVisual;
         private TranslateTransform? _cardboardBoxPos;
         private double _cardboardBoxLeftX;
+        private bool _draggingCardboardBox;
+        private bool _boxDraggedMoved;
+        private Point _boxDragStartPt;
+        private double _boxDragStartLeftX;
+        private int _lastBoxZIndex = -1;
         private double _nextBoxVisitSec = 16.0;
 
         private readonly List<SoapBubbleVisual> _soapBubbles = new List<SoapBubbleVisual>(18);
@@ -51,6 +56,7 @@ namespace MyCodingPet.Desktop.Windows
         private static readonly SolidColorBrush BoxBorderBrush = FreezeV41Brush(Color.FromRgb(120, 82, 46));
         private static readonly SolidColorBrush BubbleFillBrush = FreezeV41Brush(Color.FromArgb(62, 180, 230, 255));
         private static readonly SolidColorBrush BubbleStrokeBrush = FreezeV41Brush(Color.FromArgb(190, 245, 250, 255));
+        private static readonly SolidColorBrush BubbleGlintBrush = FreezeV41Brush(Color.FromArgb(220, 255, 255, 255));
 
         private static SolidColorBrush FreezeV41Brush(Color c)
         {
@@ -76,6 +82,14 @@ namespace MyCodingPet.Desktop.Windows
 
                 var radius = 9.0 + _rng.NextDouble() * 8.5;
                 var pos = new TranslateTransform(originX - radius, originY - radius);
+                var container = new Grid
+                {
+                    Width = radius * 2.0,
+                    Height = radius * 2.0,
+                    Cursor = Cursors.Hand,
+                    RenderTransform = pos,
+                    ToolTip = "Klik untuk pecahkan! (+2 XP, +1 🪙)",
+                };
                 var ellipse = new Ellipse
                 {
                     Width = radius * 2.0,
@@ -83,14 +97,24 @@ namespace MyCodingPet.Desktop.Windows
                     Fill = BubbleFillBrush,
                     Stroke = BubbleStrokeBrush,
                     StrokeThickness = 1.4,
-                    Cursor = Cursors.Hand,
-                    RenderTransform = pos,
-                    ToolTip = "Klik untuk pecahkan! (+2 XP, +1 🪙)",
                 };
+                var glintSize = Math.Max(3.2, radius * 0.36);
+                var glint = new Ellipse
+                {
+                    Width = glintSize,
+                    Height = glintSize * 0.72,
+                    Fill = BubbleGlintBrush,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(radius * 0.42, radius * 0.35, 0, 0),
+                    IsHitTestVisible = false,
+                };
+                container.Children.Add(ellipse);
+                container.Children.Add(glint);
 
                 var bubble = new SoapBubbleVisual
                 {
-                    Shape = ellipse,
+                    Shape = container,
                     Pos = pos,
                     BaseX = originX + (_rng.NextDouble() - 0.5) * 44.0,
                     Y = originY - _rng.NextDouble() * 14.0,
@@ -101,14 +125,14 @@ namespace MyCodingPet.Desktop.Windows
                     MaxAge = 8.5 + _rng.NextDouble() * 3.0,
                 };
 
-                ellipse.MouseLeftButtonDown += (_, e) =>
+                container.MouseLeftButtonDown += (_, e) =>
                 {
                     e.Handled = true;
                     PopBubble(bubble);
                 };
 
                 _soapBubbles.Add(bubble);
-                OverlayCanvas.Children.Add(ellipse);
+                OverlayCanvas.Children.Add(container);
             }
         }
 
@@ -144,10 +168,12 @@ namespace MyCodingPet.Desktop.Windows
             _congaUntilSec = now + 11.0;
 
             var leader = _agents[0];
+            leader.BeginCongaLeader(11.0, now);
             var maxX = Math.Max(EdgeMargin, OverlayWidth - leader.Size - EdgeMargin);
+            var dir = leader.FacingDir >= 0.0 ? 1.0 : -1.0;
             for (var i = 1; i < _agents.Count; i++)
             {
-                var target = V41FeaturesLogic.ComputeCongaTargetX((leader.CenterX - leader.Size * 0.5), 1.0, i, 54.0, EdgeMargin, maxX);
+                var target = V41FeaturesLogic.ComputeCongaTargetX((leader.CenterX - leader.Size * 0.5), dir, i, 54.0, EdgeMargin, maxX);
                 _agents[i].StartCongaFollow(target, 11.0, now);
             }
             DesktopSoundService.PlayFocusStart();
@@ -252,17 +278,54 @@ namespace MyCodingPet.Desktop.Windows
                     Background = Brushes.Transparent,
                     Child = boxGrid,
                     RenderTransform = _cardboardBoxPos,
-                    ToolTip = "Kardus Cozy — klik untuk panggil pet ngintip!",
+                    ToolTip = "Kardus Cozy — klik untuk panggil pet ngintip, drag untuk geser!",
                     Cursor = Cursors.Hand,
                 };
                 _cardboardBoxVisual.MouseLeftButtonDown += (_, e) =>
                 {
                     e.Handled = true;
-                    InvitePetIntoBox(_clock.Elapsed.TotalSeconds);
+                    _draggingCardboardBox = true;
+                    _boxDraggedMoved = false;
+                    _boxDragStartPt = e.GetPosition(OverlayCanvas);
+                    _boxDragStartLeftX = _cardboardBoxLeftX;
+                    _cardboardBoxVisual.CaptureMouse();
+                };
+                _cardboardBoxVisual.MouseMove += (_, e) =>
+                {
+                    if (!_draggingCardboardBox || e.LeftButton != MouseButtonState.Pressed) return;
+                    var dx = e.GetPosition(OverlayCanvas).X - _boxDragStartPt.X;
+                    if (Math.Abs(dx) > 4.0) _boxDraggedMoved = true;
+                    _cardboardBoxLeftX = Math.Max(EdgeMargin, Math.Min(OverlayWidth - CardboardBoxWidth - EdgeMargin, _boxDragStartLeftX + dx));
+                    _cardboardBoxPos!.X = _cardboardBoxLeftX;
+                };
+                _cardboardBoxVisual.MouseLeftButtonUp += (_, e) =>
+                {
+                    if (!_draggingCardboardBox) return;
+                    _draggingCardboardBox = false;
+                    if (_cardboardBoxVisual.IsMouseCaptured) _cardboardBoxVisual.ReleaseMouseCapture();
+                    e.Handled = true;
+                    if (!_boxDraggedMoved)
+                    {
+                        InvitePetIntoBox(_clock.Elapsed.TotalSeconds);
+                    }
                 };
                 OverlayCanvas.Children.Add(_cardboardBoxVisual);
-                Panel.SetZIndex(_cardboardBoxVisual, 4);
+                _lastBoxZIndex = 25;
+                Panel.SetZIndex(_cardboardBoxVisual, 25);
                 _cardboardBoxLeftX = Math.Max(EdgeMargin + 20.0, overlayWidth * 0.22);
+            }
+
+            // Place box in front of pet (Z=60) when occupied so pet visibly peeks out, behind pets (Z=25) when empty
+            var boxOccupied = false;
+            for (var i = 0; i < _agents.Count; i++)
+            {
+                if (_agents[i].IsInCardboardBox) { boxOccupied = true; break; }
+            }
+            var targetZ = boxOccupied ? 60 : 25;
+            if (targetZ != _lastBoxZIndex)
+            {
+                _lastBoxZIndex = targetZ;
+                Panel.SetZIndex(_cardboardBoxVisual, targetZ);
             }
 
             _cardboardBoxLeftX = Math.Max(EdgeMargin, Math.Min(overlayWidth - CardboardBoxWidth - EdgeMargin, _cardboardBoxLeftX));

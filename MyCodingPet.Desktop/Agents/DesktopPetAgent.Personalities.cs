@@ -34,12 +34,23 @@ namespace MyCodingPet.Desktop.Agents
         private double _nextNightCheckSec = -1.0;
         private bool _cachedIsNight;
         private double _lastCpuReactSec = -999.0;
+        private double _v41WalkIntensity;
+        private double _congaLeaderUntilSec;
 
+        public bool IsDisposed { get; private set; }
         public bool IsStacking => _stackHost != null;
         public bool IsInCardboardBox => _inCardboardBox;
         public bool IsAvailableForChoreography =>
-            _mode == Mode.Wander && !_pointerDown && !_dragActive && !_inCardboardBox && _stackHost == null &&
+            !IsDisposed && _mode == Mode.Wander && !_pointerDown && !_dragActive && !_inCardboardBox && _stackHost == null &&
             !IsClimbingOrGliding && !DesktopPetStore.State.FocusShieldEnabled;
+
+        public void BeginCongaLeader(double durationSec, double now)
+        {
+            if (_mode == Mode.Sleeping) WakeUp();
+            _lastActivitySec = now;
+            _congaLeaderUntilSec = now + durationSec;
+            if (Math.Abs(_dir) < 0.5) _dir = 1.0;
+        }
 
         public void ApplyPerPetLoadout()
         {
@@ -148,6 +159,7 @@ namespace MyCodingPet.Desktop.Agents
             var now = ctx.Now;
             var dt = ctx.Dt;
             var state = DesktopPetStore.State;
+            _v41WalkIntensity = 0.0;
 
             // Cache time-of-day check every 30s instead of hitting DateTime.Now every frame
             if (now >= _nextNightCheckSec)
@@ -167,7 +179,7 @@ namespace MyCodingPet.Desktop.Agents
             // Piggyback stack rider positioning
             if (_stackHost != null)
             {
-                if (now >= _stackUntilSec || _dragActive || !_stackHost.IsAvailableForChoreography)
+                if (now >= _stackUntilSec || _dragActive || _stackHost.IsDisposed || !_stackHost.IsAvailableForChoreography)
                 {
                     _stackHost = null;
                     _fallVy = -140.0;
@@ -201,6 +213,21 @@ namespace MyCodingPet.Desktop.Agents
                 return true;
             }
 
+            // Conga Parade leader marches actively across the taskbar and bounces at screen edges
+            if (IsLeader && now < _congaLeaderUntilSec && _mode == Mode.Wander && !_dragActive && !state.FocusShieldEnabled)
+            {
+                var minX = EdgeMargin;
+                var maxX = Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin);
+                _rx += _dir * 86.0 * dt;
+                if (_rx <= minX) { _rx = minX; _dir = 1.0; }
+                else if (_rx >= maxX) { _rx = maxX; _dir = -1.0; }
+                _ry = ctx.FloorY - Size;
+                hopOffset -= Math.Abs(Math.Sin(now * 9.5 + _phaseSeed)) * 4.0;
+                tiltOffset += _dir * 5.0;
+                _v41WalkIntensity = 1.25;
+                return true;
+            }
+
             // Party choreography (Conga Parade & Nap Huddle)
             if ((_partyIsConga || _partyIsHuddle) && now < _partyMoveUntilSec && _mode == Mode.Wander)
             {
@@ -213,6 +240,7 @@ namespace MyCodingPet.Desktop.Agents
                     _ry = ctx.FloorY - Size;
                     hopOffset -= Math.Abs(Math.Sin(now * 9.5 + _phaseSeed)) * 3.5;
                     tiltOffset += _dir * 4.5;
+                    _v41WalkIntensity = _partyIsConga ? 1.2 : 0.9;
                     return true;
                 }
                 else if (_partyIsHuddle)
@@ -258,6 +286,7 @@ namespace MyCodingPet.Desktop.Agents
                     _rx = PetMotionMath.Clamp(_rx + _dir * 128.0 * dt, EdgeMargin, Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin));
                     _ry = ctx.FloorY - Size;
                     tiltOffset += _dir * 14.0;
+                    _v41WalkIntensity = 0.0;
                     if (_rng.NextDouble() < 0.25)
                     {
                         _particles.EmitSparkles(CenterX, ctx.FloorY - 4.0, 1);
@@ -266,6 +295,7 @@ namespace MyCodingPet.Desktop.Agents
 
                 case PetQuirkKind.CatLoaf:
                     _ry = ctx.FloorY - Size;
+                    _v41WalkIntensity = 0.0;
                     return true;
 
                 case PetQuirkKind.GhostPhase:
@@ -280,11 +310,13 @@ namespace MyCodingPet.Desktop.Agents
 
                 case PetQuirkKind.VoltyStaticDash:
                     _rx = PetMotionMath.Clamp(_rx + _dir * 145.0 * dt, EdgeMargin, Math.Max(EdgeMargin, ctx.OverlayWidth - Size - EdgeMargin));
+                    _ry = ctx.FloorY - Size;
+                    _v41WalkIntensity = 1.65;
                     if (_rng.NextDouble() < 0.22)
                     {
                         _particles.EmitZap(CenterX, _ry + Size * 0.5, 1);
                     }
-                    break;
+                    return true;
 
                 case PetQuirkKind.FinnyBubble:
                     if (_rng.NextDouble() < 0.08)

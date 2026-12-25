@@ -374,6 +374,10 @@ namespace MyCodingPet.Desktop.Agents
 
         public void Dispose()
         {
+            if (IsDisposed) return;
+            IsDisposed = true;
+            _stackHost = null;
+
             if (_root.IsMouseCaptured)
             {
                 _root.ReleaseMouseCapture();
@@ -382,6 +386,7 @@ namespace MyCodingPet.Desktop.Agents
             _root.MouseEnter -= OnMouseEnter;
             _root.MouseLeave -= OnMouseLeave;
             _root.MouseLeftButtonDown -= OnPetMouseDown;
+            _root.MouseDown -= OnPetAnyMouseDown;
             _root.MouseMove -= OnPetMouseMove;
             _root.MouseLeftButtonUp -= OnPetMouseUp;
             _root.LostMouseCapture -= OnPetLostMouseCapture;
@@ -936,7 +941,9 @@ namespace MyCodingPet.Desktop.Agents
 
             if (v41Handled && !ctx.SnackActive && !ctx.LaserActive && !ctx.BallActive)
             {
-                // Position/motion handled cleanly by Piggyback Stack, Cardboard Box, Conga/Huddle, Belly Slide, or Cat Loaf
+                _walkPhase += dt * (_v41WalkIntensity > 0.1 ? (1.0 + _v41WalkIntensity * 0.45) : 0.7) * _tempoScale;
+                _hop.Y = hopOffset;
+                _sprite.StepMotion(_walkPhase, dt, _v41WalkIntensity, _v41WalkIntensity > 0.1 ? 1.5 : 0.9, airborne: IsStacking);
             }
             else if (ctx.SnackActive && CanCatchSnack && _mode != Mode.Gliding && _mode != Mode.TrampolineLaunching)
             {

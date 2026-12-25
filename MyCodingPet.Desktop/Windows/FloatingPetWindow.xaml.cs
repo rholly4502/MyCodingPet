@@ -164,6 +164,7 @@ namespace MyCodingPet.Desktop.Windows
             DesktopAwarenessService.MusicTrackChanged += OnMusicTrackChanged;
             DesktopAwarenessService.FlowComboReached += OnFlowComboReached;
             DesktopGitWatcherService.GitActivityDetected += OnGitActivityDetected;
+            DesktopWeatherService.WeatherUpdated += OnWeatherUpdated;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             IsVisibleChanged += OnWindowIsVisibleChanged;
 
@@ -327,6 +328,7 @@ namespace MyCodingPet.Desktop.Windows
             UnhookRendering();
 
             DesktopPetStore.Changed -= OnStoreChanged;
+            DesktopWeatherService.WeatherUpdated -= OnWeatherUpdated;
             DesktopPetStore.MilestoneAnnounced -= OnMilestoneAnnounced;
             DesktopPetStore.FocusStateChanged -= OnFocusStateChanged;
             DesktopAwarenessService.MusicTrackChanged -= OnMusicTrackChanged;
@@ -535,6 +537,7 @@ namespace MyCodingPet.Desktop.Windows
                 return;
             }
 
+            InvalidateWeatherSnapshotCache();
             if (IsClickThrough != DesktopPetStore.State.DesktopClickThrough)
             {
                 SetClickThrough(DesktopPetStore.State.DesktopClickThrough);
