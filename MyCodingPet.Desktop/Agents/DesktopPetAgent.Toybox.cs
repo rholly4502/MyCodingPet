@@ -201,7 +201,7 @@ namespace MyCodingPet.Desktop.Agents
             }
             else
             {
-                DesktopSoundService.PlayCoin();
+                DesktopSoundService.PlayCatch();
                 ShowBubble(kind switch
                 {
                     DesktopSnackKind.Fish => "Hap! Ikan segar enak banget! 🐟 (+10 XP, +4 🪙)",

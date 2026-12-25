@@ -10,21 +10,62 @@ namespace MyCodingPet.Desktop.Services
     /// </summary>
     internal static class DesktopSoundService
     {
-        private static readonly byte[] PatWav = BuildChime(new[] { (660.0, 45), (880.0, 55) }, 0.12);
-        private static readonly byte[] CoinWav = BuildChime(new[] { (988.0, 50), (1318.0, 95) }, 0.13);
-        private static readonly byte[] LevelUpWav = BuildChime(new[] { (523.25, 70), (659.25, 70), (783.99, 70), (1046.5, 140) }, 0.16);
-        private static readonly byte[] PomodoroWav = BuildChime(new[] { (587.33, 90), (739.99, 90), (880.0, 160) }, 0.15);
-        private static readonly byte[] FocusStartWav = BuildChime(new[] { (440.0, 65), (587.33, 105) }, 0.12);
-        private static readonly byte[] BreakReadyWav = BuildChime(new[] { (659.25, 75), (523.25, 115) }, 0.11);
+        private sealed class SoundSlot
+        {
+            private readonly object _sync = new object();
+            private readonly MemoryStream _stream;
+            private readonly SoundPlayer _player;
 
-        public static void PlayPat() => Play(PatWav);
-        public static void PlayCoin() => Play(CoinWav);
-        public static void PlayLevelUp() => Play(LevelUpWav);
-        public static void PlayPomodoroDone() => Play(PomodoroWav);
-        public static void PlayFocusStart() => Play(FocusStartWav);
-        public static void PlayBreakReady() => Play(BreakReadyWav);
+            public SoundSlot(byte[] wavBytes)
+            {
+                _stream = new MemoryStream(wavBytes, writable: false);
+                _player = new SoundPlayer(_stream);
+                try
+                {
+                    _player.Load();
+                }
+                catch
+                {
+                    // Device may be unavailable; Play() will ignore errors safely.
+                }
+            }
 
-        private static void Play(byte[] wavBytes)
+            public void Play()
+            {
+                lock (_sync)
+                {
+                    try
+                    {
+                        _stream.Position = 0;
+                        _player.Play();
+                    }
+                    catch
+                    {
+                        // Ignore audio device errors so desktop UI is never affected.
+                    }
+                }
+            }
+        }
+
+        private static readonly SoundSlot PatSound = new SoundSlot(BuildChime(new[] { (660.0, 45), (880.0, 55) }, 0.12));
+        private static readonly SoundSlot CoinSound = new SoundSlot(BuildChime(new[] { (988.0, 50), (1318.0, 95) }, 0.13));
+        private static readonly SoundSlot LevelUpSound = new SoundSlot(BuildChime(new[] { (523.25, 70), (659.25, 70), (783.99, 70), (1046.5, 140) }, 0.16));
+        private static readonly SoundSlot PomodoroSound = new SoundSlot(BuildChime(new[] { (587.33, 90), (739.99, 90), (880.0, 160) }, 0.15));
+        private static readonly SoundSlot FocusStartSound = new SoundSlot(BuildChime(new[] { (440.0, 65), (587.33, 105) }, 0.12));
+        private static readonly SoundSlot BreakReadySound = new SoundSlot(BuildChime(new[] { (659.25, 75), (523.25, 115) }, 0.11));
+        private static readonly SoundSlot BounceSound = new SoundSlot(BuildChime(new[] { (392.0, 40), (587.33, 45), (783.99, 70) }, 0.12));
+        private static readonly SoundSlot CatchSound = new SoundSlot(BuildChime(new[] { (783.99, 38), (1174.66, 65) }, 0.13));
+
+        public static void PlayPat() => Play(PatSound);
+        public static void PlayCoin() => Play(CoinSound);
+        public static void PlayLevelUp() => Play(LevelUpSound);
+        public static void PlayPomodoroDone() => Play(PomodoroSound);
+        public static void PlayFocusStart() => Play(FocusStartSound);
+        public static void PlayBreakReady() => Play(BreakReadySound);
+        public static void PlayBounce() => Play(BounceSound);
+        public static void PlayCatch() => Play(CatchSound);
+
+        private static void Play(SoundSlot slot)
         {
             var state = DesktopPetStore.State;
             if (!state.Enabled || !state.SoundEffectsEnabled || state.FocusShieldEnabled)
@@ -32,17 +73,7 @@ namespace MyCodingPet.Desktop.Services
                 return;
             }
 
-            try
-            {
-                using var ms = new MemoryStream(wavBytes, writable: false);
-                using var player = new SoundPlayer(ms);
-                player.Load();
-                player.Play();
-            }
-            catch
-            {
-                // Ignore audio device errors so desktop UI is never affected.
-            }
+            slot.Play();
         }
 
         private static byte[] BuildChime((double FreqHz, int DurationMs)[] notes, double volume)

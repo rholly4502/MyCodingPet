@@ -39,8 +39,11 @@ namespace MyCodingPet.Desktop.Windows
         private bool _renderingHooked;
         private double _walkPhase;
         private double _lastFrameSec;
+        private double _previewThrottleAcc;
+        private TimeSpan _lastRenderTime = TimeSpan.MinValue;
 
         private static readonly SolidColorBrush EmptyCellBrush = Freeze(Color.FromRgb(28, 28, 42));
+        private static readonly SolidColorBrush OnionSkinBrush = Freeze(Color.FromArgb(46, 137, 180, 250));
         private static readonly SolidColorBrush GridBorderBrush = Freeze(Color.FromRgb(49, 50, 68));
 
         private char[,] ActiveCells => _frames[_activeFrameIndex];
@@ -92,9 +95,22 @@ namespace MyCodingPet.Desktop.Windows
 
         private void OnRenderPreview(object? sender, EventArgs e)
         {
+            if (e is RenderingEventArgs re)
+            {
+                if (re.RenderingTime == _lastRenderTime) return;
+                _lastRenderTime = re.RenderingTime;
+            }
+
             var now = _clock.Elapsed.TotalSeconds;
-            var dt = Math.Min(0.05, Math.Max(0.001, now - _lastFrameSec));
+            var rawDt = Math.Min(0.08, Math.Max(0.0, now - _lastFrameSec));
             _lastFrameSec = now;
+            _previewThrottleAcc += rawDt;
+
+            const double minFrameStep = 1.0 / 30.0;
+            if (_previewThrottleAcc < minFrameStep) return;
+
+            var dt = Math.Min(0.08, _previewThrottleAcc);
+            _previewThrottleAcc = 0.0;
             _walkPhase += dt * 1.1;
             _previewSprite.StepMotion(_walkPhase, dt, 0.9, 1.4, airborne: _activeFrameIndex == 2);
         }
@@ -511,11 +527,16 @@ namespace MyCodingPet.Desktop.Windows
         private void RepaintGridVisuals()
         {
             var grid = ActiveCells;
+            var showOnion = _activeFrameIndex != 0;
+            var idleGrid = _frames[0];
             for (var r = 0; r < GridRows; r++)
             {
                 for (var c = 0; c < GridCols; c++)
                 {
-                    _cellBorders[r, c].Background = GetBrushForToken(grid[r, c]);
+                    var token = grid[r, c];
+                    _cellBorders[r, c].Background = token == '.' && showOnion && idleGrid[r, c] != '.'
+                        ? OnionSkinBrush
+                        : GetBrushForToken(token);
                 }
             }
         }

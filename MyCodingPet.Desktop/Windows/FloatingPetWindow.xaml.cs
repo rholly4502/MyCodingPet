@@ -734,8 +734,9 @@ namespace MyCodingPet.Desktop.Windows
                         ? GetDesktopLeaderSizePx(sizeEnum)
                         : GetDesktopCompanionSizePx(sizeEnum);
 
-                    // Spread initial spawns cleanly along the lower-right / lower-center taskbar area
-                    var spanStart = Math.Max(EdgeMargin, width * 0.52);
+                    // Spread initial spawns cleanly across the taskbar area (wider for 4–6 pets)
+                    var startRatio = count >= 5 ? 0.14 : count == 4 ? 0.30 : 0.52;
+                    var spanStart = Math.Max(EdgeMargin, width * startRatio);
                     var spanEnd = Math.Max(spanStart + 40.0, width - size - EdgeMargin - 24.0);
                     var slotRatio = count == 1 ? 0.65 : i / (double)(count - 1);
                     var jitter = (_rng.NextDouble() - 0.5) * 32.0;

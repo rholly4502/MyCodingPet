@@ -269,14 +269,16 @@ namespace MyCodingPet.Visuals
             };
             Children.Add(_shadow);
 
-            // Rig container for tilt / lean + subtle volume-preserving breathing + evolution scale (no BitmapCache)
+            // Rig container for tilt / lean + subtle volume-preserving breathing + evolution scale + Ghost float (no BitmapCache)
             _bodyTilt = new RotateTransform(0, size / 2.0, size * 0.72);
             _breathScale = new ScaleTransform(1.0, 1.0, size / 2.0, size * 0.92);
             _evolutionScale = new ScaleTransform(1.0, 1.0, size / 2.0, size * 0.95);
+            _ghostFloatOffset = new TranslateTransform(0, 0);
             var rigTransform = new TransformGroup();
             rigTransform.Children.Add(_evolutionScale);
             rigTransform.Children.Add(_breathScale);
             rigTransform.Children.Add(_bodyTilt);
+            rigTransform.Children.Add(_ghostFloatOffset);
 
             _characterRig = new Grid
             {
@@ -1398,7 +1400,7 @@ namespace MyCodingPet.Visuals
                 _leftEye.Margin = new Thickness(0, 0, 12 * _k, 0);
 
                 _mouth.FontSize = Math.Max(6.5, 11 * _k);
-                _mouth.Margin = new Thickness(0, 0, 0, isFinny ? 5 * _k : 7 * _k);
+                _mouth.Margin = new Thickness(0, 0, 0, isFinny ? 6 * _k : 9.5 * _k);
 
                 _leftBlush.Width = (isVolty ? 9.5 : 7.5) * _k;
                 _leftBlush.Height = (isVolty ? 7.0 : 4.2) * _k;
