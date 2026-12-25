@@ -154,6 +154,15 @@ namespace MyCodingPet.Desktop.Agents
             ShowBubble($"CPU {cpuPercent:0}%! Compile berat nih, semangat PC! 💦");
         }
 
+        public void UpdateCardboardBoxCenterX(double boxCenterX)
+        {
+            if (_inCardboardBox)
+            {
+                _boxCenterX = boxCenterX;
+                _rx = boxCenterX - Size * 0.5;
+            }
+        }
+
         private bool StepV41PersonalitiesAndChoreography(in DesktopFrameContext ctx, ref double hopOffset, ref double tiltOffset)
         {
             var now = ctx.Now;
@@ -174,6 +183,23 @@ namespace MyCodingPet.Desktop.Agents
             {
                 _nightGlowApplied = shouldGlow;
                 _sprite.SetNightGlow(shouldGlow);
+            }
+
+            // Cleanly interrupt quirks, box peek, or conga/huddle when toys, drag, or Focus Shield activate
+            var interrupted = ctx.SnackActive || ctx.LaserActive || ctx.BallActive || _dragActive || state.FocusShieldEnabled;
+            if (interrupted)
+            {
+                if (_activeQuirk != PetQuirkKind.None) ClearActiveQuirkVisuals();
+                if (_inCardboardBox) { _inCardboardBox = false; _ry = ctx.FloorY - Size; }
+                _partyIsConga = false;
+                _partyIsHuddle = false;
+                _congaLeaderUntilSec = 0.0;
+                if (_stackHost != null && (_dragActive || state.FocusShieldEnabled))
+                {
+                    _stackHost = null;
+                    _sprite.SetAirborneFactor(0.0);
+                }
+                return false;
             }
 
             // Piggyback stack rider positioning

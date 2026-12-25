@@ -157,15 +157,45 @@ namespace MyCodingPet.Desktop.Services
             _dispatcher = null;
         }
 
+        private static bool _evaluatingAchievements;
+
         public static void Mutate(Action<PetState> change)
         {
             if (!_initialized) Initialize();
 
             change(State);
             State.ClampStats();
+
+            List<PetAchievement>? autoUnlocked = null;
+            if (!_evaluatingAchievements)
+            {
+                _evaluatingAchievements = true;
+                try
+                {
+                    var unlocked = PetAchievementCatalog.EvaluateAndUnlock(State, Clock.Now);
+                    if (unlocked.Count > 0)
+                    {
+                        autoUnlocked = unlocked;
+                    }
+                }
+                finally
+                {
+                    _evaluatingAchievements = false;
+                }
+            }
+
             SyncDecayTimer();
             ScheduleSave();
             Changed?.Invoke(null, EventArgs.Empty);
+
+            if (autoUnlocked != null)
+            {
+                for (var i = 0; i < autoUnlocked.Count; i++)
+                {
+                    var a = autoUnlocked[i];
+                    MilestoneAnnounced?.Invoke(null, $"🏆 Achievement: {a.Emoji} {a.Title} (+{a.CoinReward} 🪙)");
+                }
+            }
         }
 
         public static bool ToggleEnabled()
@@ -1296,22 +1326,11 @@ namespace MyCodingPet.Desktop.Services
                         s.DesktopCardboardBoxEnabled = false;
                         s.DesktopWallClimbEnabled = false;
                         s.DesktopWeatherMode = (int)DesktopWeatherMode.Off;
+                        s.DesktopAmbienceMode = (int)FocusAmbienceMode.Off;
+                        s.DesktopSecondaryAmbienceMode = (int)FocusAmbienceMode.Off;
                         break;
                 }
             });
-
-            if (mode == DeskPresetMode.DeepWork)
-            {
-                if (FocusAmbienceService.Mode == FocusAmbienceMode.Off)
-                {
-                    FocusAmbienceService.SetMode(FocusAmbienceMode.BrownNoise);
-                }
-            }
-            else if (mode == DeskPresetMode.UltraLight)
-            {
-                FocusAmbienceService.SetMode(FocusAmbienceMode.Off);
-                FocusAmbienceService.SetSecondaryMode(FocusAmbienceMode.Off);
-            }
         }
 
         public static bool RecordBubblePop()

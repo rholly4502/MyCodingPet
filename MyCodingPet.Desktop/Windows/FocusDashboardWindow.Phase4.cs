@@ -279,6 +279,7 @@ namespace MyCodingPet.Desktop.Windows
             SetSpeech($"🔄 Memeriksa rilis terbaru MyCodingPet Desktop (saat ini v{DesktopUpdateService.CurrentVersion})...");
 
             var (ok, info, message) = await DesktopUpdateService.CheckForUpdateAsync();
+            if (_isCleanedUp) return;
 
             CheckUpdateButton.IsEnabled = true;
             if (ok && info.HasValue && info.Value.IsNewer)

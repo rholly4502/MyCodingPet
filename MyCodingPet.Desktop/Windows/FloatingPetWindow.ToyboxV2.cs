@@ -151,7 +151,11 @@ namespace MyCodingPet.Desktop.Windows
                 DesktopSoundService.PlayLevelUp();
                 if (_agents.Count > 0)
                 {
-                    _agents[0].ShowReminderNotification($"LEVEL UP Lv {DesktopPetStore.State.Level}! 🎉");
+                    if (!DesktopPetStore.State.FocusShieldEnabled)
+                    {
+                        _particles.EmitConfetti(_agents[0].CenterX, _agents[0].Top, 14);
+                    }
+                    _agents[0].ShowBubble($"🫧 Pop! LEVEL UP Lv {DesktopPetStore.State.Level}! 🎉");
                 }
             }
             else
@@ -297,6 +301,11 @@ namespace MyCodingPet.Desktop.Windows
                     if (Math.Abs(dx) > 4.0) _boxDraggedMoved = true;
                     _cardboardBoxLeftX = Math.Max(EdgeMargin, Math.Min(OverlayWidth - CardboardBoxWidth - EdgeMargin, _boxDragStartLeftX + dx));
                     _cardboardBoxPos!.X = _cardboardBoxLeftX;
+                    var newCenterX = _cardboardBoxLeftX + CardboardBoxWidth * 0.5;
+                    for (var i = 0; i < _agents.Count; i++)
+                    {
+                        _agents[i].UpdateCardboardBoxCenterX(newCenterX);
+                    }
                 };
                 _cardboardBoxVisual.MouseLeftButtonUp += (_, e) =>
                 {
@@ -308,6 +317,10 @@ namespace MyCodingPet.Desktop.Windows
                     {
                         InvitePetIntoBox(_clock.Elapsed.TotalSeconds);
                     }
+                };
+                _cardboardBoxVisual.LostMouseCapture += (_, _) =>
+                {
+                    _draggingCardboardBox = false;
                 };
                 OverlayCanvas.Children.Add(_cardboardBoxVisual);
                 _lastBoxZIndex = 25;
