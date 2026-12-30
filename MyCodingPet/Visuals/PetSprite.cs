@@ -229,6 +229,20 @@ namespace MyCodingPet.Visuals
         private static readonly RadialGradientBrush GhostGlowBrush = CreateGlowBrush(Color.FromArgb(128, 180, 210, 255));
         private static readonly RadialGradientBrush VoltyGlowBrush = CreateGlowBrush(Color.FromArgb(118, 249, 226, 120));
         private static readonly RadialGradientBrush ByteGlowBrush = CreateGlowBrush(Color.FromArgb(118, 110, 232, 255));
+        private static readonly RadialGradientBrush RexGlowBrush = CreateGlowBrush(Color.FromArgb(112, 123, 117, 255));
+
+        // Cyber-Dino Rexy ("Rex") species elements
+        private readonly Canvas _rexCrestGroup;
+        private readonly RotateTransform _rexCrestLag;
+        private readonly Path _rexTail;
+        private readonly RotateTransform _rexTailWag;
+        private readonly Border _rexVisor;
+        private readonly TextBlock _rexLeftEye;
+        private readonly TextBlock _rexRightEye;
+        private readonly TranslateTransform _rexEyeGaze;
+        private readonly Border _rexMouth;
+        private readonly Ellipse _rexLeftArm;
+        private readonly Ellipse _rexRightArm;
 
         private static RadialGradientBrush CreateGlowBrush(Color coreColor)
         {
@@ -1053,6 +1067,208 @@ namespace MyCodingPet.Visuals
             };
             _characterRig.Children.Add(_customSkinCanvas);
 
+            // Cyber-Dino Rexy ("Rex") parts (hidden for other species)
+            var rexOutline = Frozen(Color.FromRgb(74, 30, 8));
+            var rexSpineFill = Frozen(Color.FromRgb(242, 92, 25));
+            var rexGold = Frozen(Color.FromRgb(255, 196, 12));
+            var rexGoldDark = Frozen(Color.FromRgb(242, 159, 5));
+
+            _rexCrestLag = new RotateTransform(0, 38 * _k, 24 * _k);
+            _rexCrestGroup = new Canvas
+            {
+                Width = size,
+                Height = size,
+                RenderTransform = _rexCrestLag,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _rexCrestGroup.Children.Add(new Polygon
+            {
+                Points = new PointCollection
+                {
+                    new Point(31 * _k, 24 * _k),
+                    new Point(33 * _k, 10 * _k),
+                    new Point(39 * _k, 16 * _k),
+                    new Point(42 * _k, 8 * _k),
+                    new Point(47 * _k, 18 * _k),
+                    new Point(52 * _k, 13 * _k),
+                    new Point(51 * _k, 25 * _k),
+                },
+                Fill = rexSpineFill,
+                Stroke = rexOutline,
+                StrokeThickness = Math.Max(1.0, 1.8 * _k),
+                StrokeLineJoin = PenLineJoin.Round,
+                IsHitTestVisible = false,
+            });
+            var spineCoords = new[]
+            {
+                new[] { 20.0, 26.0, 12.0, 23.0, 16.0, 33.0 },
+                new[] { 15.0, 35.0, 7.0, 34.0, 13.0, 42.0 },
+                new[] { 13.0, 43.0, 6.0, 44.0, 12.0, 50.0 },
+                new[] { 14.0, 51.0, 8.0, 53.0, 15.0, 57.0 },
+            };
+            for (var si = 0; si < spineCoords.Length; si++)
+            {
+                var sc = spineCoords[si];
+                _rexCrestGroup.Children.Add(new Polygon
+                {
+                    Points = new PointCollection
+                    {
+                        new Point(sc[0] * _k, sc[1] * _k),
+                        new Point(sc[2] * _k, sc[3] * _k),
+                        new Point(sc[4] * _k, sc[5] * _k),
+                    },
+                    Fill = rexSpineFill,
+                    Stroke = rexOutline,
+                    StrokeThickness = Math.Max(0.9, 1.6 * _k),
+                    StrokeLineJoin = PenLineJoin.Round,
+                    IsHitTestVisible = false,
+                });
+            }
+            _characterRig.Children.Insert(0, _rexCrestGroup);
+
+            var rexTailFig = new PathFigure { StartPoint = new Point(19 * _k, 58 * _k), IsClosed = false };
+            rexTailFig.Segments.Add(new QuadraticBezierSegment(new Point(4 * _k, 61 * _k), new Point(5 * _k, 49 * _k), true));
+            rexTailFig.Segments.Add(new QuadraticBezierSegment(new Point(6 * _k, 44 * _k), new Point(11 * _k, 45 * _k), true));
+            var rexTailGeom = new PathGeometry();
+            rexTailGeom.Figures.Add(rexTailFig);
+            rexTailGeom.Freeze();
+            _rexTailWag = new RotateTransform(0, 19 * _k, 58 * _k);
+            _rexTail = new Path
+            {
+                Width = size,
+                Height = size,
+                Data = rexTailGeom,
+                Stroke = rexGoldDark,
+                StrokeThickness = Math.Max(3.0, 6.2 * _k),
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                RenderTransform = _rexTailWag,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _characterRig.Children.Insert(0, _rexTail);
+
+            _rexLeftArm = new Ellipse
+            {
+                Width = 9 * _k,
+                Height = 6 * _k,
+                Fill = rexGold,
+                Stroke = rexOutline,
+                StrokeThickness = Math.Max(0.9, 1.5 * _k),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(12 * _k, 0, 0, 18 * _k),
+                RenderTransform = new RotateTransform(25, 4.5 * _k, 3 * _k),
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _rexRightArm = new Ellipse
+            {
+                Width = 9 * _k,
+                Height = 6 * _k,
+                Fill = rexGold,
+                Stroke = rexOutline,
+                StrokeThickness = Math.Max(0.9, 1.5 * _k),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 10 * _k, 18 * _k),
+                RenderTransform = new RotateTransform(-25, 4.5 * _k, 3 * _k),
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _characterRig.Children.Add(_rexLeftArm);
+            _characterRig.Children.Add(_rexRightArm);
+
+            _rexEyeGaze = new TranslateTransform(0, 0);
+            _rexLeftEye = new TextBlock
+            {
+                Text = "✕",
+                FontSize = Math.Max(5.8, 9.2 * _k),
+                FontWeight = FontWeights.ExtraBold,
+                Foreground = Brushes.White,
+                Margin = new Thickness(0, 0, 7 * _k, 0),
+                IsHitTestVisible = false,
+            };
+            _rexRightEye = new TextBlock
+            {
+                Text = "✕",
+                FontSize = Math.Max(5.8, 9.2 * _k),
+                FontWeight = FontWeights.ExtraBold,
+                Foreground = Brushes.White,
+                IsHitTestVisible = false,
+            };
+            var rexEyesRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                RenderTransform = _rexEyeGaze,
+                IsHitTestVisible = false,
+            };
+            rexEyesRow.Children.Add(_rexLeftEye);
+            rexEyesRow.Children.Add(_rexRightEye);
+            var rexVisorGrid = new Grid { IsHitTestVisible = false };
+            rexVisorGrid.Children.Add(new Border
+            {
+                Background = Frozen(Color.FromRgb(23, 11, 43)),
+                CornerRadius = new CornerRadius(5.5 * _k),
+                Child = rexEyesRow,
+                IsHitTestVisible = false,
+            });
+            rexVisorGrid.Children.Add(new Border
+            {
+                Height = 2.6 * _k,
+                Width = 28 * _k,
+                CornerRadius = new CornerRadius(1.3 * _k),
+                Background = Frozen(Color.FromArgb(190, 123, 117, 255)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 1.5 * _k, 0, 0),
+                IsHitTestVisible = false,
+            });
+            _rexVisor = new Border
+            {
+                Width = 42 * _k,
+                Height = 19 * _k,
+                Background = Frozen(Color.FromRgb(74, 66, 232)),
+                BorderBrush = rexOutline,
+                BorderThickness = new Thickness(Math.Max(1.0, 1.8 * _k)),
+                CornerRadius = new CornerRadius(7.5 * _k),
+                Padding = new Thickness(2.2 * _k),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(4 * _k, 0, 0, 27 * _k),
+                Child = rexVisorGrid,
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _characterRig.Children.Add(_rexVisor);
+
+            _rexMouth = new Border
+            {
+                Width = 8.5 * _k,
+                Height = 6.2 * _k,
+                CornerRadius = new CornerRadius(4.2 * _k),
+                Background = Frozen(Color.FromRgb(20, 10, 30)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(4 * _k, 0, 0, 18.5 * _k),
+                Child = new Ellipse
+                {
+                    Width = Math.Max(1.5, 2.2 * _k),
+                    Height = Math.Max(1.5, 2.2 * _k),
+                    Fill = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(0, 0.8 * _k, 1.2 * _k, 0),
+                    IsHitTestVisible = false,
+                },
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+            };
+            _characterRig.Children.Add(_rexMouth);
+
             // Unlockable Hats & Accessories Layer (with follow-through physics)
             _hatLayer = new PetHatLayer(size);
             _characterRig.Children.Add(_hatLayer);
@@ -1371,6 +1587,12 @@ namespace MyCodingPet.Visuals
             _sproutStemGroup.Visibility = Visibility.Collapsed;
             _divingMask.Visibility = Visibility.Collapsed;
             _snorkelGroup.Visibility = Visibility.Collapsed;
+            _rexCrestGroup.Visibility = Visibility.Collapsed;
+            _rexTail.Visibility = Visibility.Collapsed;
+            _rexVisor.Visibility = Visibility.Collapsed;
+            _rexMouth.Visibility = Visibility.Collapsed;
+            _rexLeftArm.Visibility = Visibility.Collapsed;
+            _rexRightArm.Visibility = Visibility.Collapsed;
 
             HideAllChibiDetails();
             _customSkinCanvas.Visibility = Visibility.Visible;
@@ -1391,6 +1613,7 @@ namespace MyCodingPet.Visuals
             var isSprout = species == PetSpecies.Sprout;
             var isFinny = species == PetSpecies.Finny;
             var isGhost = species == PetSpecies.Ghost;
+            var isRex = species == PetSpecies.Rex;
             var hasCurvedTail = species == PetSpecies.Cat || species == PetSpecies.Kuro;
 
             _claudeGlow.Visibility = isClawd ? Visibility.Visible : Visibility.Collapsed;
@@ -1398,7 +1621,7 @@ namespace MyCodingPet.Visuals
             _claudeDisc.Visibility = Visibility.Collapsed;
             _pixelCanvas.Visibility = isClawd ? Visibility.Visible : Visibility.Collapsed;
             _body.Visibility = (isClawd || isGhost) ? Visibility.Collapsed : Visibility.Visible;
-            _faceGrid.Visibility = isClawd ? Visibility.Collapsed : Visibility.Visible;
+            _faceGrid.Visibility = (isClawd || isRex) ? Visibility.Collapsed : Visibility.Visible;
             _botVisor.Visibility = isBot ? Visibility.Visible : Visibility.Collapsed;
             _tail.Visibility = hasCurvedTail ? Visibility.Visible : Visibility.Collapsed;
             _boltTail.Visibility = isVolty ? Visibility.Visible : Visibility.Collapsed;
@@ -1409,6 +1632,12 @@ namespace MyCodingPet.Visuals
             _sproutStemGroup.Visibility = isSprout ? Visibility.Visible : Visibility.Collapsed;
             _divingMask.Visibility = isFinny ? Visibility.Visible : Visibility.Collapsed;
             _snorkelGroup.Visibility = isFinny ? Visibility.Visible : Visibility.Collapsed;
+            _rexCrestGroup.Visibility = isRex ? Visibility.Visible : Visibility.Collapsed;
+            _rexTail.Visibility = isRex ? Visibility.Visible : Visibility.Collapsed;
+            _rexVisor.Visibility = isRex ? Visibility.Visible : Visibility.Collapsed;
+            _rexMouth.Visibility = isRex ? Visibility.Visible : Visibility.Collapsed;
+            _rexLeftArm.Visibility = isRex ? Visibility.Visible : Visibility.Collapsed;
+            _rexRightArm.Visibility = isRex ? Visibility.Visible : Visibility.Collapsed;
 
             if (isClawd)
             {
@@ -1667,6 +1896,30 @@ namespace MyCodingPet.Visuals
                         _rightInnerEar.Visibility = Visibility.Visible;
                         _botAntennaGroup.Visibility = Visibility.Collapsed;
                         break;
+
+                    case PetSpecies.Rex:
+                        var rexBorder = Frozen(Color.FromRgb(74, 30, 8));
+                        var rexPaw = Frozen(Color.FromRgb(242, 159, 5));
+                        _body.Width = 50 * _k;
+                        _body.Height = 46 * _k;
+                        _body.Background = RexBodyBrush;
+                        _body.BorderBrush = rexBorder;
+                        _body.BorderThickness = new Thickness(Math.Max(1.0, 1.8 * _k));
+                        _body.CornerRadius = new CornerRadius(22 * _k);
+                        _leftFoot.Width = 11 * _k;
+                        _leftFoot.Height = 7 * _k;
+                        _rightFoot.Width = 11 * _k;
+                        _rightFoot.Height = 7 * _k;
+                        _leftFoot.Fill = rexPaw;
+                        _rightFoot.Fill = rexPaw;
+                        _leftFoot.Stroke = rexBorder;
+                        _rightFoot.Stroke = rexBorder;
+                        _leftEar.Visibility = Visibility.Collapsed;
+                        _rightEar.Visibility = Visibility.Collapsed;
+                        _leftInnerEar.Visibility = Visibility.Collapsed;
+                        _rightInnerEar.Visibility = Visibility.Collapsed;
+                        _botAntennaGroup.Visibility = Visibility.Collapsed;
+                        break;
                 }
             }
 
@@ -1768,6 +2021,12 @@ namespace MyCodingPet.Visuals
             if (_species == PetSpecies.ClaudeCode)
             {
                 ApplyClawdExpression(expression);
+                return;
+            }
+
+            if (_species == PetSpecies.Rex)
+            {
+                ApplyRexExpression(expression);
                 return;
             }
 
@@ -2037,6 +2296,36 @@ namespace MyCodingPet.Visuals
             }
         }
 
+        private void ApplyRexExpression(PetExpression expression)
+        {
+            var (left, right) = expression switch
+            {
+                PetExpression.Happy or PetExpression.Proud or PetExpression.Relieved => ("^", "^"),
+                PetExpression.Love or PetExpression.Shy => ("♥", "♥"),
+                PetExpression.Blink or PetExpression.Sleepy => ("–", "–"),
+                PetExpression.Wink => ("✕", "–"),
+                PetExpression.Excited or PetExpression.Idea => (">", "<"),
+                PetExpression.Thinking or PetExpression.Look => ("?", "?"),
+                PetExpression.Surprised => ("!", "!"),
+                PetExpression.Furious => ("◣", "◢"),
+                PetExpression.Sad or PetExpression.Sweat or PetExpression.Dizzy => ("T", "T"),
+                PetExpression.TypingFocus => ("◉", "◉"),
+                _ => ("✕", "✕"),
+            };
+            var color = expression switch
+            {
+                PetExpression.Love or PetExpression.Shy => Frozen(Color.FromRgb(255, 130, 175)),
+                PetExpression.Excited or PetExpression.Idea => Frozen(Color.FromRgb(255, 224, 102)),
+                PetExpression.Sad or PetExpression.Sweat => Frozen(Color.FromRgb(137, 220, 235)),
+                PetExpression.Furious => Frozen(Color.FromRgb(255, 100, 100)),
+                _ => Brushes.White,
+            };
+            _rexLeftEye.Text = left;
+            _rexRightEye.Text = right;
+            _rexLeftEye.Foreground = color;
+            _rexRightEye.Foreground = color;
+        }
+
         public void SetBadge(string text, Color color)
         {
             if (string.Equals(_badge.Text, text, StringComparison.Ordinal) && _lastBadgeColor == color)
@@ -2085,6 +2374,8 @@ namespace MyCodingPet.Visuals
             _eyeGazeOffset.Y = gyPx;
             _pixEyeGaze.X = gxPx * 0.65;
             _pixEyeGaze.Y = gyPx * 0.65;
+            _rexEyeGaze.X = gxPx * 0.8;
+            _rexEyeGaze.Y = gyPx * 0.6;
 
             if (_exprTakeRemaining > 0.0)
             {
@@ -2123,6 +2414,7 @@ namespace MyCodingPet.Visuals
             _rightEarLag.Angle = earAngle * 0.85;
             _botAntennaLag.Angle = PetMotionMath.Clamp(secTilt * 0.65 + Math.Sin(phaseSec * 3.8) * 3.5, -20.0, 20.0);
             _snorkelLag.Angle = PetMotionMath.Clamp(secTilt * 0.45 + Math.Sin(phaseSec * 3.0) * 2.5, -15.0, 15.0);
+            _rexCrestLag.Angle = PetMotionMath.Clamp(secTilt * 0.32 + Math.Sin(phaseSec * 3.2) * 1.4, -12.0, 12.0);
 
             _hatLayer.Step(dt);
 
@@ -2146,6 +2438,12 @@ namespace MyCodingPet.Visuals
             {
                 var wagAmp = walkIntensity > 0.1 ? 15.0 : 10.0;
                 _boltWag.Angle = Math.Sin(phaseSec * 6.5 * 1.4 * tailSpeed) * wagAmp + secTilt * 0.25;
+            }
+
+            if (_rexTail.Visibility == Visibility.Visible)
+            {
+                var wagAmp = walkIntensity > 0.1 ? 12.0 : 7.0;
+                _rexTailWag.Angle = Math.Sin(phaseSec * 5.8 * tailSpeed) * wagAmp + secTilt * 0.22;
             }
 
             if (_sproutStemGroup.Visibility == Visibility.Visible)
@@ -2299,6 +2597,7 @@ namespace MyCodingPet.Visuals
             {
                 PetSpecies.Volty => VoltyGlowBrush,
                 PetSpecies.Bot => ByteGlowBrush,
+                PetSpecies.Rex => RexGlowBrush,
                 _ => GhostGlowBrush,
             };
             if (_nightGlowHalo.Visibility != Visibility.Visible)

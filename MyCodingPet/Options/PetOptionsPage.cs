@@ -65,6 +65,16 @@ namespace MyCodingPet.Options
         public bool ShowFocusInStatusBar { get; set; } = true;
 
         [Category("Pomodoro & Progres")]
+        [DisplayName("Target Fokus Harian (menit)")]
+        [Description("Target menit fokus harian yang disinkronkan dengan Focus Studio (15–480 menit).")]
+        public int DailyFocusGoalMinutes { get; set; } = 60;
+
+        [Category("Pomodoro & Progres")]
+        [DisplayName("Auto-Pause Saat Idle (menit)")]
+        [Description("Otomatis jeda sesi fokus setelah N menit tidak ada input (0 = nonaktif).")]
+        public int AutoPauseIdleMinutes { get; set; } = 5;
+
+        [Category("Pomodoro & Progres")]
         [DisplayName("Interval Decay Stat (menit)")]
         [Description("Seberapa sering Hunger/Energy berkurang (1–15 menit).")]
         public int DecayIntervalMinutes { get; set; } = 1;
@@ -94,6 +104,8 @@ namespace MyCodingPet.Options
             SoftOvertimeEnabled = s.SoftOvertimeEnabled;
             AutoPauseOnLock = s.AutoPauseOnLock;
             ShowFocusInStatusBar = s.ShowFocusInStatusBar;
+            DailyFocusGoalMinutes = s.DailyFocusGoalMinutes;
+            AutoPauseIdleMinutes = s.AutoPauseIdleMinutes;
             DecayIntervalMinutes = s.DecayIntervalMinutes;
             SaveXpValue = s.SaveXpValue;
             BuildXpValue = s.BuildXpValue;
@@ -119,6 +131,8 @@ namespace MyCodingPet.Options
                 s.SoftOvertimeEnabled = SoftOvertimeEnabled;
                 s.AutoPauseOnLock = AutoPauseOnLock;
                 s.ShowFocusInStatusBar = ShowFocusInStatusBar;
+                s.DailyFocusGoalMinutes = DailyFocusGoalMinutes;
+                s.AutoPauseIdleMinutes = AutoPauseIdleMinutes;
                 s.DecayIntervalMinutes = DecayIntervalMinutes;
                 s.SaveXpValue = SaveXpValue;
                 s.BuildXpValue = BuildXpValue;

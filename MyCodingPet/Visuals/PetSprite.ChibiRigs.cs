@@ -38,6 +38,8 @@ namespace MyCodingPet.Visuals
             Color.FromRgb(98, 118, 168), Color.FromRgb(58, 72, 112), Color.FromRgb(36, 46, 76));
         private static readonly RadialGradientBrush ShibaBodyBrush = CreateChibiRadial(
             Color.FromRgb(255, 226, 178), Color.FromRgb(234, 168, 92), Color.FromRgb(196, 124, 52));
+        private static readonly RadialGradientBrush RexBodyBrush = CreateChibiRadial(
+            Color.FromRgb(255, 224, 72), Color.FromRgb(255, 196, 12), Color.FromRgb(242, 159, 5));
 
         // Layered 2.5D rig containers
         private Canvas _chibiBackLayer = null!;
@@ -804,7 +806,7 @@ namespace MyCodingPet.Visuals
         {
             HideAllChibiDetails();
 
-            if (species == PetSpecies.ClaudeCode || _customSkinId.Length > 0)
+            if (species == PetSpecies.ClaudeCode || species == PetSpecies.Rex || _customSkinId.Length > 0)
             {
                 return;
             }
@@ -897,7 +899,7 @@ namespace MyCodingPet.Visuals
 
         private void SyncGlossyEyesForExpression(PetExpression expression)
         {
-            if (_species == PetSpecies.ClaudeCode || _customSkinId.Length > 0)
+            if (_species == PetSpecies.ClaudeCode || _species == PetSpecies.Rex || _customSkinId.Length > 0)
             {
                 _glossyEyesPanel.Visibility = Visibility.Collapsed;
                 return;

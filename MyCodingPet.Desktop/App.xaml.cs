@@ -22,6 +22,7 @@ namespace MyCodingPet.Desktop.Services
         private static Action<DesktopSnackKind>? _dropDesktopSnack;
         private static Action? _openSkinStudio;
         private static Action? _openRubberDuck;
+        private static Action? _openTrophyShowcase;
         private static Action<int>? _spawnSoapBubbles;
         private static Action? _startCongaParade;
         private static Action? _openQuickBar;
@@ -43,7 +44,8 @@ namespace MyCodingPet.Desktop.Services
             Action openRubberDuck,
             Action<int>? spawnSoapBubbles = null,
             Action? startCongaParade = null,
-            Action? openQuickBar = null)
+            Action? openQuickBar = null,
+            Action? openTrophyShowcase = null)
         {
             _getMonitorLabel = getMonitorLabel;
             _cycleMonitor = cycleMonitor;
@@ -53,6 +55,7 @@ namespace MyCodingPet.Desktop.Services
             _dropDesktopSnack = dropDesktopSnack;
             _openSkinStudio = openSkinStudio;
             _openRubberDuck = openRubberDuck;
+            _openTrophyShowcase = openTrophyShowcase;
             _spawnSoapBubbles = spawnSoapBubbles;
             _startCongaParade = startCongaParade;
             _openQuickBar = openQuickBar;
@@ -68,6 +71,7 @@ namespace MyCodingPet.Desktop.Services
             _dropDesktopSnack = null;
             _openSkinStudio = null;
             _openRubberDuck = null;
+            _openTrophyShowcase = null;
             _spawnSoapBubbles = null;
             _startCongaParade = null;
             _openQuickBar = null;
@@ -114,6 +118,11 @@ namespace MyCodingPet.Desktop.Services
             _openRubberDuck?.Invoke();
         }
 
+        public static void OpenTrophyShowcase()
+        {
+            _openTrophyShowcase?.Invoke();
+        }
+
         public static void SpawnSoapBubbles(int count = 5)
         {
             _spawnSoapBubbles?.Invoke(count);
@@ -146,6 +155,7 @@ namespace MyCodingPet.Desktop
         private FocusDashboardWindow? _dashboard;
         private PixelSkinStudioWindow? _skinStudio;
         private RubberDuckWindow? _rubberDuck;
+        private TrophyShowcaseWindow? _trophyShowcase;
         private QuickActionBarWindow? _quickBar;
         private TrayIconService? _trayIcon;
         private GlobalHotkeyService? _hotkeys;
@@ -303,7 +313,8 @@ namespace MyCodingPet.Desktop
                     if (!_floatingPet.IsVisible) _floatingPet.Show();
                     _floatingPet.StartCongaParade();
                 },
-                openQuickBar: OpenQuickActionBar);
+                openQuickBar: OpenQuickActionBar,
+                openTrophyShowcase: OpenTrophyShowcase);
 
             _dashboard = new FocusDashboardWindow(ToggleFloatingPet, IsFloatingPetVisible);
             _dashboard.Topmost = DesktopPetStore.State.DesktopAlwaysOnTop;
@@ -405,6 +416,25 @@ namespace MyCodingPet.Desktop
                 _skinStudio.Owner = _dashboard;
             }
             _skinStudio.Show();
+        }
+
+        private void OpenTrophyShowcase()
+        {
+            if (_isExiting) return;
+            if (_trophyShowcase != null && _trophyShowcase.IsLoaded)
+            {
+                if (!_trophyShowcase.IsVisible) _trophyShowcase.Show();
+                _trophyShowcase.Activate();
+                return;
+            }
+
+            _trophyShowcase = new TrophyShowcaseWindow();
+            _trophyShowcase.Closed += (_, _) => _trophyShowcase = null;
+            if (_dashboard != null && _dashboard.IsVisible)
+            {
+                _trophyShowcase.Owner = _dashboard;
+            }
+            _trophyShowcase.Show();
         }
 
         private void OpenRubberDuck()
@@ -607,6 +637,10 @@ namespace MyCodingPet.Desktop
                 if (_quickBar != null && _quickBar.IsLoaded)
                 {
                     _quickBar.Close();
+                }
+                if (_trophyShowcase != null && _trophyShowcase.IsLoaded)
+                {
+                    _trophyShowcase.Close();
                 }
             }
             catch

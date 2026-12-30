@@ -2,7 +2,12 @@
 
 Extension Visual Studio 2022 (64-bit) berbentuk **coding pet interaktif** di dalam Tool Window (`View > Other Windows > My Coding Pet`), dirancang khusus dengan `AllUsers="false"` dan `DeployExtension="false"` agar bisa dipasang **secara manual tanpa VSIXInstaller.exe dan tanpa hak Administrator** (Opsi 2).
 
-## Fitur Utama (v4.1.0 — Pet Personalities, Toybox v2, Dual Ambience & Desk Assistant)
+## Fitur Utama (v4.2.0 — Cyber-Dino Rexy, Trophy Showcase, Task Queue & Desktop Installer)
+- **Pet Ke-12 `🦖 Rexy` (Desktop & VSIX, Grid 3×4 Lengkap):** Cyber-Dino kuning-emas dengan visor VR LED ekspresif (`✕ ✕`, `^ ^`, `♥ ♥`, `> <`, `? ?`, `! !`), mohawk & duri punggung *follow-through*, glider `MiniJetpack`, quirk `RexVisorOverdrive`, dan Night Glow.
+- **Trophy & Wardrobe Showcase (`🏆 Showcase`):** Galeri interaktif 27 achievement, 10 topi/aksesori, dan 5 dekorasi ruangan langsung dari Focus Studio, menu pet, atau System Tray.
+- **Focus Task Queue, Box Breathing & Auto Long Break:** Daftar hingga 5 task fokus harian (terintegrasi ke ringkasan standup), ritual `🌬 Napas 1m`, serta *Auto Long Break* tiap 4 sesi fokus.
+- **Installer Per-User Desktop:** Jalankan `scripts\install-desktop.ps1` untuk install `MyCodingPet.Desktop.exe` ke `%LocalAppData%\MyCodingPet\app\` beserta shortcut Start Menu & Desktop tanpa Admin.
+- **v4.1.0 — Pet Personalities, Toybox v2, Dual Ambience & Desk Assistant:**
 - **Kepribadian Unik & Aksi Party 2–6 Pet (Baru di v4.1.0):**
   - *Signature quirk* per spesies: **Pebble** (*belly slide*), **Boo** (*ghost phase*), **Mochi/Kuro** (*cat loaf*), **Boba** (*happy spin*), **Volty** (*static dash*), **Byte** (*OLED focus*), **Sprout** (*bloom*), **Clawd** (*debug pulse*), **Finny** (*bubble blow*), **Kitsune** (*sneaky hop*).
   - **Conga Parade (`🚂`)**, **Nap Huddle** saat malam, dan **Piggyback Pet Stack** antar anggota party.

@@ -40,6 +40,9 @@ namespace MyCodingPet.Desktop.Services
             var rubberDuckItem = new MenuItem { Header = "🦆 Tanya Pet (AI Rubber Duck)" };
             rubberDuckItem.Click += (_, _) => DesktopAppHost.OpenRubberDuck();
 
+            var showcaseItem = new MenuItem { Header = "🏆 Trophy & Wardrobe" };
+            showcaseItem.Click += (_, _) => DesktopAppHost.OpenTrophyShowcase();
+
             var focusMenu = new MenuItem { Header = "🍅 Focus Pet" };
             focusMenu.SubmenuOpened += (_, _) => PopulateFocusMenu(focusMenu, showBubble);
             PopulateFocusMenu(focusMenu, showBubble);
@@ -356,6 +359,7 @@ namespace MyCodingPet.Desktop.Services
             };
 
             menu.Items.Add(openStudioItem);
+            menu.Items.Add(showcaseItem);
             menu.Items.Add(rubberDuckItem);
             menu.Items.Add(focusMenu);
             menu.Items.Add(ambienceMenu);

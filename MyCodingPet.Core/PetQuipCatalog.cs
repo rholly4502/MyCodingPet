@@ -71,6 +71,12 @@ namespace MyCodingPet.Services
                     "Waktunya berburu edge case di kode ini ✨",
                     "Klik panggung buat lempar bola dong! 🎾",
                 },
+                PetSpecies.Rex => new[]
+                {
+                    "RAWR~ Mode cyber-dino aktif! Bug siap dilibas 🦖",
+                    "Visor LED terkunci ke target refactor berikutnya! ⚡",
+                    "Lempar baterai atau cookie ke layar dong! 🔋🍪",
+                },
                 _ => new[]
                 {
                     "Meow~ secangkir teh hangat dulu yuk ☕",
@@ -95,6 +101,7 @@ namespace MyCodingPet.Services
                 PetSpecies.Sprout => new[] { "Panen kode bersih! 🌱✨", "Kebun kode mekar! ✿" },
                 PetSpecies.Volty => new[] { "Voltase penuh!! ⚡🚀", "Kecepatan cahaya! ⚡" },
                 PetSpecies.Kuro => new[] { "Not bad... cepet juga ngetiknya 🐈✨", "Lumayan keren~ 🌙" },
+                PetSpecies.Rex => new[] { "ROAR! Turbo cyber-dino! 🦖⚡", "Visor overdrive! ✨" },
                 _ => new[] { "On fire! 🔥", "In the zone! ✨", "Mantap jiwa! 🚀" },
             };
 
@@ -109,6 +116,7 @@ namespace MyCodingPet.Services
             PetSpecies.Penguin => "Kwek~ butuh ikan segar nih! 🐟🐧",
             PetSpecies.Ghost => "Energi arwah menipis... kasih camilan dong 👻🍪",
             PetSpecies.Shiba => "Woof... perut Boba keroncongan nih 🍖🐶",
+            PetSpecies.Rex => "Dino lapar! Lempar baterai atau cookie dong 🦖🔋",
             _ => "Perutku bunyi nih... kasih makan dong 🍖",
         };
 
@@ -118,6 +126,7 @@ namespace MyCodingPet.Services
             PetSpecies.Kuro => "Ngantuk berat... aku tidur sebentar ya 💤",
             PetSpecies.Ghost => "Waktunya melayang tidur siang sebentar~ 👻💤",
             PetSpecies.Penguin => "Siripku pegal... istirahat di atas es dulu ya 🐧💤",
+            PetSpecies.Rex => "Visor LED mulai redup... butuh 💤 Nap bentar 🦖",
             _ => "Energi menipis... klik 💤 Nap buat isi tenaga yuk!",
         };
     }

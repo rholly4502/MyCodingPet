@@ -28,7 +28,7 @@ namespace MyCodingPet.Tests
             var state = new PetStateStorage(path).Load();
 
             Assert.Equal(PetState.CurrentSchemaVersion, state.SchemaVersion);
-            Assert.Equal(12, PetState.CurrentSchemaVersion);
+            Assert.True(PetState.CurrentSchemaVersion >= 12);
             Assert.False(state.DesktopCardboardBoxEnabled);
             Assert.True(state.DesktopNightGlowEnabled);
             Assert.False(state.DesktopSystemVitalsEnabled);

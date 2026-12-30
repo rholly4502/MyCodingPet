@@ -2,6 +2,14 @@
 
 Semua perubahan penting pada **MyCodingPet** dicatat di dokumen ini.
 
+## [4.2.0] — 2026-12-30 (Cyber-Dino Rexy, Trophy Showcase, Focus Task Queue & Installer)
+### Ditambahkan
+- **Pet Ke-12 `🦖 Rexy` (`PetSpecies.Rex = 12`):** Cyber-Dino kuning-emas dengan visor VR indigo, mata LED ekspresif (`✕ ✕`, `^ ^`, `♥ ♥`, `> <`, `? ?`, `! !`), mohawk & 4 duri punggung oranye-merah ber-*follow-through*, ekor melengkung, quips khusus, glider default `MiniJetpack`, quirk `RexVisorOverdrive`, Night Glow, dan paritas penuh di Desktop & VSIX (melengkapi grid karakter 3×4).
+- **Galeri `TrophyShowcaseWindow` (`🏆 Showcase`):** Jendela interaktif menampilkan seluruh achievement, 10 topi & aksesori (beli/pakai langsung), serta 5 dekorasi ruangan (beli/pajang). Tersedia di Focus Studio, klik kanan pet, dan System Tray.
+- **Focus Task Queue, Box Breathing & Auto Long Break:** Daftar hingga 5 task fokus harian (`FocusTasks`) di Focus Studio (klik judul untuk set intention, centang untuk `+10 XP, +5 🪙`, otomatis tercantum di ringkasan standup), ritual `🌬 Napas 1m` (box breathing 4-4-4-4), dan *Auto Long Break* setiap 4 sesi fokus.
+- **Schema v13 & 2 Achievement Baru (Total 27):** `decor_collector` (koleksi 3 dekorasi) dan `daily_goal_hit` (capai target fokus harian), plus `DailyFocusGoalMinutes` & `AutoPauseIdleMinutes` di `Tools > Options > My Coding Pet`.
+- **Installer Per-User Desktop (`scripts/install-desktop.ps1`):** Install ke `%LocalAppData%\MyCodingPet\app\` dengan shortcut Start Menu & Desktop tanpa hak Administrator (mendukung `-Uninstall`).
+
 ## [4.0.0] — 2026-12-24 ("Living Desktop World" — Fase 1, 2, 3 & 4 Lengkap)
 ### Ditambahkan
 - **Roadmap Desktop v4.0 ([`docs/ROADMAP-v4.0-desktop.md`](docs/ROADMAP-v4.0-desktop.md)):** Blueprint pengembangan besar 4 fase khusus `MyCodingPet.Desktop`.

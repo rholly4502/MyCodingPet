@@ -50,6 +50,8 @@ namespace MyCodingPet.Services
             new PetAchievement("bubble_popper", "Bubble Popper", "🫧", "Pecahkan 15 gelembung sabun di desktop", 40),
             new PetAchievement("full_squad", "Full Squad", "🎉", "Aktifkan party penuh 6 pet bersamaan", 50),
             new PetAchievement("hat_collector", "Kolektor Topi", "🎩", "Buka seluruh topi & aksesori pet", 120),
+            new PetAchievement("decor_collector", "Decor Collector", "🪴", "Koleksi 3 dekorasi ruangan", 65),
+            new PetAchievement("daily_goal_hit", "Daily Goal Hero", "🎯", "Capai target fokus harian", 55),
         };
 
         public static IReadOnlyList<PetAchievement> All => Items;
@@ -105,6 +107,8 @@ namespace MyCodingPet.Services
             "bubble_popper" => s.TotalBubblesPopped >= 15,
             "full_squad" => s.GetActiveParty().Count >= PetState.MaxPartySize,
             "hat_collector" => PetNames.CountUnlockedHats(s) >= PetNames.TotalUnlockableHats,
+            "decor_collector" => RoomDecorCatalog.CountUnlocked(s) >= 3,
+            "daily_goal_hit" => s.DailyGoalReachedCount >= 1,
             _ => false,
         };
     }
