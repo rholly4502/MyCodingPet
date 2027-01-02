@@ -593,26 +593,71 @@
                     </Grid>
 
                     <!-- Contextual Micro-Break Ritual Bar (visible ONLY during Break) -->
-                    <UniformGrid x:Name="BreakRitualBar" Columns="3" Margin="0,8,0,0" Visibility="Collapsed">
+                    <UniformGrid x:Name="BreakRitualBar" Columns="4" Margin="0,8,0,0" Visibility="Collapsed">
                         <Button x:Name="BreakEyeButton"
                                 Content="👀 Mata 20s"
                                 Style="{StaticResource ActionButtonStyle}"
-                                FontSize="10.5"
+                                FontSize="10"
                                 ToolTip="Istirahatkan mata 20 detik (reset pengingat 20-20-20)"
                                 Click="BreakEyeButton_Click" />
                         <Button x:Name="BreakWaterButton"
                                 Content="💧 Minum"
                                 Style="{StaticResource ActionButtonStyle}"
-                                FontSize="10.5"
+                                FontSize="10"
                                 ToolTip="Minum air putih dulu biar segar"
                                 Click="BreakWaterButton_Click" />
                         <Button x:Name="BreakStretchButton"
                                 Content="🤸 Regang"
                                 Style="{StaticResource ActionButtonStyle}"
-                                FontSize="10.5"
+                                FontSize="10"
                                 ToolTip="Stretch bahu &amp; pergelangan tangan 10 detik"
                                 Click="BreakStretchButton_Click" />
+                        <Button x:Name="BreakBreatheButton"
+                                Content="🌬 Napas 1m"
+                                Style="{StaticResource ActionButtonStyle}"
+                                FontSize="10"
+                                ToolTip="Box breathing 4-4-4-4 selama 1 menit"
+                                Click="BreakBreatheButton_Click" />
                     </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- Mini Focus Task Queue (up to 5 checkable tasks) -->
+            <Border Background="#181825"
+                    BorderBrush="#313244"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="10,8"
+                    Margin="0,0,0,8">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,5">
+                        <TextBlock Text="✅ Task Fokus Hari Ini (maks 5)" FontSize="11" FontWeight="SemiBold" Foreground="#A6E3A1" DockPanel.Dock="Left" />
+                        <TextBlock x:Name="TaskCountText" Text="0/5" FontSize="10" Foreground="#6C7086" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NewTaskBox"
+                                 MaxLength="40"
+                                 FontSize="10.5"
+                                 Padding="6,3"
+                                 Background="#1E1E2E"
+                                 Foreground="#CDD6F4"
+                                 CaretBrush="#89B4FA"
+                                 BorderBrush="#313244"
+                                 BorderThickness="1"
+                                 KeyDown="NewTaskBox_KeyDown" />
+                        <Button Grid.Column="1"
+                                Content="＋"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Padding="8,2"
+                                Margin="5,0,0,0"
+                                ToolTip="Tambah task fokus"
+                                Click="AddTaskButton_Click" />
+                    </Grid>
+                    <StackPanel x:Name="FocusTasksPanel" />
                 </StackPanel>
             </Border>
 
@@ -639,6 +684,7 @@
                         <Button x:Name="GhostChip" Tag="9" Content="👻 Boo" Style="{StaticResource SpeciesChipStyle}" Click="SelectGhost_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                         <Button x:Name="PenguinChip" Tag="10" Content="🐧 Pebble" Style="{StaticResource SpeciesChipStyle}" Click="SelectPenguin_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                         <Button x:Name="ShibaChip" Tag="11" Content="🐶 Boba" Style="{StaticResource SpeciesChipStyle}" Click="SelectShiba_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
+                        <Button x:Name="RexChip" Tag="12" Content="🦖 Rexy" Style="{StaticResource SpeciesChipStyle}" Click="SelectRex_Click" MouseRightButtonUp="SpeciesChip_RightClick" ToolTip="Klik kiri: pet utama · Klik kanan: tambah/hapus Party" />
                     </UniformGrid>
                     <UniformGrid Columns="2">
                         <Button x:Name="HatButton" Content="🎩 Topi (1/10)" Style="{StaticResource ActionButtonStyle}" Click="HatButton_Click" />
@@ -689,9 +735,10 @@
                                Foreground="#9399B2"
                                TextWrapping="Wrap"
                                Margin="0,0,0,5" />
-                    <UniformGrid Columns="2" Margin="0,0,0,6">
-                        <Button x:Name="CopyStandupButton" Content="📋 Copy Ringkasan" Style="{StaticResource ActionButtonStyle}" ToolTip="Salin ringkasan fokus &amp; coding hari ini untuk daily standup" Click="CopyStandupButton_Click" />
+                    <UniformGrid Columns="3" Margin="0,0,0,6">
+                        <Button x:Name="CopyStandupButton" Content="📋 Ringkasan" Style="{StaticResource ActionButtonStyle}" ToolTip="Salin ringkasan fokus &amp; coding hari ini untuk daily standup" Click="CopyStandupButton_Click" />
                         <Button x:Name="DecorShopButton" Content="🪴 Dekorasi (0/5)" Style="{StaticResource ActionButtonStyle}" ToolTip="Beli/pajang dekorasi panggung 2.5D dengan koin" Click="DecorShopButton_Click" />
+                        <Button x:Name="OpenShowcaseButton" Content="🏆 Showcase" Style="{StaticResource ActionButtonStyle}" ToolTip="Buka galeri Trophy, Topi &amp; Dekorasi" Click="OpenShowcaseButton_Click" />
                     </UniformGrid>
                     <TextBlock x:Name="HeatmapText"
                                Text="░░░░░░░░░░░░░░░░░░░░░░░░░░░░"

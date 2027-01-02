@@ -1227,6 +1227,7 @@ namespace MyCodingPet.Desktop.Windows
         private void SelectGhost_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Ghost, PetNames.DefaultName(PetSpecies.Ghost));
         private void SelectPenguin_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Penguin, PetNames.DefaultName(PetSpecies.Penguin));
         private void SelectShiba_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Shiba, PetNames.DefaultName(PetSpecies.Shiba));
+        private void SelectRex_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Rex, PetNames.DefaultName(PetSpecies.Rex));
         private void SelectClawd_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.ClaudeCode, PetNames.DefaultName(PetSpecies.ClaudeCode));
         private void SelectVolty_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Volty, PetNames.DefaultName(PetSpecies.Volty));
         private void SelectKuro_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Kuro, PetNames.DefaultName(PetSpecies.Kuro));
@@ -1263,6 +1264,10 @@ namespace MyCodingPet.Desktop.Windows
                     _particles.EmitBubbles(_petX + 38, 82, 6);
                     _particles.EmitFish(_petX + 38, 82);
                     break;
+                case PetSpecies.Rex:
+                    _particles.EmitZap(_petX + 38, 82, 5);
+                    _particles.EmitSparkles(_petX + 38, 82, 5);
+                    break;
                 default:
                     _particles.EmitSparkles(_petX + 38, 82, 7);
                     break;
@@ -1278,6 +1283,7 @@ namespace MyCodingPet.Desktop.Windows
                 PetSpecies.Kuro => "Meow~ Aku Kuro 🐈",
                 PetSpecies.Sprout => "Halo! Aku Sprout, yuk panen progres bersih 🌱",
                 PetSpecies.Finny => "Blub blub! Aku Finny, siap menemani di desktop 🤿",
+                PetSpecies.Rex => "RAWR! Aku Rexy si cyber-dino, siap melibas bug! 🦖",
                 _ => $"Halo! Aku {defaultName}, partner fokus barumu!",
             });
         }
@@ -2433,6 +2439,8 @@ namespace MyCodingPet.Desktop.Windows
             UpdateChip(GhostChip, PetSpecies.Ghost, "Boo", species, activeParty, ChipActiveBorder);
             UpdateChip(PenguinChip, PetSpecies.Penguin, "Pebble", species, activeParty, FinnyActiveBorder);
             UpdateChip(ShibaChip, PetSpecies.Shiba, "Boba", species, activeParty, VoltyActiveBorder);
+            UpdateChip(RexChip, PetSpecies.Rex, "Rexy", species, activeParty, VoltyActiveBorder);
+            RefreshFocusTasksUi(state);
         }
 
         private void ApplyTheme(CozyTheme theme)

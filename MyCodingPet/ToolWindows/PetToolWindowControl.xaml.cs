@@ -1229,6 +1229,7 @@ namespace MyCodingPet.ToolWindows
         private void SelectGhost_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Ghost, PetNames.DefaultName(PetSpecies.Ghost));
         private void SelectPenguin_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Penguin, PetNames.DefaultName(PetSpecies.Penguin));
         private void SelectShiba_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Shiba, PetNames.DefaultName(PetSpecies.Shiba));
+        private void SelectRex_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Rex, PetNames.DefaultName(PetSpecies.Rex));
         private void SelectClawd_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.ClaudeCode, PetNames.DefaultName(PetSpecies.ClaudeCode));
         private void SelectVolty_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Volty, PetNames.DefaultName(PetSpecies.Volty));
         private void SelectKuro_Click(object sender, RoutedEventArgs e) => SelectSpecies(PetSpecies.Kuro, PetNames.DefaultName(PetSpecies.Kuro));
@@ -1280,6 +1281,7 @@ namespace MyCodingPet.ToolWindows
                 PetSpecies.Kuro => "Meow~ Aku Kuro 🐈",
                 PetSpecies.Sprout => "Halo! Aku Sprout, yuk panen kode bersih 🌱",
                 PetSpecies.Finny => "Blub blub! Aku Finny, siap nyelam cari bug 🤿",
+                PetSpecies.Rex => "RAWR! Aku Rexy si cyber-dino, siap melibas bug! 🦖",
                 _ => $"Halo! Aku {defaultName}, partner ngoding barumu!",
             });
         }
@@ -2160,6 +2162,7 @@ namespace MyCodingPet.ToolWindows
             UpdateChip(GhostChip, PetSpecies.Ghost, "Boo", species, activeParty, ChipActiveBorder);
             UpdateChip(PenguinChip, PetSpecies.Penguin, "Pebble", species, activeParty, FinnyActiveBorder);
             UpdateChip(ShibaChip, PetSpecies.Shiba, "Boba", species, activeParty, VoltyActiveBorder);
+            UpdateChip(RexChip, PetSpecies.Rex, "Rexy", species, activeParty, VoltyActiveBorder);
         }
 
         private void ApplyTheme(CozyTheme theme)

@@ -19,6 +19,7 @@ namespace MyCodingPet.Services
         Ghost = 9,
         Penguin = 10,
         Shiba = 11,
+        Rex = 12,
     }
 
     public enum CozyTheme
@@ -81,6 +82,7 @@ namespace MyCodingPet.Services
             PetSpecies.Ghost => "Boo",
             PetSpecies.Penguin => "Pebble",
             PetSpecies.Shiba => "Boba",
+            PetSpecies.Rex => "Rexy",
             _ => "Pet",
         };
 
@@ -97,6 +99,7 @@ namespace MyCodingPet.Services
             PetSpecies.Ghost => "👻",
             PetSpecies.Penguin => "🐧",
             PetSpecies.Shiba => "🐶",
+            PetSpecies.Rex => "🦖",
             _ => "🐾",
         };
 
@@ -310,6 +313,7 @@ namespace MyCodingPet.Services
             PetSpecies.Ghost => new[] { PetSpecies.Kuro, PetSpecies.Cat, PetSpecies.ClaudeCode, PetSpecies.Penguin, PetSpecies.Shiba },
             PetSpecies.Penguin => new[] { PetSpecies.Finny, PetSpecies.Cat, PetSpecies.Sprout, PetSpecies.Shiba, PetSpecies.Ghost },
             PetSpecies.Shiba => new[] { PetSpecies.Cat, PetSpecies.Fox, PetSpecies.Penguin, PetSpecies.Volty, PetSpecies.Ghost },
+            PetSpecies.Rex => new[] { PetSpecies.ClaudeCode, PetSpecies.Volty, PetSpecies.Cat, PetSpecies.Ghost, PetSpecies.Shiba },
             _ => new[] { PetSpecies.ClaudeCode, PetSpecies.Ghost, PetSpecies.Penguin, PetSpecies.Shiba, PetSpecies.Sprout },
         };
     }
@@ -601,6 +605,7 @@ namespace MyCodingPet.Services
                 PetSpecies.Finny => PetGlider.PartyBalloons,
                 PetSpecies.Bot => PetGlider.MiniJetpack,
                 PetSpecies.Volty => PetGlider.MiniJetpack,
+                PetSpecies.Rex => PetGlider.MiniJetpack,
                 PetSpecies.ClaudeCode => PetGlider.StarWings,
                 PetSpecies.Ghost => PetGlider.StarWings,
                 PetSpecies.Penguin => PetGlider.PartyBalloons,
@@ -610,6 +615,14 @@ namespace MyCodingPet.Services
                 _ => PetGlider.CozyUmbrella,
             };
         }
+    }
+
+    [DataContract]
+    public sealed class FocusTaskItem
+    {
+        [DataMember] public string Id { get; set; } = string.Empty;
+        [DataMember] public string Title { get; set; } = string.Empty;
+        [DataMember] public bool IsCompleted { get; set; }
     }
 
     [DataContract]
@@ -624,7 +637,7 @@ namespace MyCodingPet.Services
     [DataContract]
     public sealed class PetState
     {
-        public const int CurrentSchemaVersion = 12;
+        public const int CurrentSchemaVersion = 13;
         public const int MaxPartySize = 6;
 
         public PetState()
@@ -758,6 +771,10 @@ namespace MyCodingPet.Services
             DesktopSecondaryAmbienceVolume = 16;
             TotalBubblesPopped = 0;
             PetReminders = null;
+
+            AutoLongBreakEnabled = true;
+            FocusTasks = null;
+            DailyGoalReachedCount = 0;
         }
 
         [DataMember] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
@@ -885,6 +902,11 @@ namespace MyCodingPet.Services
         [DataMember] public int DesktopSecondaryAmbienceVolume { get; set; } = 16;
         [DataMember] public int TotalBubblesPopped { get; set; } = 0;
         [DataMember] public List<PetReminderEntry>? PetReminders { get; set; }
+
+        // v4.2: Cyber-Dino Rexy, Focus Task Queue, Auto Long Break & Daily Goal Milestone
+        [DataMember] public bool AutoLongBreakEnabled { get; set; } = true;
+        [DataMember] public List<FocusTaskItem>? FocusTasks { get; set; }
+        [DataMember] public int DailyGoalReachedCount { get; set; } = 0;
 
         public PetHat GetHatForSpecies(PetSpecies species)
         {
@@ -1485,6 +1507,27 @@ namespace MyCodingPet.Services
                 }
                 PetReminders = cleanReminders;
             }
+
+            if (DailyGoalReachedCount < 0) DailyGoalReachedCount = 0;
+            if (FocusTasks != null && FocusTasks.Count > 0)
+            {
+                var cleanTasks = new List<FocusTaskItem>(5);
+                for (var i = 0; i < FocusTasks.Count; i++)
+                {
+                    var t = FocusTasks[i];
+                    if (t == null) continue;
+                    var title = FocusSessionStateMachine.SanitizeIntention(t.Title);
+                    if (string.IsNullOrEmpty(title)) continue;
+                    cleanTasks.Add(new FocusTaskItem
+                    {
+                        Id = string.IsNullOrWhiteSpace(t.Id) ? Guid.NewGuid().ToString("N").Substring(0, 8) : t.Id,
+                        Title = title,
+                        IsCompleted = t.IsCompleted,
+                    });
+                    if (cleanTasks.Count >= 5) break;
+                }
+                FocusTasks = cleanTasks;
+            }
         }
 
         public void RecordFocusSessionLog(DateTime localNow, int minutes, string? intention, bool completedFull)
@@ -1534,6 +1577,19 @@ namespace MyCodingPet.Services
                     var tag = entry.CompletedFull ? "tuntas" : "partial";
                     sb.AppendLine($"  • {timePart} ({entry.Minutes}m, {tag}): {note}");
                     shown++;
+                }
+            }
+
+            if (FocusTasks != null && FocusTasks.Count > 0)
+            {
+                var doneShown = 0;
+                for (var i = 0; i < FocusTasks.Count; i++)
+                {
+                    var task = FocusTasks[i];
+                    if (task == null || !task.IsCompleted || string.IsNullOrWhiteSpace(task.Title)) continue;
+                    if (doneShown == 0) sb.AppendLine("- Task selesai:");
+                    sb.AppendLine($"  • [x] {task.Title}");
+                    doneShown++;
                 }
             }
             return sb.ToString().TrimEnd();

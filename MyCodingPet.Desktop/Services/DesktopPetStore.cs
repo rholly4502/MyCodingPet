@@ -268,11 +268,16 @@ namespace MyCodingPet.Desktop.Services
             {
                 s.TouchDailyStreak(Clock.Now);
                 s.EnsureDailyQuestsFresh(Clock.Now);
+                var prevDaily = s.DailyFocusMinutes;
                 var mins = Math.Max(1, completedMinutes ?? s.PomodoroWorkMinutes);
                 s.TotalPomodorosCompleted++;
                 s.DailyPomodorosProgress++;
                 s.DailyFocusMinutes += mins;
                 s.TotalFocusMinutes += mins;
+                if (s.DailyFocusGoalMinutes > 0 && prevDaily < s.DailyFocusGoalMinutes && s.DailyFocusMinutes >= s.DailyFocusGoalMinutes)
+                {
+                    s.DailyGoalReachedCount++;
+                }
                 s.TouchFocusStreak(Clock.Now);
                 s.RecordFocusSessionLog(Clock.Now, mins, FocusMachine.Intention, completedFull: true);
                 s.Happiness += 10;
@@ -674,12 +679,74 @@ namespace MyCodingPet.Desktop.Services
             return true;
         }
 
+        public static bool AddFocusTask(string title)
+        {
+            var clean = FocusSessionStateMachine.SanitizeIntention(title);
+            if (string.IsNullOrEmpty(clean)) return false;
+            var added = false;
+            Mutate(s =>
+            {
+                s.FocusTasks ??= new List<FocusTaskItem>();
+                if (s.FocusTasks.Count >= 5) return;
+                s.FocusTasks.Add(new FocusTaskItem
+                {
+                    Id = Guid.NewGuid().ToString("N").Substring(0, 8),
+                    Title = clean,
+                    IsCompleted = false,
+                });
+                added = true;
+            });
+            return added;
+        }
+
+        public static bool ToggleFocusTask(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            var nowDone = false;
+            var leveled = false;
+            var announcements = new List<string>();
+            Mutate(s =>
+            {
+                if (s.FocusTasks == null) return;
+                for (var i = 0; i < s.FocusTasks.Count; i++)
+                {
+                    var t = s.FocusTasks[i];
+                    if (t != null && string.Equals(t.Id, id, StringComparison.Ordinal))
+                    {
+                        t.IsCompleted = !t.IsCompleted;
+                        nowDone = t.IsCompleted;
+                        if (nowDone)
+                        {
+                            s.Coins += 5;
+                            s.Happiness += 5;
+                            s.RecordDailyActivity(Clock.Now, 1);
+                            leveled = s.AddXp(10);
+                            announcements.AddRange(EvaluateProgression(s, ref leveled));
+                        }
+                        break;
+                    }
+                }
+            });
+            if (nowDone) NotifyAnnouncements(announcements);
+            return nowDone;
+        }
+
+        public static void RemoveFocusTask(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            Mutate(s =>
+            {
+                if (s.FocusTasks == null) return;
+                s.FocusTasks.RemoveAll(t => t != null && string.Equals(t.Id, id, StringComparison.Ordinal));
+            });
+        }
+
         public static bool StartBreak()
         {
             if (!_initialized) Initialize();
             if (!State.Enabled) return false;
 
-            var stopRes = FocusMachine.StartBreak(State.PomodoroBreakMinutes);
+            var stopRes = FocusMachine.StartBreak(State.PomodoroBreakMinutes, State.AutoLongBreakEnabled);
             var credited = stopRes.OvertimeMinutes + stopRes.PartialFocusMinutes;
             if (credited > 0)
             {
@@ -787,8 +854,13 @@ namespace MyCodingPet.Desktop.Services
             Mutate(s =>
             {
                 s.EnsureDailyQuestsFresh(Clock.Now);
+                var prevDaily = s.DailyFocusMinutes;
                 s.DailyFocusMinutes += minutes;
                 s.TotalFocusMinutes += minutes;
+                if (s.DailyFocusGoalMinutes > 0 && prevDaily < s.DailyFocusGoalMinutes && s.DailyFocusMinutes >= s.DailyFocusGoalMinutes)
+                {
+                    s.DailyGoalReachedCount++;
+                }
                 if (logPartial)
                 {
                     s.RecordFocusSessionLog(Clock.Now, minutes, FocusMachine.Intention, completedFull: false);
@@ -841,7 +913,7 @@ namespace MyCodingPet.Desktop.Services
                 }
             }
 
-            var tick = FocusMachine.Tick(State.SoftOvertimeEnabled);
+            var tick = FocusMachine.Tick(State.SoftOvertimeEnabled, State.AutoLongBreakEnabled);
             if (!tick.StateChanged)
             {
                 return;

@@ -123,6 +123,8 @@ namespace MyCodingPet.Services
         private int _activeWorkMinutes = 25;
         private int _activeBreakMinutes = 5;
         private string _intention = string.Empty;
+        private int _completedSessionsInCycle;
+        private bool _isLongBreakPending;
 
         public FocusPhase Phase => _phase;
         public int RemainingSeconds => _remainingSeconds;
@@ -131,6 +133,8 @@ namespace MyCodingPet.Services
         public int ActiveWorkMinutes => _activeWorkMinutes;
         public int ActiveBreakMinutes => _activeBreakMinutes;
         public string Intention => _intention;
+        public int CompletedSessionsInCycle => _completedSessionsInCycle;
+        public bool IsLongBreakPending => _isLongBreakPending;
 
         public static string SanitizeIntention(string? raw)
         {
@@ -154,7 +158,7 @@ namespace MyCodingPet.Services
             return GetSnapshot();
         }
 
-        public FocusStopResult StartBreak(int breakMinutes)
+        public FocusStopResult StartBreak(int breakMinutes, bool autoLongBreakEnabled = false)
         {
             var result = new FocusStopResult { PreviousPhase = _phase };
             if (_phase == FocusPhase.Overtime)
@@ -170,7 +174,13 @@ namespace MyCodingPet.Services
                 }
             }
 
-            _activeBreakMinutes = Math.Max(1, Math.Min(30, breakMinutes));
+            var effectiveBreak = Math.Max(1, Math.Min(30, breakMinutes));
+            if (autoLongBreakEnabled && _isLongBreakPending)
+            {
+                effectiveBreak = Math.Min(30, effectiveBreak * 3);
+            }
+            _isLongBreakPending = false;
+            _activeBreakMinutes = effectiveBreak;
             _totalSeconds = _activeBreakMinutes * 60;
             _remainingSeconds = _totalSeconds;
             _overtimeSeconds = 0;
@@ -256,7 +266,7 @@ namespace MyCodingPet.Services
             return result;
         }
 
-        public FocusTickResult Tick(bool softOvertimeEnabled)
+        public FocusTickResult Tick(bool softOvertimeEnabled, bool autoLongBreakEnabled = false)
         {
             var res = new FocusTickResult();
             switch (_phase)
@@ -268,6 +278,8 @@ namespace MyCodingPet.Services
                     {
                         res.SessionCompleted = true;
                         res.CompletedWorkMinutes = _activeWorkMinutes;
+                        _completedSessionsInCycle++;
+                        _isLongBreakPending = autoLongBreakEnabled && (_completedSessionsInCycle % 4 == 0);
                         if (softOvertimeEnabled)
                         {
                             _phase = FocusPhase.Overtime;
@@ -276,7 +288,12 @@ namespace MyCodingPet.Services
                         }
                         else
                         {
+                            var effectiveBreak = _isLongBreakPending
+                                ? Math.Min(30, _activeBreakMinutes * 3)
+                                : _activeBreakMinutes;
+                            _isLongBreakPending = false;
                             _phase = FocusPhase.Break;
+                            _activeBreakMinutes = effectiveBreak;
                             _totalSeconds = _activeBreakMinutes * 60;
                             _remainingSeconds = _totalSeconds;
                             _overtimeSeconds = 0;

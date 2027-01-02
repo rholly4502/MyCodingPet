@@ -160,6 +160,10 @@ namespace MyCodingPet.Desktop.Services
             openItem.Click += (_, _) => _onOpenDashboard();
             _menu.Items.Add(openItem);
 
+            var showcaseItem = new ToolStripMenuItem("🏆 Trophy & Wardrobe");
+            showcaseItem.Click += (_, _) => DesktopAppHost.OpenTrophyShowcase();
+            _menu.Items.Add(showcaseItem);
+
             _menu.Items.Add(new ToolStripSeparator());
 
             var togglePetItem = new ToolStripMenuItem("🐾 Tampilkan Floating Pet")

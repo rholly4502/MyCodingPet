@@ -18,6 +18,7 @@ namespace MyCodingPet.Services
         ClawdDebugPulse = 8,
         FinnyBubble = 9,
         FoxSneakyHop = 10,
+        RexVisorOverdrive = 11,
     }
 
     public enum DeskPresetMode
@@ -65,6 +66,7 @@ namespace MyCodingPet.Services
                 PetSpecies.ClaudeCode => PetQuirkKind.ClawdDebugPulse,
                 PetSpecies.Finny => PetQuirkKind.FinnyBubble,
                 PetSpecies.Fox => PetQuirkKind.FoxSneakyHop,
+                PetSpecies.Rex => PetQuirkKind.RexVisorOverdrive,
                 _ => PetQuirkKind.None,
             };
         }
@@ -82,6 +84,7 @@ namespace MyCodingPet.Services
             PetSpecies.ClaudeCode => "Pulse debug siap berburu bug! 👾✨",
             PetSpecies.Finny => "Blub blub~ meniup gelembung! 🤿🫧",
             PetSpecies.Fox => "Pounce! Lompat diam-diam 🦊🍃",
+            PetSpecies.Rex => "RAWR! Visor cyber-dino overdrive! 🦖⚡",
             _ => "✨",
         };
 
@@ -89,7 +92,8 @@ namespace MyCodingPet.Services
         {
             return species == PetSpecies.Ghost ||
                    species == PetSpecies.Volty ||
-                   species == PetSpecies.Bot;
+                   species == PetSpecies.Bot ||
+                   species == PetSpecies.Rex;
         }
 
         public static string DeskPresetLabel(DeskPresetMode mode) => mode switch
